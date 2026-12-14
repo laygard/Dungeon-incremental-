@@ -84,7 +84,14 @@ func _initialize() -> void:
 	G.run.last_reward = {"gold": 96.0, "levels": ["finn"], "weapon": {"type": "daggers", "rarity": 2, "level": 3, "plus": 0}}
 	G.run.items = [G.run.last_reward["weapon"]]
 	await _shot(main, "08_decision", "decision")
-	await _shot(main, "09_gamble", "gamble", {"room": false})
+	await _shot(main, "09_gamble", "gamble", {"exit": true, "stake": 100})
+	main.current._play_dice()
+	await _frames(30)
+	_save("09b_dice_shake")
+	await _frames(150)
+	_save("09c_dice_done")
+	G.run.bag = 812.0
+	await _shot(main, "09d_goblin_den", "gamble", {"room": true})
 	main.current._play_chests()
 	await _frames(4)
 	var btns: Array = []

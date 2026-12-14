@@ -57,7 +57,7 @@ func build() -> void:
 	sv.add_child(share_btn)
 	_update_share()
 	# Alles setzen
-	var gamble := UIKit.accent_button(tr("BTN_ALLIN") + "\n" + tr("BTN_ALLIN_D"), func(): go("gamble", {"room": false}), UIKit.GREEN, 26, 96)
+	var gamble := UIKit.accent_button(tr("BTN_ALLIN") + "\n" + tr("BTN_ALLIN_D"), func(): go("gamble", {"exit": true, "back": "decision", "stake": 100}), UIKit.GREEN, 26, 96)
 	gamble.disabled = r.bag <= 0.0
 	root.add_child(gamble)
 	# Tiefer
@@ -74,9 +74,13 @@ func _update_share() -> void:
 	var p := share_slider.value / 100.0
 	share_lbl.text = tr("SHARE_LINE") % [int(share_slider.value), Fmt.num(Game.run.bag * p), Fmt.num(Game.run.bag * (1.0 - p))]
 
+## Sichern = Gruft verlassen: Am Ausgang wartet Mortis mit einem letzten Spiel.
 func _bank() -> void:
-	var s := Game.end_run(false)
-	go("run_end", s)
+	if Game.run.bag <= 0.0:
+		var s := Game.end_run(false)
+		go("run_end", s)
+		return
+	go("gamble", {"exit": true, "back": "decision", "stake": 50})
 
 func _share() -> void:
 	Game.share(share_slider.value / 100.0)

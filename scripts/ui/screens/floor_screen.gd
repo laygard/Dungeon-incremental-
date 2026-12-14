@@ -458,5 +458,8 @@ func _show_toast(rw: Dictionary) -> void:
 func _flee() -> void:
 	if busy:
 		return
-	var s := Game.end_run(false)
-	go("run_end", s)
+	if Game.run.bag <= 0.0:
+		var s := Game.end_run(false)
+		go("run_end", s)
+		return
+	go("gamble", {"exit": true, "back": "floor", "stake": 50})
