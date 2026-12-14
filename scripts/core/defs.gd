@@ -169,12 +169,19 @@ const DUNGEONS := [
 ]
 
 # --- Talente (Seelen-Altar) ---------------------------------------------------------
+## Skill-Baum im Tempel: pos = Rasterplatz (Spalte, Zeile), parent = Voraussetzung (Stufe ≥ 1).
 const TALENTS := {
-	"hp": {"name": "TL_HP", "desc": "TL_HP_D", "base": 3.0, "growth": 1.6, "max": 50},
-	"atk": {"name": "TL_ATK", "desc": "TL_ATK_D", "base": 3.0, "growth": 1.6, "max": 50},
-	"gold": {"name": "TL_GOLD", "desc": "TL_GOLD_D", "base": 4.0, "growth": 1.7, "max": 50},
-	"dice": {"name": "TL_DICE", "desc": "TL_DICE_D", "base": 12.0, "growth": 3.0, "max": 2},
-	"energy": {"name": "TL_ENERGY", "desc": "TL_ENERGY_D", "base": 60.0, "growth": 1.0, "max": 1},
+	"atk": {"name": "TL_ATK", "desc": "TL_ATK_D", "base": 3.0, "growth": 1.6, "max": 50, "pos": Vector2i(2, 0), "parent": "", "icon": "w_sword"},
+	"hp": {"name": "TL_HP", "desc": "TL_HP_D", "base": 3.0, "growth": 1.6, "max": 50, "pos": Vector2i(1, 1), "parent": "atk", "icon": "sp_heal"},
+	"gold": {"name": "TL_GOLD", "desc": "TL_GOLD_D", "base": 4.0, "growth": 1.7, "max": 50, "pos": Vector2i(3, 1), "parent": "atk", "icon": "coins"},
+	"xp": {"name": "TL_XP", "desc": "TL_XP_D", "base": 5.0, "growth": 1.7, "max": 20, "pos": Vector2i(0, 2), "parent": "hp", "icon": "shrine"},
+	"energy": {"name": "TL_ENERGY", "desc": "TL_ENERGY_D", "base": 60.0, "growth": 1.0, "max": 1, "pos": Vector2i(2, 2), "parent": "atk", "icon": "sp_fire"},
+	"loot": {"name": "TL_LOOT", "desc": "TL_LOOT_D", "base": 8.0, "growth": 1.9, "max": 5, "pos": Vector2i(4, 2), "parent": "gold", "icon": "chest"},
+	"mana": {"name": "TL_MANA", "desc": "TL_MANA_D", "base": 10.0, "growth": 2.2, "max": 3, "pos": Vector2i(1, 3), "parent": "hp", "icon": "sp_frost"},
+	"spell": {"name": "TL_SPELL", "desc": "TL_SPELL_D", "base": 8.0, "growth": 1.8, "max": 10, "pos": Vector2i(2, 3), "parent": "energy", "icon": "w_staff"},
+	"dice": {"name": "TL_DICE", "desc": "TL_DICE_D", "base": 12.0, "growth": 3.0, "max": 2, "pos": Vector2i(3, 3), "parent": "gold", "icon": "dice"},
+	"pouch": {"name": "TL_POUCH", "desc": "TL_POUCH_D", "base": 15.0, "growth": 2.5, "max": 3, "pos": Vector2i(1, 4), "parent": "mana", "icon": "bag"},
+	"vaultx": {"name": "TL_VAULT", "desc": "TL_VAULT_D", "base": 20.0, "growth": 1.9, "max": 10, "pos": Vector2i(3, 4), "parent": "dice", "icon": "anvil"},
 }
 
 # --- Expeditionen ---------------------------------------------------------------------

@@ -53,6 +53,7 @@ var stolen := 0.0
 var steal_base := 0.0
 var result := ""
 var mana := 2.0                 # Spieler-Mana für Spezial-Zauber (Auto-Kampf)
+var spell_mult := 1.0           # Zauberkraft (Tempel-Talent)
 
 
 func _init(hero_units: Array, enemy_units: Array, r: RandomNumberGenerator, max_e: int, steal_gold_base: float) -> void:
@@ -345,14 +346,15 @@ func cast(spell: String) -> bool:
 	match spell:
 		"meteor":
 			for e in living(enemies):
-				_damage(e, atk * 1.6, false)
+				_damage(e, atk * 1.6 * spell_mult, false)
 		"heal_wave":
 			for h in alive_h:
-				_heal(h, h.max_hp * 0.35)
+				_heal(h, h.max_hp * 0.35 * spell_mult)
 		"ward":
 			for h in alive_h:
-				h.block += ceilf(mhp * 0.30)
-				_ev("block", h, ceilf(mhp * 0.30))
+				var bv := ceilf(mhp * 0.30 * spell_mult)
+				h.block += bv
+				_ev("block", h, bv)
 		"frost":
 			for e in living(enemies):
 				e.st["stun"] = maxi(int(e.st["stun"]), 1)

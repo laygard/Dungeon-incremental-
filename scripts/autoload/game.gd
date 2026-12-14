@@ -26,7 +26,7 @@ func default_data() -> Dictionary:
 		"vault": 0.0, "souls": 0.0,
 		"debt_tier": 1, "debt_paid": 0.0, "favor": 0,
 		"heroes": {}, "weapons": [],
-		"talents": {"hp": 0, "atk": 0, "gold": 0, "dice": 0, "energy": 0},
+		"talents": {"hp": 0, "atk": 0, "gold": 0, "dice": 0, "energy": 0, "xp": 0, "loot": 0, "mana": 0, "spell": 0, "pouch": 0, "vaultx": 0},
 		"unlocked": 1, "best": {},
 		"locale": "", "intro_seen": false, "next_uid": 1, "runs": 0,
 		"party": Defs.START_PARTY.duplicate(), "bosses": [],
@@ -175,7 +175,7 @@ func prestige(hid: String) -> bool:
 
 func add_xp(hid: String, amount: float) -> int:
 	var h := hero(hid)
-	h["xp"] = float(h["xp"]) + amount * (1.0 + trait_value(hid, "learner"))
+	h["xp"] = float(h["xp"]) + amount * (1.0 + trait_value(hid, "learner")) * (1.0 + 0.08 * talent("xp"))
 	var ups := 0
 	while float(h["xp"]) >= Defs.xp_needed(int(h["level"])):
 		h["xp"] = float(h["xp"]) - Defs.xp_needed(int(h["level"]))
@@ -432,9 +432,13 @@ func cancel_expedition(idx: int) -> void:
 
 
 # --- Talente -----------------------------------------------------------------------
+func talent_available(id: String) -> bool:
+	var par: String = Defs.TALENTS[id]["parent"]
+	return par == "" or talent(par) >= 1
+
 func buy_talent(id: String) -> bool:
 	var lvl := talent(id)
-	if lvl >= int(Defs.TALENTS[id]["max"]):
+	if lvl >= int(Defs.TALENTS[id]["max"]) or not talent_available(id):
 		return false
 	var cost := Defs.talent_cost(id, lvl)
 	if float(data["souls"]) < cost:
@@ -714,7 +718,10 @@ func create_combat(kind: String) -> Combat:
 		run.room_rng_state = str(run.rng.state)
 		save_game()
 	var steal_base := Defs.floor_gold(run.dungeon, run.depth) * run.greed_mult() * gold_mult()
-	return Combat.new(build_heroes(), build_enemies(kind), run.rng, max_energy(), steal_base)
+	var c := Combat.new(build_heroes(), build_enemies(kind), run.rng, max_energy(), steal_base)
+	c.mana += talent("mana")
+	c.spell_mult = 1.0 + 0.10 * talent("spell")
+	return c
 
 ## Nach gewonnenem Kampf: HP übernehmen, Beute & EP vergeben.
 func on_combat_won(kind: String, c: Combat) -> Dictionary:
@@ -748,7 +755,7 @@ func on_combat_won(kind: String, c: Combat) -> Dictionary:
 					if float(run.hp[hid]) > 0.0:
 						var mx: float = hero_stats(hid)["max_hp"]
 						run.hp[hid] = minf(mx, float(run.hp[hid]) + mx * bl)
-	if kind == "elite" or kind == "boss" or run.rng.randf() < 0.08:
+	if kind == "elite" or kind == "boss" or run.rng.randf() < 0.08 + 0.03 * talent("loot"):
 		var w := roll_weapon(1 if kind == "boss" else 0)
 		run.items.append(w)
 		reward["weapon"] = w
@@ -959,7 +966,7 @@ func treasury_stored() -> float:
 	if lvl <= 0:
 		return 0.0
 	var hours := clampf((now() - float(data["treasury_t"])) / 3600.0, 0.0, TREASURY_CAP_H)
-	return floor(hours * Defs.treasury_rate(lvl) * gold_mult())
+	return floor(hours * Defs.treasury_rate(lvl) * gold_mult() * (1.0 + 0.15 * talent("vaultx")))
 
 func collect_treasury() -> float:
 	var g := treasury_stored()
@@ -974,7 +981,7 @@ func item_count(id: String) -> int:
 	return int(data["consumables"].get(id, 0))
 
 func item_cap() -> int:
-	return 2 + building_level("store")
+	return 2 + building_level("store") + talent("pouch")
 
 func item_price(id: String) -> float:
 	return ceilf(float(Defs.ITEMS[id]["price"]) * pow(1.6, int(data["unlocked"]) - 1))

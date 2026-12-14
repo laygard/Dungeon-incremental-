@@ -40,6 +40,9 @@ func _initialize() -> void:
 	await _shot(main, "14_merchant", "merchant")
 	await _shot(main, "15_guild", "guild")
 	await _shot(main, "16_tavern", "tavern")
+	G.data["talents"]["atk"] = 3
+	G.data["talents"]["gold"] = 1
+	await _shot(main, "18_talents", "talents")
 	G.start_run(0)
 	G.run.depth = 4
 	G.run.greed = 3
