@@ -42,6 +42,28 @@ static func pill(shape: String, text: String, col: Color) -> PanelContainer:
 	h.add_child(l)
 	return p
 
+## Zuletzt angezeigte Werte: Bei Änderung zählt die Zahl sichtbar hoch/runter.
+static var shown := {}
+
+static func _counter(p: PanelContainer, key: String) -> PanelContainer:
+	var l: Label = p.get_child(0).get_child(1)
+	var now := float(Game.data[key])
+	var from := float(shown.get(key, now))
+	shown[key] = now
+	l.text = Fmt.num(from)
+	if absf(now - from) < 0.5:
+		l.text = Fmt.num(now)
+		return p
+	l.tree_entered.connect(func():
+		var tw := l.create_tween()
+		tw.tween_method(func(v: float): l.text = Fmt.num(v), from, now, 0.6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		if now > from:
+			p.pivot_offset = Vector2(40, 22)
+			var t2 := p.create_tween()
+			t2.tween_property(p, "scale", Vector2(1.12, 1.12), 0.12)
+			t2.tween_property(p, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK), CONNECT_ONE_SHOT)
+	return p
+
 static func top_bar(title_text: String) -> Control:
 	var bar := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
@@ -55,8 +77,8 @@ static func top_bar(title_text: String) -> Control:
 	bar.add_theme_stylebox_override("panel", sb)
 	var h := UIKit.hbox(14)
 	bar.add_child(h)
-	h.add_child(pill("coins", Fmt.num(float(Game.data["vault"])), UIKit.GOLD))
-	h.add_child(pill("skull", Fmt.num(float(Game.data["souls"])), UIKit.BLUE))
+	h.add_child(_counter(pill("coins", "", UIKit.GOLD), "vault"))
+	h.add_child(_counter(pill("skull", "", UIKit.BLUE), "souls"))
 	var t := UIKit.title(title_text, UIKit.BONE, 30)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL

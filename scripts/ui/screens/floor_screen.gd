@@ -165,6 +165,8 @@ func build() -> void:
 	# Nach Neustart mitten im Kampf: Auto-Kampf im aktuellen Raum fortsetzen
 	if r.in_combat != "" and _auto():
 		_auto_battle.call_deferred(r.in_combat)
+	elif Game.current_event() != "" and not bool(Game.current_room().get("done", true)):
+		_show_event.call_deferred()
 	elif _explore():
 		_auto_next.call_deferred()
 	else:
@@ -235,6 +237,8 @@ func _show_choices() -> void:
 				col = Color("1f4a6e")
 			"gamble":
 				col = Color("1f5a35")
+			"event":
+				col = Color("4a2a6e")
 		if not r.get("known", true):
 			t = "unknown"
 			col = Color("3a3550")
@@ -417,6 +421,8 @@ func _on_arrived(i: int) -> void:
 			go("combat", {"kind": kind})
 	elif res == "gamble":
 		go("gamble", {"room": true})
+	elif res == "event":
+		_show_event()
 	elif res == "" and _explore():
 		_auto_next()
 	elif res == "":
@@ -515,6 +521,74 @@ func _pop_center(t: String, col: Color) -> void:
 	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.8).set_delay(0.3)
 	tw.tween_callback(l.queue_free)
 
+## Ereignisraum: Szene mit zwei Wahlmöglichkeiten (plus Weitergehen).
+func _show_event() -> void:
+	var ev := Game.current_event()
+	if ev == "":
+		return
+	busy = true
+	_hide_choices()
+	var info := Game.event_info(ev)
+	var col: Color = Defs.EVENTS[ev]["col"]
+	var up := ev.to_upper()
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0, 0, 0.0)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(shade)
+	var cc := CenterContainer.new()
+	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.add_child(cc)
+	var p := UIKit.panel(col, UIKit.PANEL, 22)
+	p.custom_minimum_size = Vector2(minf(660.0, UIKit.view_size().x - 40.0), 0)
+	cc.add_child(p)
+	var v := UIKit.vbox(12)
+	p.add_child(v)
+	var head := UIKit.hbox(14)
+	v.add_child(head)
+	var art := TextureRect.new()
+	art.texture = Figure.texture_for("event", col)
+	art.custom_minimum_size = Vector2(72, 72)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	head.add_child(art)
+	var hv := UIKit.vbox(2)
+	hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(hv)
+	hv.add_child(UIKit.label(tr("EV_HEAD"), 16, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT))
+	hv.add_child(UIKit.label(tr("EV_%s_T" % up), 30, col, HORIZONTAL_ALIGNMENT_LEFT))
+	var d := UIKit.label(tr("EV_%s_D" % up), 20, UIKit.BONE, HORIZONTAL_ALIGNMENT_LEFT)
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(d)
+	var pick := func(c: String) -> void:
+		Game.resolve_event(c)
+		busy = false
+		go("floor")
+	for c in ["a", "b"]:
+		var key := "EV_%s_%s" % [up, c.to_upper()]
+		var txt := tr(key)
+		if txt == key:
+			continue
+		txt = _ev_fmt(txt, info)
+		var b := UIKit.accent_button(txt, pick.bind(c), col if c == "a" else UIKit.FACE.lightened(0.15), 19, 72)
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(b)
+	v.add_child(UIKit.button(tr("EV_LEAVE"), pick.bind("x"), 17, 54))
+	# Einblenden: Schatten dunkelt ab, Panel springt auf
+	p.pivot_offset = p.custom_minimum_size / 2.0
+	p.scale = Vector2(0.85, 0.85)
+	p.modulate.a = 0.0
+	var tw := create_tween().set_parallel()
+	tw.tween_property(shade, "color:a", 0.6, 0.2)
+	tw.tween_property(p, "modulate:a", 1.0, 0.18)
+	tw.tween_property(p, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _ev_fmt(txt: String, info: Dictionary) -> String:
+	for k in info.keys():
+		var val = info[k]
+		txt = txt.replace("{" + k + "}", Fmt.num(float(val)) if k == "gold" else str(int(val)))
+	return txt
+
 func _flash() -> void:
 	var c := ColorRect.new()
 	c.color = Color(1, 1, 1, 0)
@@ -533,10 +607,15 @@ func _show_toast(rw: Dictionary) -> void:
 	RewardBox.fill(v, rw, "ROOM_DONE", 20)
 	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(toast)
-	toast.position = Vector2(400, 90)
-	toast.custom_minimum_size = Vector2(480, 0)
+	var tw_ := minf(480.0, size.x - 40.0)
+	toast.custom_minimum_size = Vector2(tw_, 0)
+	var ty := 150.0 if UIKit.portrait() else 90.0
+	toast.position = Vector2((size.x - tw_) / 2.0, ty - 24.0)
+	toast.modulate.a = 0.0
 	var tw := toast.create_tween()
-	tw.tween_interval(2.6)
+	tw.tween_property(toast, "modulate:a", 1.0, 0.15)
+	tw.parallel().tween_property(toast, "position:y", ty, 0.25).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	tw.tween_interval(2.4)
 	tw.tween_property(toast, "modulate:a", 0.0, 0.5)
 	tw.tween_callback(func():
 		if is_instance_valid(toast):

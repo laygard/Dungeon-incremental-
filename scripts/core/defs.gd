@@ -526,6 +526,15 @@ const GRADE_STARS := [1, 2, 3, 4, 5]
 
 ## Heldenaufträge an der Gildenwand: Gold rein, zufälliger Held raus.
 ## odds = Gewichte je Grad (Gewöhnlich … Heroisch); base = Grundpreis.
+## Ereignisräume: kleine Entscheidungen (Optionen a/b, Texte EV_<ID>_*)
+const EVENTS := {
+	"altar": {"col": Color("b13e53")},
+	"fountain": {"col": Color("41a6f6")},
+	"prisoner": {"col": Color("ef7d57")},
+	"idol": {"col": Color("ffcd75")},
+	"corpse": {"col": Color("94b0c2")},
+}
+
 const COMMISSIONS := {
 	"small": {"name": "CM_SMALL", "desc": "CM_SMALL_D", "base": 300.0, "odds": [60.0, 29.0, 9.0, 2.0, 0.0]},
 	"grand": {"name": "CM_GRAND", "desc": "CM_GRAND_D", "base": 2400.0, "odds": [0.0, 52.0, 33.0, 12.0, 3.0]},

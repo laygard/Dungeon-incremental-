@@ -63,8 +63,24 @@ func _ready() -> void:
 
 ## Speichern, wenn Android die App pausiert oder schließt.
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_back()
+		return
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		Game.save_game()
+
+## Android-Zurück-Taste: offenen Dialog schließen, sonst eine Ebene zurück (Menüs → Stadt).
+## In der Stadt beendet sie die App (nach dem Speichern). Im Run passiert nichts – kein versehentliches Aufgeben.
+func _back() -> void:
+	if dialog_layer and dialog_layer.get_child_count() > 0:
+		return
+	if current_name in ["heroes", "talents", "forge", "tavern", "guild", "store", "merchant", "dungeons", "settings", "pact", "run_end"]:
+		go("hub")
+	elif current_name == "gamble" and current and current.params.get("town", false):
+		go("tavern")
+	elif current_name == "hub":
+		Game.save_game()
+		get_tree().quit()
 
 ## Gespeicherten Run an der richtigen Stelle fortsetzen.
 func resume_run() -> void:
@@ -89,6 +105,12 @@ func go(screen: String, p := {}) -> void:
 	current.main = self
 	current.params = p
 	add_child(current)
+	# Sanfter Übergang: neuer Bildschirm blendet ein und rutscht leicht nach oben
+	current.modulate.a = 0.0
+	current.position.y = 18.0
+	var tw := current.create_tween().set_parallel()
+	tw.tween_property(current, "modulate:a", 1.0, 0.16)
+	tw.tween_property(current, "position:y", 0.0, 0.22).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	if screen in ["heroes", "talents", "forge", "tavern", "guild", "store", "merchant", "gamble", "combat"]:
 		Tutorial.offer(current, [{"id": "scr_" + screen}])
 	if dialog_layer:
@@ -108,15 +130,29 @@ func message(title_text: String, body: String, on_close := Callable()) -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.add_child(center)
 	var p := UIKit.panel(UIKit.RED, UIKit.PANEL, 26)
-	p.custom_minimum_size = Vector2(620, 0)
+	p.custom_minimum_size = Vector2(minf(620.0, UIKit.view_size().x - 32.0), 0)
 	center.add_child(p)
 	var v := UIKit.vbox(18)
 	p.add_child(v)
 	v.add_child(UIKit.title(title_text, UIKit.RED, 40))
 	var body_lbl := UIKit.label(body, 25, UIKit.BONE, HORIZONTAL_ALIGNMENT_LEFT)
-	body_lbl.custom_minimum_size = Vector2(560, 0)
+	body_lbl.custom_minimum_size = Vector2(p.custom_minimum_size.x - 60.0, 0)
+	body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(body_lbl)
 	v.add_child(UIKit.button(tr("OK"), func():
 		shade.queue_free()
 		if on_close.is_valid():
 			on_close.call()))
+	pop_in(shade, p)
+
+## Dialog einblenden: Schatten dunkelt ab, Panel springt auf.
+static func pop_in(shade: ColorRect, p: Control) -> void:
+	var a := shade.color.a
+	shade.color.a = 0.0
+	p.modulate.a = 0.0
+	p.scale = Vector2(0.88, 0.88)
+	p.resized.connect(func(): p.pivot_offset = p.size / 2.0)
+	var tw := shade.create_tween().set_parallel()
+	tw.tween_property(shade, "color:a", a, 0.18)
+	tw.tween_property(p, "modulate:a", 1.0, 0.16)
+	tw.tween_property(p, "scale", Vector2.ONE, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

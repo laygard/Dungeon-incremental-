@@ -4,7 +4,15 @@ extends RefCounted
 
 static func fill(rv: VBoxContainer, rw: Dictionary, empty_key := "ROOM_DONE", fs := 24) -> void:
 	var t := func(k: String) -> String: return TranslationServer.translate(k)
-	if rw.get("shrine", false):
+	if rw.has("ev_text"):
+		var el := UIKit.label(t.call(String(rw["ev_text"])), fs - 2, Color("c9a0ef"))
+		el.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		rv.add_child(el)
+		if rw.has("gold"):
+			rv.add_child(UIKit.label(t.call("LOOT_GOLD") % [Fmt.num(float(rw["gold"]))], fs + 2, UIKit.GOLD))
+		if rw.has("souls"):
+			rv.add_child(UIKit.label(t.call("LOOT_SOULS") % [Fmt.num(float(rw["souls"]))], fs, UIKit.BLUE))
+	elif rw.get("shrine", false):
 		rv.add_child(UIKit.label(t.call("SHRINE_DONE"), fs, UIKit.BLUE))
 	elif rw.has("gold"):
 		rv.add_child(UIKit.label(t.call("LOOT_GOLD") % [Fmt.num(float(rw["gold"]))], fs + 2, UIKit.GOLD))

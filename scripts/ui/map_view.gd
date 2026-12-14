@@ -464,6 +464,8 @@ func draw_glow(ci: Control) -> void:
 				light.call(c, 90.0, Color("ffcd75"), 0.35 * pulse)
 			"gamble":
 				light.call(c, 100.0, Color("38b764"), 0.35 * pulse)
+			"event":
+				light.call(c, 100.0, Color("b06cd6"), 0.4 * pulse)
 			"stairs":
 				light.call(c, 130.0, Color("8a7bd6"), 0.5 * pulse)
 			"boss", "elite":
@@ -492,6 +494,8 @@ func _reveal_color(t: String) -> Color:
 			return Color("41a6f6")
 		"gamble":
 			return Color("38b764")
+		"event":
+			return Color("b06cd6")
 	return Color("8a7bd6")
 
 ## Raum wird zum ersten Mal betreten: Licht flammt auf, Inhalt springt hervor.
@@ -575,6 +579,8 @@ func _draw() -> void:
 					col = UIKit.GOLD
 				"gamble":
 					col = UIKit.GREEN
+				"event":
+					col = Color("c9a0ef")
 				"shrine":
 					col = UIKit.BLUE
 				"stairs":
@@ -660,6 +666,8 @@ func _icon_for(r: Dictionary) -> String:
 			return "stairs"
 		"gamble":
 			return "dice"
+		"event":
+			return "event" if not r["done"] else ""
 		"coins":
 			return "coins" if not r["done"] else ""
 	return ""

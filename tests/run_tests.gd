@@ -39,6 +39,7 @@ func _initialize() -> void:
 	_test_stairs()
 	_test_pact()
 	_test_commissions()
+	_test_events()
 	_test_town()
 	_test_combat_sim()
 	_test_new_heroes()
@@ -48,6 +49,60 @@ func _initialize() -> void:
 	print("\n%s – %d Fehler" % ["BESTANDEN" if fails == 0 else "FEHLGESCHLAGEN", fails])
 	quit(1 if fails > 0 else 0)
 
+
+func _test_events() -> void:
+	print("\n[Ereignisräume]")
+	_fresh()
+	var d: Dictionary = {}
+	# Jede Wahl jedes Ereignisses: kein Absturz, Raum erledigt, Texte vorhanden
+	for ev in Defs.EVENTS.keys():
+		for c in ["a", "b", "x"]:
+			G.start_run(0)
+			var m: Dictionary = G.run.map
+			var idx := 1
+			m["rooms"][idx]["t"] = "event"
+			m["rooms"][idx]["ev"] = ev
+			m["rooms"][idx]["done"] = false
+			var res: String = G.enter_room(idx)
+			check(res == "event", "%s: enter_room liefert event (%s)" % [ev, res])
+			var bag0: float = G.run.bag
+			var rw: Dictionary = G.resolve_event(c)
+			check(bool(G.current_room()["done"]), "%s/%s: Raum erledigt" % [ev, c])
+			var key := String(rw.get("ev_text", ""))
+			check(key != "" and I.tr(key) != key, "%s/%s: Ergebnistext %s" % [ev, c, key])
+			for hid in G.run.party:
+				check(float(G.run.hp[hid]) >= 1.0, "%s/%s: niemand stirbt" % [ev, c])
+			if rw.has("gold"):
+				check(G.run.bag > bag0, "%s/%s: Gold im Beutel" % [ev, c])
+		check(I.tr("EV_%s_A" % ev.to_upper()) != "EV_%s_A" % ev.to_upper(), "%s: Option A übersetzt" % ev)
+	# Gefangener: ganze Etage aufgedeckt
+	G.start_run(0)
+	G.run.map["rooms"][1]["t"] = "event"
+	G.run.map["rooms"][1]["ev"] = "prisoner"
+	G.enter_room(1)
+	G.resolve_event("a")
+	var all_known := true
+	for r in G.run.map["rooms"]:
+		all_known = all_known and bool(r.get("known", false))
+	check(all_known, "Wicht befreit: Etage aufgedeckt")
+	# Goblin-Höhle selten, Ereignisse kommen vor
+	var dens := 0
+	var evs := 0
+	for k in 300:
+		G.start_run(0)
+		G.run.depth = 4
+		G.gen_doors()
+		var n := 0
+		for r in G.run.map["rooms"]:
+			if r["t"] == "gamble":
+				n += 1
+			if r["t"] == "event":
+				evs += 1
+		check(n <= 1, "max. 1 Goblin-Höhle je Etage")
+		dens += n
+	check(dens < 60, "Goblin-Höhle selten (%d/300)" % dens)
+	check(evs > 100, "Ereignisräume kommen vor (%d)" % evs)
+	_fresh()
 
 func _test_i18n() -> void:
 	print("\n[i18n]")

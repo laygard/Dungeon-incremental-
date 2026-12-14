@@ -113,6 +113,15 @@ func _initialize() -> void:
 	await _frames(70)
 	_save("17_auto_battle")
 	G.run.in_combat = ""
+	var evr: Dictionary = G.current_room()
+	var old_t := String(evr["t"])
+	evr["t"] = "event"
+	evr["ev"] = "idol"
+	evr["done"] = false
+	await _shot(main, "04e_event", "floor")
+	evr["t"] = old_t
+	evr.erase("ev")
+	evr["done"] = true
 	main.go("hub")
 	await _frames(2)
 	main.go("combat", {"kind": "fight"})
@@ -197,7 +206,7 @@ func _frames(n: int) -> void:
 
 func _shot(main, name: String, scr: String, p := {}) -> void:
 	main.go(scr, p)
-	await _frames(6)
+	await _frames(24)
 	_save(name)
 
 func _save(name: String) -> void:

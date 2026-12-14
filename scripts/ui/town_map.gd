@@ -77,6 +77,15 @@ func _ready() -> void:
 		ff.position = scene.iso(CENTER)
 		world.add_child(ff)
 	cam = scene.iso(CENTER) + Vector2(0, -12)
+	# Mittelpunkt aller Gebäude statt Rastermitte – so steht das Dorf mittig im Bild
+	var lo := Vector2(INF, INF)
+	var hi := -lo
+	for id in LAYOUT.keys():
+		var an := scene.anchor(id)
+		lo = lo.min(an)
+		hi = hi.max(an)
+	if lo.x < INF and UIKit.portrait():
+		cam = ((lo + hi) / 2.0).round() + Vector2(0, 10)
 	cam_goal = cam
 	overlay = Control.new()
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE

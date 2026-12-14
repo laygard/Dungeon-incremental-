@@ -646,7 +646,7 @@ func start_run(dungeon: int, mission := {}) -> void:
 ## Neue Etage erzeugen: begehbare Karte mit Räumen (Kampf, Elite, Schatz, Goblin, Schrein, Treppe).
 func gen_doors() -> void:
 	run.resolved = false
-	var weights := {"fight": 3.0, "elite": 2.0 if run.depth >= 3 else 0.0, "treasure": 2.0, "shrine": 1.2}
+	var weights := {"fight": 3.0, "elite": 2.0 if run.depth >= 3 else 0.0, "treasure": 2.0, "shrine": 1.2, "event": 1.4}
 	# Goblin-Höhle ist sehr selten (das Würfeln gibt es in der Taverne), höchstens einmal je Etage.
 	var den := run.depth >= 3 and run.rng.randf() < 0.08
 	if den:
@@ -812,6 +812,10 @@ func enter_room(i: int) -> String:
 				_room_done()
 				run.last_reward = {}
 				res = "gamble"
+			"event":
+				if not r.has("ev"):
+					r["ev"] = Defs.EVENTS.keys()[run.rng.randi_range(0, Defs.EVENTS.size() - 1)]
+				res = "event"
 			_:
 				_room_done()
 	if String(r["t"]) == "stairs":
@@ -1004,6 +1008,87 @@ func use_shrine() -> Dictionary:
 	run.last_reward = {"shrine": true}
 	save_game()
 	return run.last_reward
+
+## --- Ereignisräume: kleine Entscheidungen mit Risiko -----------------------------------
+func current_event() -> String:
+	return String(current_room().get("ev", ""))
+
+func _fgold(f: float) -> float:
+	return floor(Defs.floor_gold(run.dungeon, run.depth) * f * run.greed_mult() * gold_mult() * run.reward_mult())
+
+## Werte, die in den Optionstexten stehen (Gold, Chance …).
+func event_info(ev: String) -> Dictionary:
+	match ev:
+		"altar":
+			return {"gold": _fgold(1.8), "hp": 25}
+		"fountain":
+			return {"heal": 50}
+		"prisoner":
+			return {"gold": _fgold(0.8), "souls": 2 + run.depth}
+		"idol":
+			return {"gold": _fgold(2.6), "chance": 50, "hp": 30}
+		"corpse":
+			return {"gold": _fgold(0.7), "souls": 3 + run.depth}
+	return {}
+
+## Wahl a oder b treffen. Ergebnis landet in run.last_reward (mit "ev_text").
+func resolve_event(choice: String) -> Dictionary:
+	var ev := current_event()
+	var info := event_info(ev)
+	var rw := {"levels": [], "weapon": {}}
+	var key := "EV_%s_%s_R" % [ev.to_upper(), choice.to_upper()]
+	match ev + ":" + choice:
+		"altar:a":
+			for hid in run.party:
+				var mx: float = hero_stats(hid)["max_hp"]
+				if float(run.hp[hid]) > 0.0:
+					run.hp[hid] = maxf(1.0, float(run.hp[hid]) - mx * 0.25)
+			run.bag += info["gold"]
+			rw["gold"] = info["gold"]
+		"fountain:a":
+			for hid in run.party:
+				var mx: float = hero_stats(hid)["max_hp"]
+				if float(run.hp[hid]) > 0.0:
+					run.hp[hid] = minf(mx, float(run.hp[hid]) + mx * 0.5)
+		"fountain:b":
+			data["consumables"]["potion"] = mini(item_cap(), item_count("potion") + 1)
+		"prisoner:a":
+			for r in run.map["rooms"]:
+				r["seen"] = true
+				r["known"] = true
+			data["souls"] = float(data["souls"]) + info["souls"]
+			rw["souls"] = info["souls"]
+		"prisoner:b":
+			run.bag += info["gold"]
+			rw["gold"] = info["gold"]
+			run.greed += 1
+		"idol:a":
+			run.bag += info["gold"]
+			rw["gold"] = info["gold"]
+			if run.rng.randf() * 100.0 >= float(info["chance"]):
+				key = "EV_IDOL_A_CURSE"
+				for hid in run.party:
+					var mx: float = hero_stats(hid)["max_hp"]
+					if float(run.hp[hid]) > 0.0:
+						run.hp[hid] = maxf(1.0, float(run.hp[hid]) - mx * 0.3)
+		"corpse:a":
+			run.bag += info["gold"]
+			rw["gold"] = info["gold"]
+			if run.rng.randf() < 0.3:
+				var w := roll_weapon()
+				run.items.append(w)
+				rw["weapon"] = w
+		"corpse:b":
+			data["souls"] = float(data["souls"]) + info["souls"]
+			rw["souls"] = info["souls"]
+		_:
+			key = "EV_LEAVE_R"
+	rw["ev_text"] = key
+	track("event")
+	_room_done()
+	run.last_reward = rw
+	save_game()
+	return rw
 
 ## Weiter in die nächste Etage.
 func go_deeper() -> void:

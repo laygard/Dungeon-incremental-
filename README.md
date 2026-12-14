@@ -14,7 +14,7 @@ Das vollständige Spielkonzept steht in [`KONZEPT.md`](KONZEPT.md).
 | **Helden & Prestige** | **Krämerladen** | **Kampf (manuell)** |
 | ![](docs/screenshots/03_heroes.png) | ![](docs/screenshots/13_store.png) | ![](docs/screenshots/06_combat_hit.png) |
 
-## Was der Prototyp kann (v0.11)
+## Was der Prototyp kann (v0.12)
 
 - **Auftragsbrett der Abenteurergilde:** Zettel an der Wand. Hauptaufträge führen durch ganze Dungeons, Gildenaufträge (alle 6 h neu) bringen **Feuer, Eis oder Gift** und Schwierigkeitsgrade von Normal bis Verdammnis – mit Anforderungen, empfohlener Kampfkraft und Belohnung.
 - **Tagesaufgaben:** Jeden Tag drei neue Aufgaben am Gildenbrett (Gegner besiegen, Level erreichen, Würfelspiele gewinnen …) mit Belohnung und Tagesbonus.
@@ -25,7 +25,8 @@ Das vollständige Spielkonzept steht in [`KONZEPT.md`](KONZEPT.md).
 - **Begehbare Dungeons:** Jedes Level ist eine Karte aus Räumen und Gängen in Draufsicht. Die Party läuft als Kette, Nebel verdeckt Unentdecktes. Nach jedem Raum wählst du, wohin es weitergeht. Vor der Treppe steht immer eine Wache. Auf Wunsch erkundet die Party selbst (**Auto-Erkunden**).
 - **Auto-Kampf im Raum:** Kämpfe laufen direkt im Raum ab (Tempo ×1–3), mit Schadenszahlen und Geschossen. Du wirkst dazu **Zauber** mit Mana (Meteor, Heilwelle, Schutzschild, Frost) und nutzt Verbrauchsgüter (Trank, Riechsalz, Bombe, Laterne). Wer lieber selbst kämpft, schaltet Auto-Kampf ab und bekommt den taktischen Kampf in Seitenansicht.
 - **Allein starten, Gruppe aufbauen:** Du beginnst nur mit Brakka. Weitere Helden heuerst du in der Taverne an, Rekruten mit Eigenschaften (zäh, brutal, gierig, gelehrig, gesegnet, Schmied) und Seltenheit gibt es im Gildenhaus. Mehr Helden bedeuten mehr Gegner, aber auch mehr Energie.
-- **Push-your-Luck:** Nach jedem Level geht es **tiefer**, aussteigen kannst du nur beim Schlepper, am Ausgang (nach dem Boss) oder per teurer Flucht. Der Gierzähler erhöht die Beute pro Level. Dazu kommen Goblin-Würfel und Mimik-Truhen.
+- **Push-your-Luck:** Nach jedem Level geht es **tiefer**, aussteigen kannst du nur beim Schlepper, am Ausgang (nach dem Boss) oder per teurer Flucht. Der Gierzähler erhöht die Beute pro Level. Gewürfelt wird vor allem im Dorf: am **Würfeltisch in der Taverne** (Einsatz aus dem Tresor, max. 25 %). In der Gruft ist die Goblin-Höhle selten.
+- **Ereignisräume (ab v0.12):** Blutaltar, Mondquelle, gefangener Wicht, goldener Götze, gefallener Abenteurer. Jedes Ereignis bietet eine Entscheidung mit Risiko und Lohn.
 - **Stadt mit Gebäuden:** Taverne, Schmiede, Krämerladen, Händler, Gildenhaus, Tempel und Schatzkammer lassen sich ausbauen.
   - **Schmiede:** 3 gleiche Waffen zu einer seltenere verschmelzen, Waffen leveln und verbessern. Waffen sammeln im Kampf **EP**.
   - **Händler:** wechselnde Angebote alle 4 Stunden, gegen Gold neu würfeln.

@@ -5,7 +5,8 @@ config_version=5
 
 [application]
 
-config/version="0.11.1"
+config/quit_on_go_back=false
+config/version="0.12.0"
 
 config/name="Gier & Gruft"
 config/description="Rundenbasiertes, taktisches Dungeon-Incremental mit Push-your-Luck."
