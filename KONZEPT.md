@@ -1,14 +1,16 @@
-# 🎲 GIER & GRUFT — Spielkonzept (v0.2)
+# 🎲 GIER & GRUFT — Spielkonzept (v0.3)
 
 *Arbeitstitel. Rundenbasiertes, taktisches Dungeon-Incremental mit Push-your-Luck- und Gambling-Mechaniken für Android. Comic-Stil, Deutsch & Englisch, Godot 4.*
 
+> **v0.3:** Mehrere Dungeons mit je 10+ Etagen, jeder schwieriger als der vorige · Party aus **4 Helden** · Ton **düster-cool (Comic-Noir)** · Grafik als Vektor-Art aus Code (siehe §10.1).
+>
 > **v0.2 – Entscheidungen:** Comic-Stil statt Pixel-Art · Waffen-Leveling · „Mega-Progression“ · taktischer, **manueller** Kampf mit Fähigkeiten · mehrere Helden mit Klassen · Idle nur als Nebensystem (Expeditionen) · vorerst **keine Werbung / keine Monetarisierung** · Godot 4 · DE + EN.
 
 ---
 
 ## 1. Elevator Pitch
 
-> Du steigst Etage für Etage in eine verfluchte Gruft hinab. Jede Etage füllt deinen **Beutel** mit Gold – aber der Beutel ist nicht sicher.
+> Du führst deine Söldnertruppe durch eine Kette verfluchter Dungeons – jeder tiefer, dunkler und tödlicher als der letzte. Etage für Etage geht es hinab. Jede Etage füllt deinen **Beutel** mit Gold – aber der Beutel ist nicht sicher.
 > Nach jeder Runde entscheidest du: **Sichern, Teilen, Alles setzen – oder tiefer gehen.**
 > Wer stirbt, verliert den Beutel. Wer gierig ist und gewinnt, wird reich. Mit dem gesicherten Gold baust du dein Lager oben aus, wirst stärker – und gehst wieder runter.
 
@@ -43,7 +45,7 @@ Vorbilder (Mechanik, nicht Inhalt):
                         │ Run starten
                         ▼
    ┌────────────── RUNDE (= 1 Etage) ──────────────┐
-   │ 1. Taktischer Kampf (3 Helden, manuell)        │
+   │ 1. Taktischer Kampf (4 Helden, manuell)        │
    │ 2. Beute → in den BEUTEL (ungesichert)          │
    │ 3. ENTSCHEIDUNG:                                │
    │    🏦 Sichern   – Beutel heim, Run endet        │
@@ -66,6 +68,25 @@ Vorbilder (Mechanik, nicht Inhalt):
 - Jede Etage, die du *ohne Sichern* überstehst, erhöht den **Gierzähler** (+10 % auf alles im Beutel).
 - Sicherst du, wird der Zähler zurückgesetzt.
 - → Erzeugt den klassischen „nur noch eine Etage…“-Sog.
+
+### 3.3 Dungeon-Kette (Welten)
+Das Spiel besteht aus einer **Kette von Dungeons**. Jeder Dungeon hat **10–15 Etagen + Boss**. Besiegst du den Boss, wird der nächste, deutlich schwerere Dungeon freigeschaltet.
+
+| # | Dungeon | Etagen | Eigenheit (neue Mechanik) |
+|---|---|---|---|
+| 1 | **Die Aschekrypta** | 10 + Boss | Einführung; Untote, die nach dem Tod 1× aufstehen |
+| 2 | **Rattenkönigs Unterstadt** | 12 + Boss | Gift überall; Schwärme (viele schwache Gegner) |
+| 3 | **Die Ertrunkene Kathedrale** | 12 + Boss | Wasserstand steigt pro Zug – Kämpfe unter Zeitdruck |
+| 4 | **Glutminen von Karrag** | 14 + Boss | Lava-Felder: Positionen wechseln kostet HP |
+| 5 | **Der Schwarzmarkt der Verdammten** | 14 + Boss | Dämonen-Händler; Gambling-Räume häufiger, Einsätze höher |
+| 6 | **Spiegelabgrund** | 15 + Boss | Gegner kopieren deine Fähigkeiten |
+| 7 | **Gierschlund** (Endgame) | 15 + Boss | Der Dungeon „frisst“ Gold aus dem Beutel pro Etage |
+
+**Schwierigkeitssprung pro Dungeon:** Gegnerstärke ×4, Beute ×3,5 – du musst zwischen den Dungeons stärker werden (Helden, Waffen, Meisterschaft), das treibt die Progression.
+
+**Nach dem Boss – die Tiefe:** Wer den Boss besiegt hat, kann wählen: mit dem Beutel heimkehren **oder** in die **Tiefe** hinabsteigen – endlose Bonus-Etagen, die immer schneller schwerer werden, mit verdoppeltem Gierzähler und eigener Bestenliste. Push-your-Luck in Reinform.
+
+**Albtraum-Stufen (Prestige-Verknüpfung):** Nach einem Prestige lassen sich alle Dungeons auf *Albtraum I, II, III …* spielen (wie Schwierigkeitsgrade in Action-RPGs): Gegner stärker, aber neue Seltenheiten, mehr Seelen und Dungeon-spezifische Legendäre Waffen.
 
 ---
 
@@ -123,13 +144,13 @@ Jede Entscheidungsansicht zeigt immer:
 
 ### 5.3 Prestige-Schichten
 1. **Run** (5–10 min) – Beutel, Gierzähler.
-2. **Abstieg / Prestige 1** (alle ~1–3 h) – Gold & Gebäude zurücksetzen → *Splitter der Gier* (globaler Multiplikator). Neue Gruft-Biome.
+2. **Abstieg / Prestige 1** (alle ~1–3 h) – Gold & Gebäude zurücksetzen → *Splitter der Gier* (globaler Multiplikator). Dungeons bleiben freigeschaltet; neue **Albtraum-Stufe** (siehe §3.3).
 3. **Ewige Gier / Prestige 2** (spät) – setzt Splitter zurück, schaltet neue Klassen & Minispiele frei.
 
 Jede Schicht öffnet **neue Mechaniken**, nicht nur größere Zahlen (gegen das „Prestige als Krücke“-Problem).
 
 ### 5.4 Helden & Klassen
-Du führst eine **Party aus 3 Helden** in die Gruft. Helden sammelst du über die Taverne (feste Freischaltungen durch Fortschritt, Bosse und Erfolge – **kein** Gacha/Zufallskauf). Jeder Held hat eine **Klasse**, eine **persönliche Passive** und eine eigene Persönlichkeit (Comic-Sprüche!).
+Du führst eine **Party aus 4 Helden** in die Gruft (2 vorne, 2 hinten). Helden sammelst du über die Taverne (feste Freischaltungen durch Fortschritt, Bosse und Erfolge – **kein** Gacha/Zufallskauf). Jeder Held hat eine **Klasse**, eine **persönliche Passive** und eine eigene Persönlichkeit (Comic-Sprüche!).
 
 | Klasse | Rolle | Lieblingswaffen | Klassen-Mechanik |
 |---|---|---|---|
@@ -170,7 +191,7 @@ Waffen droppen in Elite- und Schatzräumen, bei Bossen (garantierte Seltenheit) 
 ### 5.6 Taktischer Kampf (Hauptspiel, manuell)
 Inspiriert von Darkest Dungeon (Positionen) und Slay the Spire (angezeigte Gegner-Absichten) – aber schneller und für Touch gebaut.
 
-- **Rundenbasiert:** Pro Zug hast du **3 Energie** für die ganze Party. Jeder Held hat 4 Fähigkeiten (2 von Klasse, 2 von Waffe) mit Energiekosten 0–3 und Abklingzeiten.
+- **Rundenbasiert:** Pro Zug hast du **4 Energie** für die ganze Party (nicht jeder Held kann jeden Zug alles – du musst priorisieren). Jeder Held hat 4 Fähigkeiten (2 von Klasse, 2 von Waffe) mit Energiekosten 0–3 und Abklingzeiten.
 - **Positionen:** Vordere & hintere Reihe. Manche Fähigkeiten treffen nur vorne, Fernkampf trifft hinten; Helden können tauschen (kostet 1 Energie).
 - **Gegner-Absichten sichtbar:** Über jedem Gegner steht, was er als Nächstes tut (Angriff 12, Blocken, Fluch…). → Planen statt Glück.
 - **Statuseffekte & Combos:** Brennen, Gift, Betäubung, Markiert, Verwundbar. Elemente kombinieren (Öl + Feuer, Wasser + Blitz).
@@ -259,18 +280,31 @@ Recherche-Ergebnisse (vor Release unbedingt aktuelle Texte prüfen):
 | Zufall | Seeded RNG pro Run | Tägliche Gruft, Reproduzierbarkeit, Anti-Cheat. |
 | Speicherung | Lokal (JSON, verschlüsselt) + optional Cloud-Save (Play Games Services) | |
 | Offline-Fortschritt | Zeitstempel-Differenz beim Start, gedeckelt | |
-| Grafik | **Comic-Stil**: dicke Outlines, Cel-Shading, kräftige Farben, Sprechblasen & Lautmalerei („BAM!“, „KLIRR!“). 2D-Skelett-Animation (Godot `Skeleton2D` oder Spine) für Helden | Ausdrucksstark, eigenständig, Animationen wiederverwendbar |
+| Grafik | **Comic-Noir**: tiefschwarze Schatten, harte Kontraste, dicke Outlines, stark reduzierte Palette (Schwarz, Knochenweiß, Grau + **eine Akzentfarbe pro Dungeon**, z. B. Blutrot, Giftgrün, Glut-Orange); Schraffuren, Lautmalerei in kantiger Schrift („KRACK.“). 2D-Skelett-Animation (Godot `Skeleton2D` oder Spine) für Helden | Ausdrucksstark, eigenständig, Animationen wiederverwendbar |
 | UI | Hochformat, Kampf im oberen Drittel, Fähigkeiten-Leiste unten (Daumen-Zone) | Einhand-Bedienung |
 | Lokalisierung | **Deutsch & Englisch** von Anfang an über Godot-Übersetzungen (`.csv`/`.po`), keine festen Texte im Code; Zahlenformat je Sprache (1.000 vs. 1,000) | Nachträgliches Übersetzen ist teuer |
 | Daten | Helden, Waffen, Gegner, Fähigkeiten als Godot-`Resource`-Dateien | Balancing ohne Code-Änderungen |
+
+### 10.1 Grafik-Produktion
+Ich (Claude) kann **keine gemalten Bilder erzeugen**, aber ich kann **Vektor-Grafiken als Code** (SVG) schreiben und Effekte in Godot-Shadern bauen. Der Comic-Noir-Stil passt dazu sehr gut, weil er von Silhouetten, harten Kontrasten und wenigen Farben lebt:
+
+| Was | Wie | Qualität |
+|---|---|---|
+| Helden & Gegner | SVG-Silhouetten mit Highlight-Kanten + Akzentfarbe, in Teile zerlegt (Kopf, Torso, Arme, Waffe) → in Godot animiert | gut & stimmig, eher stilisiert als detailliert |
+| Waffen & Icons | SVG, pro Seltenheit andere Kontur/Glow | sehr gut |
+| UI, Rahmen, Sprechblasen | SVG + Godot-Themes | sehr gut |
+| Effekte | Godot-Shader: Schraffur/Halftone, Outline, Blitz, Blut-Splatter, Screen-Shake | sehr gut |
+| Hintergründe | Ebenen aus Silhouetten (Bögen, Säulen, Ketten) + Nebel-Shader | gut |
+
+**Plan:** Prototyp komplett mit meiner Vektor-Art. Später können einzelne Teile (z. B. Helden-Porträts, Boss-Splash-Art) durch einen Künstler oder Bild-Tools ersetzt werden – das Projekt ist darauf ausgelegt, dass Grafiken einfach ausgetauscht werden können.
 
 ---
 
 ## 11. Balancing-Beispiel (Startwerte)
 
 ```
-Beute pro Etage        = 10 × 1.15^Etage × Gierzähler-Bonus
-Gegner-HP              = 20 × 1.18^Etage
+Beute pro Etage        = 10 × 1.15^Etage × 3.5^(Dungeon−1) × Gierzähler-Bonus
+Gegner-HP              = 20 × 1.18^Etage × 4^(Dungeon−1) × Albtraum-Faktor
 Gierzähler-Bonus       = 1 + 0.10 × Etagen_ohne_Sichern
 Seelen bei Run-Ende    = floor(Etage^1.3 / 3)
 Schmiede-Kosten        = 50 × 1.15^Level
@@ -285,18 +319,19 @@ Meisterschaft          = +1 % Waffentyp-Schaden pro Stufe, permanent
 *Mimik-Truhen EV = (3 + 1,5 + 0)/3 = 1,5 — absichtlich positiv, dafür nur 1× pro Run verfügbar (Schatzraum).*
 
 Ziel-Pacing:
-- Run 1: Tod auf Etage ~5–8, 8–12 Minuten.
-- Nach 30 Minuten: Etage 15–20, erste Prestige-Option sichtbar.
-- Nach 1 Woche: Prestige 2 freigeschaltet.
+- Run 1: Tod auf Etage ~5–8 im 1. Dungeon, 8–12 Minuten.
+- Nach ~1 Stunde: 1. Boss besiegt, Dungeon 2 offen.
+- Nach ~1 Tag: Dungeon 3–4, erste Prestige-Option / Albtraum I.
+- Nach 1–2 Wochen: Dungeon 7, Prestige 2.
 
 ---
 
 ## 12. MVP-Umfang (Prototyp, 6–8 Wochen)
 
-- [ ] Taktischer Kampf: 3er-Party, Energie, Positionen, Gegner-Absichten, 4 Statuseffekte
+- [ ] Taktischer Kampf: 4er-Party, Energie, Positionen, Gegner-Absichten, 4 Statuseffekte
 - [ ] 3 Klassen (Krieger, Schurke, Magier) + Glücksritter, je 1 Held
 - [ ] Waffen: 4 Waffentypen, 3 Seltenheiten, Level + Verbesserung (+1…+10)
-- [ ] 1 Biom, 10 Gegnertypen, 1 Boss alle 10 Etagen
+- [ ] 2 Dungeons (Aschekrypta, Unterstadt) mit je 10–12 Etagen + Boss, 12 Gegnertypen
 - [ ] Runden-Loop mit allen 4 Entscheidungen (Sichern / Teilen / Alles setzen / Tiefer)
 - [ ] 2 Minispiele: Goblin-Würfel, Mimik-Truhen
 - [ ] Lager: Schmiede, Taverne, Expeditionen (Idle)
@@ -313,7 +348,9 @@ Ziel-Pacing:
 
 | Thema | Entscheidung |
 |---|---|
-| Grafik | Comic-Stil (kein Pixel-Art) |
+| Grafik | Comic-Noir (düster-cool), Vektor-Art aus Code |
+| Struktur | Dungeon-Kette, je 10–15 Etagen + Boss, danach „Tiefe“ |
+| Party | 4 Helden |
 | Kampf | Taktisch & manuell; Idle nur über Expeditionen |
 | Progression | Helden, Klassen, Waffen-Leveling, Sterne, Meisterschaft, Prestige |
 | Monetarisierung | Vorerst keine (keine Werbung) |
@@ -321,9 +358,8 @@ Ziel-Pacing:
 | Sprache | Deutsch & Englisch |
 
 Noch offen:
-1. **Setting/Ton:** eher humorvoll (à la Comic-Fantasy) oder düster-cool (Comic-Noir)?
-2. **Partygröße:** 3 Helden ok oder lieber 4?
-3. **Grafik-Assets:** selbst zeichnen, Asset-Packs kaufen oder vorerst Platzhalter?
+1. **Name:** „Gier & Gruft“ behalten oder einen Noir-Titel (z. B. *„Blood & Bounty“*, *„Grimm Wager“*)?
+2. **Story:** Gibt es eine Rahmenhandlung (z. B. Söldnertruppe schuldet einem Dämon Gold) oder reines Gameplay?
 
 ---
 
