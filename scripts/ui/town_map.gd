@@ -46,7 +46,14 @@ func _ready() -> void:
 	container.add_child(vp)
 	scene = TownScene.new()
 	scene.map = self
+	var ground := TownGround.new()
+	ground.scene = scene
+	vp.add_child(ground)
 	vp.add_child(scene)
+	# Abendstimmung über allem (Lichter sind additiv und leuchten darüber)
+	var dusk := CanvasModulate.new()
+	dusk.color = Color(0.78, 0.8, 0.95)
+	vp.add_child(dusk)
 	var glow := TownGlow.new()
 	glow.scene = scene
 	vp.add_child(glow)
@@ -169,8 +176,7 @@ class TownScene extends Node2D:
 
 	# --- Zeichnen ---------------------------------------------------------------
 	func _draw() -> void:
-		_sky()
-		_island()
+		_villagers()
 		var ids: Array = LAYOUT.keys()
 		ids.sort_custom(func(a, b): return _depth(a) < _depth(b))
 		var hero_drawn := false
@@ -191,52 +197,21 @@ class TownScene extends Node2D:
 			o.append(o[0])
 			draw_polyline(o, Color(UIKit.GOLD, 0.5 + a * 0.5), 1.0)
 
-	func _sky() -> void:
-		var s := vs()
-		var steps := 10
-		for i in steps:
-			var k := float(i) / steps
-			draw_rect(Rect2(0, s.y * k, s.x, s.y / steps + 1), Color("10101e").lerp(Color("1d1838"), k))
-		# Sterne
-		for i in 40:
-			var h := (i * 7919 + 13) % 997
-			var p := Vector2(float(h * 37 % 1000) / 1000.0 * s.x, float(h * 53 % 1000) / 1000.0 * s.y * 0.6)
-			var tw := 0.5 + 0.5 * sin(t * (1.0 + float(i % 5) * 0.4) + i)
-			draw_rect(Rect2(p.round(), Vector2.ONE), Color(1, 1, 1, 0.25 + 0.5 * tw))
-		# Mond
-		var mp := Vector2(s.x * 0.86, 22)
-		draw_circle(mp, 10.0, Color("f4f4f4", 0.9))
-		draw_circle(mp + Vector2(4, -2), 9.0, Color("1a1838"))
-
-	func _island() -> void:
-		var o0 := iso(Vector2.ZERO)
-		var oR := iso(Vector2(GRID, 0))
-		var oB := iso(Vector2(GRID, GRID))
-		var oL := iso(Vector2(0, GRID))
-		# Erdsockel (schwebende Insel)
-		var depth := 14.0
-		draw_colored_polygon(PackedVector2Array([oL, oB, oB + Vector2(0, depth), oL + Vector2(0, depth + 4)]), Color("4a3328"))
-		draw_colored_polygon(PackedVector2Array([oB, oR, oR + Vector2(0, depth + 4), oB + Vector2(0, depth)]), Color("3e2b22"))
-		for i in 6:
-			var k := float(i) / 6.0
-			var p := oL.lerp(oB, k + 0.08)
-			draw_rect(Rect2(p + Vector2(0, depth), Vector2(2, 3 + i % 3)), Color("2e2019"))
-		# Kacheln
-		for gy in GRID:
-			for gx in GRID:
-				var c := _tile_color(gx, gy)
-				var p := PackedVector2Array([iso(Vector2(gx, gy)), iso(Vector2(gx + 1, gy)), iso(Vector2(gx + 1, gy + 1)), iso(Vector2(gx, gy + 1))])
-				draw_colored_polygon(p, c)
-				if (gx * 31 + gy * 17) % 7 == 0 and not _is_path(gx, gy):
-					var m := iso(Vector2(gx + 0.5, gy + 0.5))
-					draw_rect(Rect2(m + Vector2(-2, -1), Vector2(1, 2)), Color("a7f070", 0.6))
-					draw_rect(Rect2(m + Vector2(1, 0), Vector2(1, 2)), Color("a7f070", 0.5))
-		# Laternen am Platz
-		for g in [Vector2(3.5, 3.5), Vector2(6.5, 3.5), Vector2(3.5, 6.5), Vector2(6.5, 6.5)]:
+	## Dorfbewohner laufen die Straßen entlang.
+	func _villagers() -> void:
+		var walkers := [["cleric", Color("ffcd75"), Vector2(4.5, -3.0), Vector2(4.5, 13.0), 0.035],
+			["gambler", Color("38b764"), Vector2(-3.0, 5.5), Vector2(13.0, 5.5), 0.028],
+			["rogue", Color("ef7d57"), Vector2(5.5, 13.0), Vector2(5.5, -2.0), 0.03]]
+		for w in walkers:
+			var k := fmod(t * float(w[4]), 2.0)
+			var f := k if k < 1.0 else 2.0 - k
+			var g: Vector2 = (w[2] as Vector2).lerp(w[3], f)
+			if g.x >= 3.0 and g.x <= 7.0 and g.y >= 3.0 and g.y <= 7.0:
+				continue
 			var p := iso(g)
-			draw_rect(Rect2(p + Vector2(0, -14), Vector2(1, 14)), Color("1a1c2c"))
-			var f := 0.85 + 0.15 * sin(t * 9.0 + g.x)
-			draw_rect(Rect2(p + Vector2(-1, -17), Vector2(3, 3)), Color("ffcd75") * f)
+			var bob := -1.0 if fmod(t * 3.0, 1.0) < 0.5 else 0.0
+			draw_rect(Rect2(p + Vector2(-3, -1), Vector2(6, 1)), Color(0, 0, 0, 0.35))
+			draw_texture_rect(Figure.texture_for(w[0], w[1]), Rect2(p + Vector2(-6, -12 + bob), Vector2(12, 12)), false)
 
 	func _is_path(gx: int, gy: int) -> bool:
 		return (gx >= 4 and gx <= 5) or (gy >= 4 and gy <= 5)
@@ -463,3 +438,167 @@ class TownGlow extends Node2D:
 				_:
 					_l(c + Vector2(0, -6), 20.0, Color("ffcd75"), 0.18)
 		_l(scene.iso(Vector2(5, 5)), 16.0, Color("73eff7"), 0.25)
+
+
+## Landschaft rund ums Dorf: Wiesen, Wald, Fluss mit Brücke, Felder, Wege, Friedhof.
+## Wird nur neu gezeichnet, wenn sich die Größe ändert (spart Leistung).
+class TownGround extends Node2D:
+	var scene: TownScene
+
+	func _ready() -> void:
+		get_viewport().size_changed.connect(queue_redraw)
+
+	func _h(x: int, y: int) -> int:
+		var h := (x * 374761393 + y * 668265263) & 0x7fffffff
+		h = (h ^ (h >> 13)) * 1274126177
+		return (h ^ (h >> 16)) & 0x7fffffff
+
+	func kind(gx: int, gy: int) -> String:
+		if gx >= -5 and gx <= -4:
+			return "bridge" if gy == 4 or gy == 5 else "water"
+		if gx >= 0 and gx < GRID and gy >= 0 and gy < GRID:
+			if gx < 3 and gy < 3:
+				return "grave"
+			if gx >= 3 and gx <= 6 and gy >= 3 and gy <= 6:
+				return "plaza"
+			if (gx >= 4 and gx <= 5) or (gy >= 4 and gy <= 5):
+				return "road"
+			return "green"
+		if (gx >= 4 and gx <= 5 and gy > -12) or (gy >= 4 and gy <= 5):
+			return "road"
+		if gx >= 12 and gx <= 17 and gy >= 0 and gy <= 3:
+			return "field"
+		if gx >= 0 and gx <= 3 and gy >= 12 and gy <= 16:
+			return "field2"
+		return "wild"
+
+	func _draw() -> void:
+		var s := get_viewport_rect().size
+		var o := scene.origin()
+		var tiles: Array = []
+		for gy in range(-22, 34):
+			for gx in range(-22, 34):
+				var c := scene.iso(Vector2(gx + 0.5, gy + 0.5))
+				if c.x < -TW * 2 or c.x > s.x + TW * 2 or c.y < -TH * 2 or c.y > s.y + TH * 4:
+					continue
+				tiles.append(Vector2i(gx, gy))
+		# 1) Boden
+		for tg in tiles:
+			var gx: int = tg.x
+			var gy: int = tg.y
+			var k := kind(gx, gy)
+			var h := _h(gx, gy)
+			var col := Color("38b764")
+			match k:
+				"water":
+					col = Color("3b5dc9") if (gx + gy) % 2 == 0 else Color("3554b8")
+				"bridge":
+					col = Color("8a5a3c")
+				"grave":
+					col = Color("4f5a45") if h % 3 else Color("47513f")
+				"plaza":
+					col = Color("94b0c2") if (gx + gy) % 2 == 0 else Color("86a1b4")
+				"road":
+					col = Color("b08a5a") if h % 4 else Color("9c7a4e")
+				"field":
+					col = Color("ffcd75") if gx % 2 == 0 else Color("e0b05a")
+				"field2":
+					col = Color("6aa84f") if gy % 2 == 0 else Color("5a9442")
+				_:
+					col = [Color("38b764"), Color("33a85c"), Color("3fbf6a"), Color("2f9e55")][h % 4]
+			var p := PackedVector2Array([scene.iso(Vector2(gx, gy)), scene.iso(Vector2(gx + 1, gy)), scene.iso(Vector2(gx + 1, gy + 1)), scene.iso(Vector2(gx, gy + 1))])
+			draw_colored_polygon(p, col)
+			var m := scene.iso(Vector2(gx + 0.5, gy + 0.5))
+			match k:
+				"water":
+					draw_line(m + Vector2(-4, 0), m + Vector2(2, 0), Color("73eff7", 0.7), 1.0)
+				"bridge":
+					for j in 3:
+						draw_line(scene.iso(Vector2(gx, gy + 0.33 * j)), scene.iso(Vector2(gx + 1, gy + 0.33 * j)), Color("4a3328"), 1.0)
+				"field":
+					draw_line(scene.iso(Vector2(gx + 0.5, gy)), scene.iso(Vector2(gx + 0.5, gy + 1)), Color("c9a04a"), 1.0)
+				"wild", "green":
+					if h % 5 == 0:
+						draw_rect(Rect2(m + Vector2(-2, -1), Vector2(1, 2)), Color("a7f070"))
+						draw_rect(Rect2(m + Vector2(1, 0), Vector2(1, 2)), Color("a7f070"))
+					elif h % 11 == 0:
+						draw_rect(Rect2(m, Vector2(2, 2)), Color("f4f4f4") if h % 2 else Color("ffcd75"))
+		# Flussufer
+		for gy in range(-22, 34):
+			for edge in [-5, -3]:
+				var a := scene.iso(Vector2(edge, gy))
+				var b := scene.iso(Vector2(edge, gy + 1))
+				if a.y > -10 and a.y < s.y + 10:
+					draw_line(a, b, Color("1a1c2c", 0.6), 1.0)
+		# 2) Objekte (von hinten nach vorne): Bäume, Grabsteine, Zaun, Laternen
+		tiles.sort_custom(func(a, b): return a.x + a.y < b.x + b.y)
+		for tg in tiles:
+			var gx: int = tg.x
+			var gy: int = tg.y
+			var k := kind(gx, gy)
+			var h := _h(gx, gy)
+			var m := scene.iso(Vector2(gx + 0.5, gy + 0.5))
+			if k == "wild":
+				var near := gx >= -2 and gx <= GRID + 1 and gy >= -2 and gy <= GRID + 1
+				var dense := 2 if absi(gx - 5) + absi(gy - 5) > 12 else 4
+				if not near and h % dense == 0:
+					if h % 3 == 0:
+						_pine(m + Vector2(float(h % 5) - 2.0, 0))
+					else:
+						_tree(m + Vector2(float(h % 5) - 2.0, 0), h)
+				elif not near and h % 13 == 1:
+					_rock(m)
+			elif k == "grave" and h % 2 == 0 and not (gx >= 0 and gx <= 2 and gy >= 0 and gy <= 2 and Vector2(gx, gy).distance_to(Vector2(1.5, 1.5)) < 1.2):
+				_tomb(m, h)
+		# Friedhofszaun
+		var fz := [Vector2(0, 3), Vector2(3, 3), Vector2(3, 0)]
+		for i in range(fz.size() - 1):
+			var a: Vector2 = fz[i]
+			var b: Vector2 = fz[i + 1]
+			for j in 13:
+				var p := scene.iso(a.lerp(b, j / 12.0))
+				draw_rect(Rect2(p + Vector2(0, -5), Vector2(1, 5)), Color("1a1c2c"))
+			draw_line(scene.iso(a) + Vector2(0, -4), scene.iso(b) + Vector2(0, -4), Color("1a1c2c"), 1.0)
+		# Laternen am Platz
+		for g in [Vector2(3.5, 3.5), Vector2(6.5, 3.5), Vector2(3.5, 6.5), Vector2(6.5, 6.5)]:
+			var p := scene.iso(g)
+			draw_rect(Rect2(p + Vector2(0, -14), Vector2(1, 14)), Color("1a1c2c"))
+			draw_rect(Rect2(p + Vector2(-1, -17), Vector2(3, 3)), Color("ffcd75"))
+
+	func _tree(p: Vector2, h: int) -> void:
+		var ink := Color("1a1c2c")
+		var crown: Color = [Color("257179"), Color("38b764"), Color("2f8a4f")][h % 3]
+		draw_rect(Rect2(p + Vector2(-1, -6), Vector2(3, 7)), Color("4a3328"))
+		draw_rect(Rect2(p + Vector2(-5, -1), Vector2(11, 2)), Color(0, 0, 0, 0.3))
+		draw_circle(p + Vector2(0, -11), 7.0, ink)
+		draw_circle(p + Vector2(0, -11), 6.0, crown)
+		draw_circle(p + Vector2(-2, -13), 3.0, crown.lightened(0.18))
+		draw_rect(Rect2(p + Vector2(-3, -15), Vector2(2, 1)), crown.lightened(0.35))
+
+	func _pine(p: Vector2) -> void:
+		var ink := Color("1a1c2c")
+		draw_rect(Rect2(p + Vector2(-4, -1), Vector2(9, 2)), Color(0, 0, 0, 0.3))
+		draw_rect(Rect2(p + Vector2(-1, -4), Vector2(2, 4)), Color("4a3328"))
+		for k in 3:
+			var y := -4.0 - k * 5.0
+			var w := 7.0 - k * 1.5
+			draw_colored_polygon(PackedVector2Array([p + Vector2(-w - 1, y + 1), p + Vector2(w + 1, y + 1), p + Vector2(0, y - 8)]), ink)
+			draw_colored_polygon(PackedVector2Array([p + Vector2(-w, y), p + Vector2(w, y), p + Vector2(0, y - 7)]), Color("257179") if k % 2 == 0 else Color("2a8a7a"))
+
+	func _rock(p: Vector2) -> void:
+		draw_rect(Rect2(p + Vector2(-3, -3), Vector2(6, 4)), Color("1a1c2c"))
+		draw_rect(Rect2(p + Vector2(-2, -3), Vector2(4, 3)), Color("94b0c2"))
+		draw_rect(Rect2(p + Vector2(-2, -3), Vector2(2, 1)), Color("f4f4f4"))
+
+	func _tomb(p: Vector2, h: int) -> void:
+		var ink := Color("1a1c2c")
+		if h % 3 == 0:
+			# Kreuz
+			draw_rect(Rect2(p + Vector2(-1, -8), Vector2(3, 8)), ink)
+			draw_rect(Rect2(p + Vector2(-3, -6), Vector2(7, 3)), ink)
+			draw_rect(Rect2(p + Vector2(0, -7), Vector2(1, 7)), Color("94b0c2"))
+			draw_rect(Rect2(p + Vector2(-2, -5), Vector2(5, 1)), Color("94b0c2"))
+		else:
+			draw_rect(Rect2(p + Vector2(-3, -7), Vector2(6, 7)), ink)
+			draw_rect(Rect2(p + Vector2(-2, -6), Vector2(4, 6)), Color("566c86"))
+			draw_rect(Rect2(p + Vector2(-1, -5), Vector2(2, 1)), Color("94b0c2"))
