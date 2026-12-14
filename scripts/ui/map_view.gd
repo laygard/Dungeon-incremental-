@@ -508,9 +508,10 @@ func _draw() -> void:
 		return
 	if _img_tex == null or _img_size != size:
 		_img_size = size
-		_img_tex = ImageTexture.create_from_image(_render())
+		_img_tex = _base_texture()
+	draw_rect(Rect2(Vector2.ZERO, size), Color("0d0e17"))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(PX, PX))
-	draw_texture(_img_tex, Vector2.ZERO)
+	_draw_visible(_img_tex)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# Raum-Symbole
 	var font := UIKit.font()
@@ -677,109 +678,160 @@ func _floor_look(look: int, x: int, y: int, rr: Rect2i, c: Color, mortar: Color)
 				c = Color("b13e53").darkened(0.15)
 	return c
 
+## Grundbild des ganzen Levels (alle Räume + Gänge, voll beleuchtet). Wird nur einmal je
+## Level und Größe erzeugt und zwischengespeichert; Sichtbarkeit wird beim Zeichnen darübergelegt.
+static var _base_cache := {}
+
+func _base_key() -> String:
+	var parts := PackedStringArray([str(Vector2i(size))])
+	for r in m["rooms"]:
+		parts.append("%d,%d,%d" % [int(r["x"]), int(r["y"]), int(r.get("look", 0))])
+	for l in m["links"]:
+		parts.append("%d-%d" % [int(l[0]), int(l[1])])
+	return ",".join(parts)
+
+func _base_texture() -> ImageTexture:
+	var key := _base_key()
+	if _base_cache.has(key):
+		return _base_cache[key]
+	if _base_cache.size() > 3:
+		_base_cache.clear()
+	var tex := ImageTexture.create_from_image(_render())
+	_base_cache[key] = tex
+	return tex
+
 func _render() -> Image:
 	var W := int(ceil(size.x / PX))
 	var H := int(ceil(size.y / PX))
 	var walk := PackedByteArray()
 	walk.resize(W * H)
 	walk.fill(0)
-	var vis := PackedByteArray()          # 1 = gesehen, 2 = besucht/erledigt (heller)
-	vis.resize(W * H)
-	vis.fill(0)
 	var rid := PackedInt32Array()         # Raumindex je Pixel (-1 = Gang/Wand)
 	rid.resize(W * H)
 	rid.fill(-1)
 	var rects := {}
-	var mark := func(rect: Rect2i, level: int, room: int) -> void:
+	var mark := func(rect: Rect2i, room: int) -> void:
 		for y in range(maxi(0, rect.position.y), mini(H, rect.end.y)):
 			for x in range(maxi(0, rect.position.x), mini(W, rect.end.x)):
 				walk[y * W + x] = 1
-				vis[y * W + x] = maxi(vis[y * W + x], level)
 				if room >= 0:
 					rid[y * W + x] = room
-	for i in m["rooms"].size():
-		var r: Dictionary = m["rooms"][i]
-		if not r["seen"]:
-			continue
-		var rr := room_rect(i)
-		var lvl := 2 if (r["done"] or i == int(m["pos"])) else 1
-		var rpx := Rect2i(Vector2i(rr.position / PX), Vector2i(rr.size / PX))
-		rects[i] = rpx
-		mark.call(rpx, lvl, i)
 	for l in m["links"]:
-		var a: int = l[0]
-		var b: int = l[1]
-		if not (m["rooms"][a]["seen"] and m["rooms"][b]["seen"]):
-			continue
-		var pts: Array = [room_center(a)]
-		pts.append_array(corridor_corners(a, b))
-		pts.append(room_center(b))
-		var half := 3
-		var lvl := 2 if (m["rooms"][a]["done"] and m["rooms"][b]["done"]) else 1
-		for k in range(1, pts.size()):
-			var ca: Vector2 = pts[k - 1] / PX
-			var cb: Vector2 = pts[k] / PX
-			var r0 := Vector2i(int(minf(ca.x, cb.x)) - half, int(minf(ca.y, cb.y)) - half - 2)
-			var r1 := Vector2i(int(maxf(ca.x, cb.x)) + half + 1, int(maxf(ca.y, cb.y)) + half - 1)
-			mark.call(Rect2i(r0, r1 - r0), lvl, -1)
-	var img := Image.create(W, H, false, Image.FORMAT_RGBA8)
-	img.fill(Color("0d0e17"))
+		for seg in _corridor_segments(int(l[0]), int(l[1])):
+			mark.call(seg, -1)
+	for i in m["rooms"].size():
+		var rpx := _room_px(i)
+		rects[i] = rpx
+		mark.call(rpx, i)
+	# Abstand zum nächsten Boden darunter (für Wandfronten) und Rand um den Boden
+	var below := PackedByteArray()
+	below.resize(W * H)
+	below.fill(0)
+	var rim := PackedByteArray()
+	rim.resize(W * H)
+	rim.fill(0)
+	for x in W:
+		var nearest := -100
+		for y in range(H - 1, -1, -1):
+			var idx := y * W + x
+			if walk[idx] == 1:
+				nearest = y
+				for dy in [-1, 0, 1]:
+					for dx in [-1, 0, 1]:
+						var nx: int = x + dx
+						var ny: int = y + dy
+						if nx >= 0 and ny >= 0 and nx < W and ny < H:
+							rim[ny * W + nx] = 1
+			elif nearest >= 0 and nearest - y <= 5:
+				below[idx] = nearest - y
+	var data := PackedByteArray()
+	data.resize(W * H * 4)
+	var bg := Color("0d0e17")
 	var floor_a := Color("2e2a40")
 	var floor_b := Color("27243a")
 	var mortar := Color("1f1c2e")
 	var stone := Color("566c86")
 	var stone_hi := Color("94b0c2")
 	var stone_dk := Color("333c57")
+	var books := [Color("b13e53"), Color("3b5dc9"), Color("38b764"), Color("ffcd75"), Color("5d275d"), Color("ef7d57")]
 	for y in H:
 		for x in W:
 			var idx := y * W + x
-			var c := Color(0, 0, 0, 0)
-			var lvl := 0
+			var c := bg
 			if walk[idx] == 1:
-				lvl = vis[idx]
 				# Bodenplatten 6×6 versetzt
 				var row := y / 6
 				var bx := (x + (row % 2) * 3) / 6
 				c = floor_a if _hash(bx, row) % 3 > 0 else floor_b
 				if y % 6 == 0 or (x + (row % 2) * 3) % 6 == 0:
 					c = mortar
-				if _hash(x, y) % 31 == 0:
+				elif _hash(x, y) % 31 == 0:
 					c = c.lightened(0.12)
 				var ri := rid[idx]
 				if ri >= 0:
 					c = _floor_look(int(m["rooms"][ri].get("look", 0)), x, y, rects[ri], c, mortar)
-			else:
-				# Wand? Ziegelfront, wenn 1–5 Pixel darunter Boden ist
-				var below := 0
-				for k in range(1, 6):
-					if y + k < H and walk[(y + k) * W + x] == 1:
-						below = k
-						lvl = vis[(y + k) * W + x]
-						break
-				if below > 0:
-					var brow := (y + 50) / 3
-					c = stone if (x + (brow % 2) * 2) % 5 != 0 and (y + 50) % 3 != 0 else stone_dk
-					if (y + 50) % 3 == 1 and (x + (brow % 2) * 2) % 5 != 0:
-						c = stone_hi if _hash(x / 5, brow) % 4 == 0 else stone
-					if below == 5:
-						c = stone_hi.darkened(0.15)
-					# Bibliothek: Bücherregal statt Ziegeln
-					var wr := rid[(y + below) * W + x]
-					if wr >= 0 and int(m["rooms"][wr].get("look", 0)) == 5 and below >= 2:
-						var books := [Color("b13e53"), Color("3b5dc9"), Color("38b764"), Color("ffcd75"), Color("5d275d"), Color("ef7d57")]
-						c = Color("3e2b22") if x % 3 == 0 else (books[_hash(x / 3, y / 4) % books.size()] as Color).darkened(0.25)
-				else:
-					# Rand rings um den Boden (Seiten/unten)
-					for dy in [-1, 0, 1]:
-						for dx in [-1, 0, 1]:
-							var nx: int = x + dx
-							var ny: int = y + dy
-							if nx >= 0 and ny >= 0 and nx < W and ny < H and walk[ny * W + nx] == 1:
-								lvl = maxi(lvl, vis[ny * W + nx])
-					if lvl > 0:
-						c = stone_dk
-			if c.a > 0.0:
-				if lvl == 1:
-					c = c.darkened(0.45)
-				img.set_pixel(x, y, c)
-	return img
+			elif below[idx] > 0:
+				var bl := int(below[idx])
+				var brow := (y + 50) / 3
+				c = stone if (x + (brow % 2) * 2) % 5 != 0 and (y + 50) % 3 != 0 else stone_dk
+				if (y + 50) % 3 == 1 and (x + (brow % 2) * 2) % 5 != 0:
+					c = stone_hi if _hash(x / 5, brow) % 4 == 0 else stone
+				if bl == 5:
+					c = stone_hi.darkened(0.15)
+				# Bibliothek: Bücherregal statt Ziegeln
+				var wr := rid[(y + bl) * W + x]
+				if wr >= 0 and bl >= 2 and int(m["rooms"][wr].get("look", 0)) == 5:
+					c = Color("3e2b22") if x % 3 == 0 else (books[_hash(x / 3, y / 4) % books.size()] as Color).darkened(0.25)
+			elif rim[idx] == 1:
+				c = stone_dk
+			var o := idx * 4
+			data[o] = c.r8
+			data[o + 1] = c.g8
+			data[o + 2] = c.b8
+			data[o + 3] = 255
+	return Image.create_from_data(W, H, false, Image.FORMAT_RGBA8, data)
+
+## Raumfläche in Kunst-Pixeln.
+func _room_px(i: int) -> Rect2i:
+	var rr := room_rect(i)
+	return Rect2i(Vector2i(rr.position / PX), Vector2i(rr.size / PX))
+
+## Gangstücke zwischen zwei Räumen in Kunst-Pixeln.
+func _corridor_segments(a: int, b: int) -> Array:
+	var pts: Array = [room_center(a)]
+	pts.append_array(corridor_corners(a, b))
+	pts.append(room_center(b))
+	var half := 3
+	var out: Array = []
+	for k in range(1, pts.size()):
+		var ca: Vector2 = pts[k - 1] / PX
+		var cb: Vector2 = pts[k] / PX
+		var r0 := Vector2i(int(minf(ca.x, cb.x)) - half, int(minf(ca.y, cb.y)) - half - 2)
+		var r1 := Vector2i(int(maxf(ca.x, cb.x)) + half + 1, int(maxf(ca.y, cb.y)) + half - 1)
+		out.append(Rect2i(r0, r1 - r0))
+	return out
+
+## Sichtbare Teile des Grundbilds zeichnen (Kunst-Pixel-Koordinaten, Transform ×PX aktiv).
+func _draw_visible(tex: ImageTexture) -> void:
+	var shade := Color(0, 0, 0, 0.45)
+	var grow := func(r: Rect2i) -> Rect2:
+		return Rect2(Vector2(r.position) + Vector2(-1, -6), Vector2(r.size) + Vector2(2, 7))
+	for l in m["links"]:
+		var a: int = l[0]
+		var b: int = l[1]
+		if not (m["rooms"][a]["seen"] and m["rooms"][b]["seen"]):
+			continue
+		var dim: bool = not (m["rooms"][a]["done"] and m["rooms"][b]["done"])
+		for seg in _corridor_segments(a, b):
+			var rr: Rect2 = grow.call(seg)
+			draw_texture_rect_region(tex, rr, rr)
+			if dim:
+				draw_rect(rr, shade)
+	for i in m["rooms"].size():
+		var r: Dictionary = m["rooms"][i]
+		if not r["seen"]:
+			continue
+		var rr: Rect2 = grow.call(_room_px(i))
+		draw_texture_rect_region(tex, rr, rr)
+		if not (r["done"] or i == int(m["pos"])):
+			draw_rect(rr, shade)

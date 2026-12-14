@@ -239,7 +239,7 @@ func _hide_choices() -> void:
 
 ## Auto-Erkunden: nach kurzer Pause selbst zum nächsten Raum laufen.
 func _auto_next() -> void:
-	await _wait(0.9)
+	await _wait(0.35)
 	if not is_inside_tree() or busy or map_view.walking or not _explore():
 		return
 	var t := Game.auto_target()
@@ -300,9 +300,14 @@ func _build_items() -> void:
 		b.disabled = (it["where"] == "combat") != (combat != null)
 		item_row.add_child(b)
 
+## Zauberleiste bleibt immer im Layout (nur abgedunkelt) – so ändert sich die Kartengröße
+## beim Kampfbeginn nicht und nichts muss neu gezeichnet werden.
 func _show_battle_ui(on: bool) -> void:
-	spell_bar.visible = on
-	mana_bar.get_parent().visible = on
+	spell_bar.modulate.a = 1.0 if on else 0.35
+	mana_bar.get_parent().modulate.a = 1.0 if on else 0.0
+	if not on:
+		for sp in spell_btns.keys():
+			spell_btns[sp].disabled = true
 	_build_items()
 
 func _make_boss_bar() -> void:
@@ -366,7 +371,7 @@ func _on_arrived(i: int) -> void:
 	if fresh:
 		map_view.reveal(i)
 		busy = true
-		await _wait(0.75 if res != "" else 0.4)
+		await _wait(0.5 if res != "" else 0.25)
 		busy = false
 		if not is_inside_tree():
 			return
@@ -404,7 +409,7 @@ func _auto_battle(kind: String) -> void:
 	map_view.start_battle(combat)
 	_make_boss_bar()
 	Tutorial.offer(self, [{"id": "battle", "target": spell_bar.get_parent()}])
-	await _wait(0.6)
+	await _wait(0.3)
 	var turns := 0
 	while combat.result == "" and turns < 80:
 		var guard := 0
@@ -433,7 +438,7 @@ func _auto_battle(kind: String) -> void:
 		combat.end_enemy_phase()
 		map_view.play_events(combat.take_events())
 		turns += 1
-	await _wait(0.7)
+	await _wait(0.4)
 	if not is_inside_tree():
 		return
 	if combat.result == "win":

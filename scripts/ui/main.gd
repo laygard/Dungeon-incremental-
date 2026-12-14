@@ -77,6 +77,9 @@ func go(screen: String, p := {}) -> void:
 		Tutorial.offer(current, [{"id": "scr_" + screen}])
 	if dialog_layer:
 		move_child(dialog_layer, -1)
+	# Hinter Vollbild-Ansichten (Karte, Kampf) braucht der Hintergrund keine Effekte
+	if backdrop:
+		backdrop.set_fx(Game.data.get("fx", true) and not screen in ["floor", "combat"])
 
 ## Comic-Panel-Dialog mit Titel, Text und OK.
 func message(title_text: String, body: String, on_close := Callable()) -> void:
