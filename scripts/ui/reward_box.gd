@@ -19,5 +19,10 @@ static func fill(rv: VBoxContainer, rw: Dictionary, empty_key := "ROOM_DONE", fs
 		rv.add_child(UIKit.label(t.call("WEAPON_LEVEL_UP") % [t.call(Defs.hero_def(hid)["name"])], fs - 4, UIKit.BLUE))
 	if rw.has("hero"):
 		rv.add_child(UIKit.label(t.call("NEW_HERO") % [t.call(Defs.hero_def(rw["hero"])["name"])], fs, UIKit.GOLD))
+	if rw.has("mission"):
+		var ms: Dictionary = rw["mission"]
+		rv.add_child(UIKit.label(t.call("MS_DONE") % [Fmt.num(float(ms["gold"])), Fmt.num(float(ms["souls"]))], fs, UIKit.GOLD))
+	if rw.has("tier_up"):
+		rv.add_child(UIKit.label(t.call("MS_TIER_UP") % [t.call(Defs.tier(int(rw["tier_up"]))["name"])], fs - 2, UIKit.RED))
 	if rw.get("unlocked", false):
 		rv.add_child(UIKit.label(t.call("DUNGEON_UNLOCKED"), fs, UIKit.RED))

@@ -26,6 +26,7 @@ class Unit:
 	var revive := false
 	var boss := false
 	var elite := false
+	var on_hit := ""          # Element-Nebenwirkung bei Treffern: burn / weak / poison
 	var st := {}
 
 	func _init() -> void:
@@ -467,6 +468,23 @@ func end_enemy_phase() -> void:
 	turn += 1
 	_start_player_turn()
 
+## Element-Effekt eines Gegnertreffers (Feuer: Brand, Eis: Schwäche, Gift: Gift).
+func _on_hit(e: Unit, t: Unit) -> void:
+	if e.on_hit == "" or not t.alive() or rng.randf() > 0.5:
+		return
+	match e.on_hit:
+		"burn":
+			t.st["burn_t"] = maxi(t.st["burn_t"], 2)
+			t.st["burn_d"] = maxf(t.st["burn_d"], e.atk * 0.25)
+			_ev("status", t, 0.0, "ST_BURN")
+		"weak":
+			t.st["weak"] = maxi(t.st["weak"], 1)
+			_ev("status", t, 0.0, "ST_WEAK")
+		"poison":
+			t.st["poison_d"] += e.atk * 0.15
+			t.st["poison_t"] = maxi(t.st["poison_t"], 3)
+			_ev("status", t, 0.0, "ST_POISON")
+
 func _roll_intent(e: Unit) -> void:
 	if e.pattern.is_empty():
 		e.intent = ["attack", 1.0]
@@ -498,9 +516,11 @@ func _do_intent(e: Unit) -> void:
 			var t := _pick_hero_target(e)
 			if t:
 				_damage(t, e.atk * v * weak_mult)
+				_on_hit(e, t)
 		"attack_all":
 			for t in living(heroes):
 				_damage(t, e.atk * v * weak_mult)
+				_on_hit(e, t)
 		"block":
 			e.block += e.atk * v
 			_ev("block", e, e.atk * v)

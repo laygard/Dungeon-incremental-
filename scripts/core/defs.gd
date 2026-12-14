@@ -245,6 +245,32 @@ static func souls_for(dungeon: int, depth: int) -> float:
 		return 0.0
 	return floor(pow(depth, 1.3) / 3.0 * (1.0 + 0.75 * dungeon)) + 1.0
 
+# --- Auftragsbrett der Abenteurergilde -------------------------------------------------
+## Elemente verändern einen Dungeon: Gegner zäher/stärker, Treffer mit Nebenwirkung, mehr Gold.
+const ELEMENTS := {
+	"none": {"name": "EL_NONE", "desc": "EL_NONE_D", "accent": Color("94b0c2"), "hp": 1.0, "atk": 1.0, "gold": 1.0, "icon": "skull", "on_hit": ""},
+	"fire": {"name": "EL_FIRE", "desc": "EL_FIRE_D", "accent": Color("ef7d57"), "hp": 1.0, "atk": 1.2, "gold": 1.3, "icon": "sp_fire", "on_hit": "burn"},
+	"ice": {"name": "EL_ICE", "desc": "EL_ICE_D", "accent": Color("73eff7"), "hp": 1.35, "atk": 0.95, "gold": 1.3, "icon": "sp_frost", "on_hit": "weak"},
+	"venom": {"name": "EL_VENOM", "desc": "EL_VENOM_D", "accent": Color("a7f070"), "hp": 1.1, "atk": 1.05, "gold": 1.3, "icon": "potion", "on_hit": "poison"},
+}
+const ELEMENT_ORDER := ["fire", "ice", "venom"]
+## Schwierigkeitsgrade: Gegner-Multiplikator, Belohnungs-Multiplikator, Totenköpfe.
+const TIERS := [
+	{"name": "DIFF_0", "mult": 1.0, "reward": 1.0},
+	{"name": "DIFF_1", "mult": 1.7, "reward": 2.0},
+	{"name": "DIFF_2", "mult": 2.9, "reward": 3.8},
+	{"name": "DIFF_3", "mult": 4.8, "reward": 7.0},
+	{"name": "DIFF_4", "mult": 8.0, "reward": 13.0},
+]
+const MISSION_PERIOD := 6 * 3600       # neue Gilden-Aufträge alle 6 Stunden
+const MISSION_COUNT := 4
+
+static func element(id: String) -> Dictionary:
+	return ELEMENTS.get(id, ELEMENTS["none"])
+
+static func tier(t: int) -> Dictionary:
+	return TIERS[clampi(t, 0, TIERS.size() - 1)]
+
 static func talent_cost(id: String, level: int) -> float:
 	var t: Dictionary = talent_def(id)
 	return ceil(float(t["base"]) * pow(float(t["growth"]), level))

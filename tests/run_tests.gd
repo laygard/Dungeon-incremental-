@@ -34,6 +34,7 @@ func _initialize() -> void:
 	_test_gamble()
 	_test_map()
 	_test_tree()
+	_test_missions()
 	_test_town()
 	_test_combat_sim()
 	_test_new_heroes()
@@ -174,6 +175,55 @@ func _sim_run(dungeon: int, _take := "fight") -> Dictionary:
 				return {"depth": d2, "died": false, "turns": float(turns_total) / maxi(1, fights)}
 			G.go_deeper()
 	return {}
+
+func _test_missions() -> void:
+	print("[Auftragsbrett]")
+	_fresh()
+	G.data["unlocked"] = 2
+	var board: Array = G.mission_board()
+	var story := board.filter(func(m): return m["story"])
+	var contracts := board.filter(func(m): return not m["story"])
+	check(story.size() == 2 and contracts.size() == Defs.MISSION_COUNT, "Brett: %d Hauptaufträge, %d Gildenaufträge" % [story.size(), contracts.size()])
+	check(G.mission_board() == board, "Brett ist innerhalb einer Periode stabil")
+	var ok := true
+	for m in contracts:
+		if not Defs.ELEMENT_ORDER.has(m["element"]) or int(m["floors"]) < 3 or float(m["gold"]) <= 0.0 or int(m["tier"]) > 1:
+			ok = false
+	check(ok, "Gildenaufträge haben Element, Tiefe ≥ 3, Belohnung, Stufe ≤ freigeschaltet+1")
+	# Gegnerstärke: Feuer + Schwer gegenüber normal
+	G.start_run(0)
+	var e0 = G.build_enemies("fight")[0]
+	var base_hp: float = e0.max_hp / float(Defs.ENEMIES[e0.id]["hp"])
+	G.end_run(false)
+	var m := {"id": "test", "dungeon": 0, "element": "fire", "tier": 1, "floors": 3, "story": false, "gold": 500.0, "souls": 3.0, "min_heroes": 1, "power": 1.0}
+	G.start_mission(m)
+	check(G.run.floors() == 3 and G.run.is_boss_floor() == false, "Auftrag mit 3 Etagen")
+	var e = G.build_enemies("fight")[0]
+	var ratio: float = e.max_hp / float(Defs.ENEMIES[e.id]["hp"]) / base_hp
+	check(ratio > 1.5 and e.on_hit == "burn", "Feuer/Schwer: Gegner ×%.2f Leben und mit Brand-Treffern" % ratio)
+	var c: Combat = G.create_combat("fight")
+	var burned := false
+	for i in 30:
+		c.enemies[0].intent = ["attack", 1.0]
+		c.enemy_act(0)
+		for h in c.heroes:
+			if h.st["burn_t"] > 0:
+				burned = true
+		if burned or c.result != "":
+			break
+	check(burned, "Feuer-Treffer setzen Helden in Brand")
+	G.run.in_combat = ""
+	G.run.depth = 3
+	var v0: float = G.data["vault"]
+	var cb: Combat = G.create_combat("boss")
+	for u in cb.enemies:
+		u.hp = 0.0
+	cb.result = "win"
+	var rw: Dictionary = G.on_combat_won("boss", cb)
+	check(rw.has("mission") and float(G.data["vault"]) >= v0 + 500.0, "Boss besiegt → Auftragsbelohnung sicher im Tresor")
+	check(G.data["missions_done"].has("test") and int(G.data["max_tier"]) == 2, "Auftrag erledigt, nächste Schwierigkeit frei (Stufe %d)" % int(G.data["max_tier"]))
+	G.end_run(false)
+	_fresh()
 
 func _test_tree() -> void:
 	print("[Endloser Talentbaum]")

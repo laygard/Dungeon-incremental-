@@ -11,7 +11,14 @@ func _init() -> void:
 	var where := tr("FLOOR_OF") % [r.depth, r.floors()]
 	if r.in_abyss():
 		where = tr("ABYSS_FLOOR") % [r.depth - r.floors()]
-	var title := UIKit.label(tr(dg["name"]).to_upper() + "  ·  " + where, 22, dg["accent"])
+	var nm := tr(dg["name"]).to_upper()
+	var col: Color = dg["accent"]
+	if r.element() != "none":
+		nm = tr(Defs.element(r.element())["name"]).to_upper() + ": " + nm
+		col = Defs.element(r.element())["accent"]
+	if r.tier() > 0:
+		nm += " (" + tr(Defs.tier(r.tier())["name"]) + ")"
+	var title := UIKit.label(nm + "  ·  " + where, 22, col)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(title)
 	var bag := UIKit.label(tr("BAG") + ": " + Fmt.num(r.bag) + (("  +" + str(r.items.size()) + " " + tr("ITEMS")) if not r.items.is_empty() else ""), 20, UIKit.GOLD)

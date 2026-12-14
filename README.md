@@ -7,14 +7,19 @@ Das vollständige Spielkonzept steht in [`KONZEPT.md`](KONZEPT.md).
 | Stadt | Dungeon-Karte | Auto-Kampf im Raum |
 |---|---|---|
 | ![](docs/screenshots/01_hub.png) | ![](docs/screenshots/04_floor.png) | ![](docs/screenshots/17_auto_battle.png) |
+| **Auftragsbrett** | **Würfeln am Ausgang** | **Tutorial** |
+| ![](docs/screenshots/02b_contract.png) | ![](docs/screenshots/09c_dice_done.png) | ![](docs/screenshots/21_tutorial_spot.png) |
 | **Schmiede** | **Gildenhaus** | **Tempel-Talente** |
 | ![](docs/screenshots/12_forge.png) | ![](docs/screenshots/15_guild.png) | ![](docs/screenshots/18_talents.png) |
 | **Helden & Prestige** | **Krämerladen** | **Kampf (manuell)** |
 | ![](docs/screenshots/03_heroes.png) | ![](docs/screenshots/13_store.png) | ![](docs/screenshots/06_combat_hit.png) |
 
-## Was der Prototyp kann (v0.5)
+## Was der Prototyp kann (v0.6)
 
-- **Begehbare Dungeons:** Jede Etage ist eine Karte aus Räumen und Gängen in Draufsicht. Die Party läuft als Kette, Nebel verdeckt Unentdecktes. Vor der Treppe steht immer eine Wache. Auf Wunsch erkundet die Party selbst (**Auto-Erkunden**).
+- **Auftragsbrett der Abenteurergilde:** Zettel an der Wand. Hauptaufträge führen durch ganze Dungeons, Gildenaufträge (alle 6 h neu) bringen **Feuer, Eis oder Gift** und Schwierigkeitsgrade von Normal bis Verdammnis – mit Anforderungen, empfohlener Kampfkraft und Belohnung.
+- **Tutorial:** Mortis, der Gruftwächter, erklärt alles Schritt für Schritt mit Spotlight auf dem jeweiligen Element (überspringbar, in der Stadt neu startbar).
+- **Würfeltisch:** Würfelbecher schütteln, aufknallen, Würfel kullern lassen. Wer die Gruft verlässt, trifft am Ausgang auf Mortis und kann ein letztes Mal zocken.
+- **Begehbare Dungeons:** Jede Etage ist eine Karte aus Räumen und Gängen in Draufsicht. Die Party läuft als Kette, Nebel verdeckt Unentdecktes. Nach jedem Raum wählst du, wohin es weitergeht. Vor der Treppe steht immer eine Wache. Auf Wunsch erkundet die Party selbst (**Auto-Erkunden**).
 - **Auto-Kampf im Raum:** Kämpfe laufen direkt im Raum ab (Tempo ×1–3), mit Schadenszahlen und Geschossen. Du wirkst dazu **Zauber** mit Mana (Meteor, Heilwelle, Schutzschild, Frost) und nutzt Verbrauchsgüter (Trank, Riechsalz, Bombe, Laterne). Wer lieber selbst kämpft, schaltet Auto-Kampf ab und bekommt den taktischen Kampf in Seitenansicht.
 - **Allein starten, Gruppe aufbauen:** Du beginnst nur mit Brakka. Weitere Helden heuerst du in der Taverne an, Rekruten mit Eigenschaften (zäh, brutal, gierig, gelehrig, gesegnet, Schmied) und Seltenheit gibt es im Gildenhaus. Mehr Helden bedeuten mehr Gegner, aber auch mehr Energie.
 - **Push-your-Luck:** Nach jeder Etage entscheidest du: **Sichern**, **Teilen**, **Alles setzen** oder **Tiefer**. Der Gierzähler erhöht die Beute pro ungesicherter Etage. Dazu kommen Goblin-Würfel und Mimik-Truhen.

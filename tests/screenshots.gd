@@ -35,6 +35,7 @@ func _initialize() -> void:
 	await _frames(4)
 	await _shot(main, "01_hub", "hub")
 	await _shot(main, "02_dungeons", "dungeons")
+	await _shot(main, "02b_contract", "dungeons", {"sel": 3})
 	await _shot(main, "03_heroes", "heroes")
 	await _shot(main, "12_forge", "forge")
 	await _shot(main, "13_store", "store")
