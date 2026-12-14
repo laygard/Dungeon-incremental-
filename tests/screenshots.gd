@@ -88,6 +88,15 @@ func _initialize() -> void:
 	main.go("combat", {"kind": "boss"})
 	await _frames(40)
 	_save("07_boss")
+	G.run.in_combat = ""
+	main.go("floor")
+	await _frames(4)
+	main.current._auto_battle("boss")
+	await _frames(80)
+	_save("17b_boss_map")
+	G.run.in_combat = ""
+	main.go("hub")
+	await _frames(2)
 	G.run.depth = 4
 	G.run.last_reward = {"gold": 96.0, "levels": ["finn"], "weapon": {"type": "daggers", "rarity": 2, "level": 3, "plus": 0}}
 	G.run.items = [G.run.last_reward["weapon"]]

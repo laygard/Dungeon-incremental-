@@ -671,6 +671,8 @@ func current_room() -> Dictionary:
 func _room_done() -> void:
 	var r := current_room()
 	if not r.is_empty():
+		if not r["done"]:
+			run.rooms_done += 1
 		r["done"] = true
 
 ## Party betritt Raum i (Weg wurde vorher geprüft). Gibt zurück, was passieren soll:
@@ -818,6 +820,7 @@ func on_combat_won(kind: String, c: Combat) -> Dictionary:
 		run.hp[u.id] = u.hp
 		run.slots[u.id] = u.slot
 	track("kill", c.enemies.size())
+	run.kills += c.enemies.size()
 	if kind != "fight":
 		track("elite")
 	var mult := {"fight": 1.0, "elite": 2.2, "boss": 5.0}.get(kind, 1.0) as float
@@ -929,7 +932,7 @@ func save_run() -> void:
 func end_run(died: bool) -> Dictionary:
 	var souls: float = floor(Defs.souls_for(run.dungeon, run.depth) * (1.0 + 0.10 * (building_level("temple") - 1) + tbonus("souls")) * float(Defs.tier(run.tier())["reward"]))
 	var summary := {"died": died, "depth": run.depth, "dungeon": run.dungeon, "souls": souls,
-		"gold": 0.0, "lost": 0.0, "items": run.items.size()}
+		"gold": 0.0, "lost": 0.0, "items": run.items.size(), "rooms": run.rooms_done, "kills": run.kills}
 	if died:
 		summary["lost"] = run.bag
 	else:

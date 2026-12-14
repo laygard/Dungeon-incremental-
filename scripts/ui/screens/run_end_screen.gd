@@ -11,6 +11,7 @@ func build() -> void:
 	var v := UIKit.vbox(10)
 	p.add_child(v)
 	v.add_child(UIKit.label(tr("END_DEPTH") % [int(params.get("depth", 1))], 26))
+	v.add_child(UIKit.label(tr("END_STATS") % [int(params.get("rooms", 0)), int(params.get("kills", 0))], 22, UIKit.BONE))
 	if died:
 		v.add_child(UIKit.label(tr("END_LOST") % [Fmt.num(float(params.get("lost", 0.0))), int(params.get("items", 0))], 26, UIKit.RED))
 	else:
@@ -21,4 +22,12 @@ func build() -> void:
 			v.add_child(UIKit.label(tr("END_ITEMS") % [int(params.get("items", 0))], 24, UIKit.GOLD))
 	v.add_child(UIKit.label(tr("END_SOULS") % [Fmt.num(float(params.get("souls", 0.0)))], 26, UIKit.BLUE))
 	root.add_child(UIKit.spacer(30))
-	root.add_child(UIKit.accent_button(tr("BTN_TO_CAMP"), func(): go("hub"), UIKit.RED, 30, 96))
+	var row := UIKit.hbox(16)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	root.add_child(row)
+	var again := UIKit.accent_button(tr("BTN_NEXT_MISSION"), func(): go("dungeons"), UIKit.GOLD, 28, 90)
+	again.custom_minimum_size.x = 420
+	row.add_child(again)
+	var home := UIKit.accent_button(tr("BTN_TO_CAMP"), func(): go("hub"), UIKit.RED, 28, 90)
+	home.custom_minimum_size.x = 420
+	row.add_child(home)

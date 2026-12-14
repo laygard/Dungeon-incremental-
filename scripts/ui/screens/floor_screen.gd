@@ -18,6 +18,9 @@ var busy := false
 var flee_btn: Button
 var flee_armed := false
 var choice_box: PanelContainer
+var boss_box: VBoxContainer       # großer Boss-Balken oben über der Karte
+var boss_bar: ProgressBar
+var boss_unit: Combat.Unit = null
 var vp_ref: Control
 
 func _init() -> void:
@@ -289,7 +292,26 @@ func _show_battle_ui(on: bool) -> void:
 	mana_bar.get_parent().visible = on
 	_build_items()
 
+func _make_boss_bar() -> void:
+	boss_unit = null
+	for u in combat.enemies:
+		if u.boss:
+			boss_unit = u
+	if boss_unit == null:
+		return
+	boss_box = UIKit.vbox(2)
+	vp_ref.add_child(boss_box)
+	boss_box.add_child(UIKit.title(tr(boss_unit.name_key), UIKit.RED, 34))
+	boss_bar = UIKit.bar(boss_unit.hp, boss_unit.max_hp, UIKit.RED, 14)
+	boss_bar.custom_minimum_size = Vector2(520, 14)
+	boss_box.add_child(boss_bar)
+	boss_box.position = Vector2((vp_ref.size.x - 520.0) / 2.0, 36)
+	boss_box.modulate.a = 0.0
+	boss_box.create_tween().tween_property(boss_box, "modulate:a", 1.0, 0.4)
+
 func _process(_d: float) -> void:
+	if boss_bar and boss_unit:
+		boss_bar.value = lerpf(boss_bar.value, maxf(0.0, boss_unit.hp), 0.25)
 	if combat and mana_bar:
 		mana_bar.value = combat.mana
 		mana_lbl.text = tr("MANA") + " " + str(int(combat.mana)) + "/" + str(int(Defs.MANA_MAX))
@@ -358,6 +380,7 @@ func _auto_battle(kind: String) -> void:
 	_hint(tr("BATTLE_HINT"), UIKit.GOLD)
 	_show_battle_ui(true)
 	map_view.start_battle(combat)
+	_make_boss_bar()
 	Tutorial.offer(self, [{"id": "battle", "target": spell_bar.get_parent()}])
 	await _wait(0.6)
 	var turns := 0

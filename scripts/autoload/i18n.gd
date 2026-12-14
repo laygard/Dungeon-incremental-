@@ -438,6 +438,8 @@ const STRINGS := {
 	"TUT_MERCHANT": ["Die Händlerin verkauft Tränke und Bomben für Gold aus deinem Beutel.", "The peddler sells potions and bombs for gold from your bag."],
 	"NPC_GUIDE_SHORT": ["Schlepper", "Guide"],
 	"NPC_MERCHANT_SHORT": ["Händlerin", "Peddler"],
+	"END_STATS": ["Räume geschafft: %d · Gegner besiegt: %d", "Rooms cleared: %d · Enemies defeated: %d"],
+	"BTN_NEXT_MISSION": ["Nächster Auftrag", "Next quest"],
 	"CHOOSE_T": ["Wohin als Nächstes?", "Where to next?"],
 	"CHOOSE_HINT": ["Wähle den nächsten Raum – unten oder direkt auf der Karte.", "Pick the next room – below or right on the map."],
 	"DOOR_EMPTY": ["DUNKLER RAUM", "DARK ROOM"],
