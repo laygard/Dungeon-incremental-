@@ -29,6 +29,8 @@ var _fig_ids: Array = []              # Helden-ID je Figur
 var battle := {}                      # Combat.Unit -> Figure (während eines Auto-Kampfs)
 var _enemy_figs: Array = []
 var in_battle := false
+var _shots: Array = []                # Geschosse im Auto-Kampf: {a, b, t, col}
+const RANGED := {"mage": Color("ef7d57"), "ranger": Color("f4f4f4"), "cleric": Color("ffcd75"), "gambler": Color("ffcd75"), "cultist": Color("b13e53"), "plague": Color("a7f070"), "boss_crown": Color("b13e53")}
 
 func setup(map: Dictionary, acc: Color, enemy_shape: String, boss_shape: String) -> void:
 	m = map
@@ -106,6 +108,8 @@ func layout_battle(animated := false) -> void:
 			f.position = battle_pos(u)
 
 func play_events(evs: Array) -> void:
+	var actor: Combat.Unit = null
+	var shots := 0
 	for e in evs:
 		var u: Combat.Unit = e["unit"]
 		if u == null or not battle.has(u):
@@ -113,8 +117,14 @@ func play_events(evs: Array) -> void:
 		var f: Figure = battle[u]
 		match e["kind"]:
 			"ability", "enemy_act":
-				f.lunge()
+				actor = u
+				if not RANGED.has(u.shape):
+					f.lunge()
 			"dmg":
+				if actor != null and actor.is_hero != u.is_hero and RANGED.has(actor.shape) and battle.has(actor) and shots < 4:
+					var af: Figure = battle[actor]
+					_shots.append({"a": af.position + af.size * Vector2(0.5, 0.45), "b": f.position + f.size * Vector2(0.5, 0.45), "t": -0.06 * shots, "col": RANGED[actor.shape], "arrow": actor.shape == "ranger"})
+					shots += 1
 				f.hit()
 				_pop(f, "-" + Fmt.num(e["amount"]), UIKit.RED if not u.is_hero else UIKit.ORANGE, 24 if e.get("crit", false) else 18)
 			"dot":
@@ -153,6 +163,7 @@ func _pop(f: Control, text: String, col: Color, fs: int) -> void:
 	tw.tween_callback(l.queue_free)
 
 func end_battle() -> void:
+	_shots.clear()
 	for f in _enemy_figs:
 		f.queue_free()
 	_enemy_figs.clear()
@@ -225,6 +236,9 @@ func _process(delta: float) -> void:
 	_follow(delta, _first)
 	_first = false
 	if in_battle:
+		for sh in _shots:
+			sh["t"] += delta * 3.2
+		_shots = _shots.filter(func(sh): return sh["t"] < 1.0)
 		queue_redraw()
 	if not walking:
 		return
@@ -345,6 +359,26 @@ func _draw() -> void:
 		draw_rect(Rect2(bp, Vector2(bw * clampf(u.hp / u.max_hp, 0.0, 1.0), 5)), UIKit.GREEN if u.is_hero else UIKit.RED)
 		if u.block > 0.0:
 			draw_rect(Rect2(bp + Vector2(0, -4), Vector2(bw, 2)), UIKit.BLUE)
+	# Geschosse (Feuerball / Pfeil) zwischen Fernkämpfer und Ziel
+	for sh in _shots:
+		var t: float = sh["t"]
+		if t < 0.0:
+			continue
+		var a: Vector2 = sh["a"]
+		var b: Vector2 = sh["b"]
+		var p := a.lerp(b, t) - Vector2(0, sin(t * PI) * 18.0)
+		var col: Color = sh["col"]
+		var dir := signf(b.x - a.x)
+		if sh["arrow"]:
+			draw_rect(Rect2((p - Vector2(20 * dir if dir > 0 else 0, 2)).round(), Vector2(20, 4)), Color("8a5a3c"))
+			draw_rect(Rect2((p - Vector2(4, 4)).round(), Vector2(8, 8)), Color("f4f4f4"))
+		else:
+			for k in 3:
+				var s2 := 10.0 - k * 3.0
+				var tp := p - Vector2(dir * (k + 1) * 9.0, 0)
+				draw_rect(Rect2((tp - Vector2(s2, s2) / 2.0).round(), Vector2(s2, s2)), Color(col.r, col.g, col.b, 0.6 - k * 0.18))
+			draw_rect(Rect2((p - Vector2(8, 8)).round(), Vector2(16, 16)), col)
+			draw_rect(Rect2((p - Vector2(4, 4)).round(), Vector2(8, 8)), Color.WHITE)
 	# Licht um die Party
 	if not _trail.is_empty():
 		var lp := _trail[_trail.size() - 1]
@@ -391,7 +425,7 @@ func _render() -> Image:
 				vis[y * W + x] = maxi(vis[y * W + x], level)
 	for i in m["rooms"].size():
 		var r: Dictionary = m["rooms"][i]
-		if not r["seen"] or (in_battle and i == int(m["pos"])):
+		if not r["seen"]:
 			continue
 		var rr := room_rect(i)
 		var lvl := 2 if (r["done"] or i == int(m["pos"])) else 1

@@ -1,36 +1,40 @@
 # Gier & Gruft
 
-Ein rundenbasiertes, taktisches Dungeon-Incremental für Android im Comic-Noir-Stil, mit Push-your-Luck-Glücksspiel. Gebaut mit **Godot 4.5**, auf Deutsch und Englisch.
+Ein Dungeon-Incremental für Android (Querformat) im düsteren Pixel-Art-Stil, mit Push-your-Luck-Glücksspiel. Gebaut mit **Godot 4.5**, auf Deutsch und Englisch, ohne Werbung.
 
 Das vollständige Spielkonzept steht in [`KONZEPT.md`](KONZEPT.md).
 
-| Lager | Türwahl | Kampf |
+| Stadt | Dungeon-Karte | Auto-Kampf im Raum |
 |---|---|---|
-| ![](docs/screenshots/01_hub.png) | ![](docs/screenshots/04_floor.png) | ![](docs/screenshots/06_combat_hit.png) |
-| **Entscheidung** | **Mimik-Truhen** | **Helden & Schmiede** |
-| ![](docs/screenshots/08_decision.png) | ![](docs/screenshots/10_chests.png) | ![](docs/screenshots/03_heroes.png) |
+| ![](docs/screenshots/01_hub.png) | ![](docs/screenshots/04_floor.png) | ![](docs/screenshots/17_auto_battle.png) |
+| **Schmiede** | **Gildenhaus** | **Tempel-Talente** |
+| ![](docs/screenshots/12_forge.png) | ![](docs/screenshots/15_guild.png) | ![](docs/screenshots/18_talents.png) |
+| **Helden & Prestige** | **Krämerladen** | **Kampf (manuell)** |
+| ![](docs/screenshots/03_heroes.png) | ![](docs/screenshots/13_store.png) | ![](docs/screenshots/06_combat_hit.png) |
 
-## Was der Prototyp kann (v0.1)
+## Was der Prototyp kann (v0.5)
 
-- **Taktischer Kampf:** 4 Helden mit 4 Energie pro Zug, vordere und hintere Reihe, Plätze tauschen und sichtbare Gegner-Absichten. Dazu kommen Statuseffekte (Brand, Gift, Betäubung, Verwundbar, Schwach, Provokation) und Untote, die einmal wieder aufstehen.
-- **4 Helden und Klassen:** Brakka (Krieger), Finn (Schurke), Mirabell (Magierin) und Lucky Lou (Glücksritter). Jeder Held hat 4 Fähigkeiten, 2 von der Klasse und 2 von der Waffe.
-- **Rundenablauf:** Du wählst eine Tür (Kampf, Elite, Schatz, Goblin-Höhle, Schrein oder Boss). Danach entscheidest du: **Sichern**, **Teilen** (mit Schieberegler), **Alles setzen** oder **Tiefer**.
-- **Gierzähler:** Jede Etage, auf der du nicht sicherst, bringt +10 % Beute. Gefundene Waffen liegen ebenfalls im Beutel und sind erst nach dem Sichern sicher.
-- **Glücksspiel:** Goblin-Würfel (Gewinnchance wird angezeigt) und Mimik-Truhen (×3, ×1,5 oder Mimik).
-- **2 Dungeons mit Boss:** die Aschekrypta (10 Etagen, Boss: der Aschenfürst) und die Unterstadt des Rattenkönigs (12 Etagen). Nach dem Boss geht es auf Wunsch **in die Tiefe**, endlos weiter.
-- **Fortschritt zwischen den Runs:**
-  - Helden steigen im Level auf.
-  - Waffen haben 5 Seltenheiten, ein Level ohne Obergrenze und lassen sich verbessern (+n, ab +6 kann das fehlschlagen).
-  - Überzählige Waffen kannst du einschmelzen.
-  - Seelen gibst du am Seelen-Altar für Talente aus.
-- **Dämonenschuld:** Du schuldest Vorrax 66.666 Gold. Jedes abbezahlte Zehntel bringt eine Gunst-Stufe (+5 % Gold), danach folgt die nächste, höhere Schuld.
-- **Komplett DE/EN:** Die Sprache folgt dem Gerät und lässt sich im Lager umschalten.
+- **Begehbare Dungeons:** Jede Etage ist eine Karte aus Räumen und Gängen in Draufsicht. Die Party läuft als Kette, Nebel verdeckt Unentdecktes. Vor der Treppe steht immer eine Wache. Auf Wunsch erkundet die Party selbst (**Auto-Erkunden**).
+- **Auto-Kampf im Raum:** Kämpfe laufen direkt im Raum ab (Tempo ×1–3), mit Schadenszahlen und Geschossen. Du wirkst dazu **Zauber** mit Mana (Meteor, Heilwelle, Schutzschild, Frost) und nutzt Verbrauchsgüter (Trank, Riechsalz, Bombe, Laterne). Wer lieber selbst kämpft, schaltet Auto-Kampf ab und bekommt den taktischen Kampf in Seitenansicht.
+- **Allein starten, Gruppe aufbauen:** Du beginnst nur mit Brakka. Weitere Helden heuerst du in der Taverne an, Rekruten mit Eigenschaften (zäh, brutal, gierig, gelehrig, gesegnet, Schmied) und Seltenheit gibt es im Gildenhaus. Mehr Helden bedeuten mehr Gegner, aber auch mehr Energie.
+- **Push-your-Luck:** Nach jeder Etage entscheidest du: **Sichern**, **Teilen**, **Alles setzen** oder **Tiefer**. Der Gierzähler erhöht die Beute pro ungesicherter Etage. Dazu kommen Goblin-Würfel und Mimik-Truhen.
+- **Stadt mit Gebäuden:** Taverne, Schmiede, Krämerladen, Händler, Gildenhaus, Tempel und Schatzkammer lassen sich ausbauen.
+  - **Schmiede:** 3 gleiche Waffen zu einer seltenere verschmelzen, Waffen leveln und verbessern. Waffen sammeln im Kampf **EP**.
+  - **Händler:** wechselnde Angebote alle 4 Stunden, gegen Gold neu würfeln.
+  - **Schatzkammer:** produziert Gold, auch offline (bis 8 h).
+- **Meta-Progression:**
+  - **Prestige:** Ab Level 15 steigt ein Held auf (zurück auf Level 1) und bekommt einen Stern (+25 % Werte).
+  - **Tempel:** Seelen kaufen Talente in einem Fertigkeitsbaum.
+  - **Expeditionen:** Helden ziehen im Hintergrund los oder **trainieren**, um zu leveln.
+- **Dungeon-Kette:** Aschekrypta (10 Etagen) und Unterstadt (12 Etagen), jeweils mit Boss. Danach geht es endlos in die Tiefe.
+- **Dämonenschuld:** Du schuldest Vorrax 66.666 Gold. Abbezahlte Zehntel bringen Gunst (+Gold).
+- **Komplett DE/EN:** Die Sprache folgt dem Gerät und lässt sich in der Stadt umschalten.
 
 ## Starten
 
 1. [Godot 4.5](https://godotengine.org/download) installieren (Standard-Version, nicht .NET).
 2. In Godot **Importieren** wählen und die Datei `project.godot` öffnen.
-3. Mit **F5** starten. Am PC simuliert das Fenster ein Handy im Hochformat.
+3. Mit **F5** starten. Am PC simuliert das Fenster ein Handy im Querformat (1280×720).
 
 ## Auf dem Android-Handy testen
 
@@ -46,7 +50,7 @@ Das vollständige Spielkonzept steht in [`KONZEPT.md`](KONZEPT.md).
 godot --headless --path . -s tests/run_tests.gd
 
 # Screenshots aller Bildschirme (Linux mit xvfb)
-xvfb-run godot --path . --rendering-driver opengl3 --resolution 720x1280 -s tests/screenshots.gd -- ./shots de
+xvfb-run godot --path . --rendering-driver opengl3 --resolution 1280x720 -s tests/screenshots.gd -- ./shots de
 ```
 
 ## Projektstruktur
@@ -58,7 +62,14 @@ scripts/
   core/defs.gd          Spieldaten & Balancing-Formeln (hier wird getunt)
   core/combat.gd        Kampflogik ohne UI
   core/gamble.gd        Würfel- & Truhen-Logik
-  ui/figure.gd          Comic-Noir-Figuren als Vektor-Code
+  core/floor_map.gd     Etagen-Karte (Räume, Gänge, Wegfindung)
+  ui/pixel_sprites.gd   Pixel-Art-Sprites (16×16, Sweetie-16-Palette)
+  ui/map_view.gd        Draufsicht-Karte, Laufen, Auto-Kampf im Raum
+  ui/ui_kit.gd          Modernes Mobile-UI (Buttons, Karten, Schriften)
   ui/screens/*.gd       Alle Bildschirme
 tests/                  Headless-Tests & Screenshot-Skript
 ```
+
+## Schriften
+
+- [Nunito](https://github.com/googlefonts/nunito) und [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans), beide unter der SIL Open Font License (`assets/fonts/*OFL*`).

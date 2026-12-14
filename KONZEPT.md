@@ -1,7 +1,9 @@
-# 🎲 GIER & GRUFT — Spielkonzept (v0.3)
+# 🎲 GIER & GRUFT — Spielkonzept (v0.5)
 
 *Arbeitstitel. Rundenbasiertes, taktisches Dungeon-Incremental mit Push-your-Luck- und Gambling-Mechaniken für Android. Comic-Stil, Deutsch & Englisch, Godot 4.*
 
+> **v0.5 – aktueller Stand (ersetzt ältere Angaben):** **Pixel-Art** statt Vektor-Comic · **Querformat** · modernes Mobile-UI (runde 3D-Buttons, Icon-Leiste unten) · **begehbare Etagen-Karten** in Draufsicht · **Auto-Kampf in den Räumen** plus Zauber des Spielers (manueller Kampf bleibt als Option) · **Start mit einem Helden**, die Gruppe wächst über Taverne und Gildenhaus · **Stadt** mit Schmiede (Waffen kombinieren, Waffen-EP), Krämerladen, Händler, Tempel (Talentbaum), Schatzkammer · **Prestige** mit Sternen · Expeditionen auch zum Trainieren.
+>
 > **v0.3:** Mehrere Dungeons mit je 10+ Etagen, jeder schwieriger als der vorige · Party aus **4 Helden** · Ton **düster-cool (Comic-Noir)** · Grafik als Vektor-Art aus Code (siehe §10.1).
 >
 > **v0.2 – Entscheidungen:** Comic-Stil statt Pixel-Art · Waffen-Leveling · „Mega-Progression“ · taktischer, **manueller** Kampf mit Fähigkeiten · mehrere Helden mit Klassen · Idle nur als Nebensystem (Expeditionen) · vorerst **keine Werbung / keine Monetarisierung** · Godot 4 · DE + EN.
@@ -348,10 +350,10 @@ Ziel-Pacing:
 
 | Thema | Entscheidung |
 |---|---|
-| Grafik | Comic-Noir (düster-cool), Vektor-Art aus Code |
+| Grafik | Düstere Pixel-Art (16×16-Sprites), Querformat, modernes Mobile-UI |
 | Struktur | Dungeon-Kette, je 10–15 Etagen + Boss, danach „Tiefe“ |
-| Party | 4 Helden |
-| Kampf | Taktisch & manuell; Idle nur über Expeditionen |
+| Party | Start mit 1 Held, bis zu 4 Helden; Rekruten mit Eigenschaften |
+| Kampf | Auto-Kampf im Raum + Zauber; manueller Taktik-Kampf optional; Idle über Expeditionen |
 | Progression | Helden, Klassen, Waffen-Leveling, Sterne, Meisterschaft, Prestige |
 | Monetarisierung | Vorerst keine (keine Werbung) |
 | Engine | Godot 4 |
@@ -360,7 +362,7 @@ Ziel-Pacing:
 | Name | „Gier & Gruft“ (EN: „Greed & Grave“) |
 | Story | Beiwerk: Die Söldnertruppe schuldet dem Dämon **Vorrax** 66.666 Gold. Tilgen bringt Gunst (+Gold), danach kommt eine höhere Schuld |
 
-**Prototyp v0.1:** liegt im Repo (siehe `README.md`).
+**Prototyp v0.5:** liegt im Repo (siehe `README.md`).
 
 ---
 
