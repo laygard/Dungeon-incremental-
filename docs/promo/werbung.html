@@ -1,0 +1,88 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Pix;src:url(../../assets/fonts/PixelifySans.ttf)}
+@font-face{font-family:Nun;src:url(../../assets/fonts/Nunito.ttf)}
+@page{size:A4;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Nun,sans-serif;color:#efe6d4;background:#0f0b14}
+.page{width:210mm;height:297mm;position:relative;overflow:hidden;page-break-after:always;padding:14mm 14mm;
+ background:radial-gradient(ellipse at 50% 0%,#3a2350 0%,#160f1e 55%,#0b0810 100%)}
+.page:last-child{page-break-after:auto}
+h1{font-family:Pix;font-size:62pt;line-height:.95;color:#ffcf5a;text-shadow:0 4px 0 #7a3b12,0 0 30px rgba(255,170,60,.5);text-align:center}
+.en{font-family:Pix;text-align:center;color:#b9a3e0;font-size:16pt;letter-spacing:3px;margin-top:4mm}
+.tag{text-align:center;font-size:17pt;margin:6mm 10mm 0;font-weight:700;color:#fff3dc}
+.badge{display:inline-block;font-family:Pix;background:#c83a3a;color:#fff;padding:2mm 4mm;border-radius:3mm;font-size:12pt;box-shadow:0 1.2mm 0 #6e1717}
+.badges{text-align:center;margin-top:6mm}.badges .badge{margin:0 1.5mm}
+.b2{background:#3a7d3a;box-shadow:0 1.2mm 0 #1b4a1b}.b3{background:#6a4bb8;box-shadow:0 1.2mm 0 #382270}
+.hero{display:block;width:100%;border-radius:4mm;margin-top:8mm;border:1mm solid #5a3d7a;box-shadow:0 0 12mm rgba(160,90,255,.35)}
+.duo{display:flex;gap:5mm;margin-top:6mm}.duo img{width:50%;border-radius:3mm;border:.8mm solid #5a3d7a}
+.foot{position:absolute;bottom:9mm;left:14mm;right:14mm;display:flex;justify-content:space-between;font-family:Pix;color:#8d7aa8;font-size:10pt}
+h2{font-family:Pix;color:#ffcf5a;font-size:26pt;margin-bottom:4mm;text-shadow:0 3px 0 #7a3b12}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:4mm}
+.f{background:rgba(255,255,255,.05);border:.5mm solid #4a3466;border-radius:3mm;padding:4mm}
+.f img{width:100%;height:40mm;object-fit:cover;object-position:top;border-radius:2mm;margin-bottom:3mm;display:block}
+.f h3{font-family:Pix;color:#ffd98a;font-size:14pt;margin-bottom:1.5mm}
+.f p{font-size:10pt;line-height:1.38;color:#ddd0ea}
+.phones{display:flex;gap:5mm;justify-content:center;margin:5mm 0}
+.phones img{height:105mm;border-radius:4mm;border:1.5mm solid #2a1f36;box-shadow:0 0 0 .6mm #6a4f8a}
+ul.check{list-style:none;columns:2;font-size:11pt;line-height:1.7;margin-top:3mm}
+ul.check li:before{content:"✦ ";color:#ffcf5a}
+.quote{font-size:13pt;font-style:italic;text-align:center;margin:6mm 8mm;color:#e9dcff}
+.cta{text-align:center;margin-top:7mm;font-family:Pix;font-size:22pt;color:#ffcf5a}
+.ver{font-family:Pix;position:absolute;top:10mm;right:12mm;background:#2a1f36;border:.5mm solid #6a4f8a;border-radius:2mm;padding:1mm 3mm;color:#cdb8f0;font-size:10pt}
+</style></head><body>
+
+<div class="page">
+ <div class="ver">v0.9.0</div>
+ <h1 style="margin-top:8mm">GIER<br>&amp; GRUFT</h1>
+ <div class="en">GREED &amp; GRAVE</div>
+ <div class="tag">Steig hinab. Raff zusammen. Und wisse, wann du umkehrst.</div>
+ <div class="badges"><span class="badge">KEINE WERBUNG</span><span class="badge b2">KEIN ECHTGELD</span><span class="badge b3">DEUTSCH &amp; ENGLISCH</span></div>
+ <img class="hero" src="../screenshots/04_floor.png">
+ <div class="duo"><img src="../screenshots/01_hub.png"><img src="../screenshots/05_combat_target.png"></div>
+ <div class="foot"><span>Dungeon-Incremental · Pixel Art · Android</span><span>Gier &amp; Gruft v0.9.0</span></div>
+</div>
+
+<div class="page">
+ <div class="ver">v0.9.0</div>
+ <h2>Push your Luck – in Pixel-Gruften</h2>
+ <div class="grid">
+  <div class="f"><img src="../screenshots/01b_town_forge.png"><h3>Dein Dorf auf der Landkarte</h3><p>Ein lebendiges Mittelalterdorf im schrägen Pixel-Look: Fluss, Felder, Friedhof. Tipp Schmiede, Tempel, Gilde oder Taverne direkt an und bau sie aus.</p></div>
+  <div class="f"><img src="../screenshots/17_auto_battle.png"><h3>Begehbare Dungeons</h3><p>Deine Party läuft Raum für Raum durch Level um Level. Was hinter einer Tür liegt, siehst du erst beim Betreten. Kämpfe laufen direkt im Raum ab.</p></div>
+  <div class="f"><img src="../screenshots/08_decision.png"><h3>Tiefer – oder raus?</h3><p>An jeder Treppe fällt die Entscheidung. Ein Schlepper bringt dich gegen Gebühr hinaus, ein Händler verkauft Vorräte. Wer zu gierig ist, verliert die halbe Beute.</p></div>
+  <div class="f"><img src="../screenshots/09c_dice_done.png"><h3>Würfeln mit dem Tod</h3><p>Am Ausgang wartet Mortis mit dem Würfelbecher. Verdopple deinen Beutel … oder verlier ihn.</p></div>
+  <div class="f"><img src="../screenshots/02_dungeons.png"><h3>Aufträge &amp; Tagesquests</h3><p>Am Brett der Abenteurergilde hängen Gruften aus Eis, Feuer und Asche, jeweils mit Schwierigkeit, Tiefe und Belohnung. Dazu gibt es jeden Tag neue Aufgaben.</p></div>
+  <div class="f"><img src="../screenshots/18_talents.png"><h3>Endloser Talentbaum</h3><p>Im Tempel wachsen deine Talente ohne Ende. Helden bekommen Sterne für ihren Aufstieg, Waffen werden geschmiedet und verschmolzen.</p></div>
+ </div>
+ <div class="foot"><span>gierundgruft</span><span>Gier &amp; Gruft v0.9.0</span></div>
+</div>
+
+<div class="page">
+ <div class="ver">v0.9.0</div>
+ <h2>Hochkant oder quer – du entscheidest</h2>
+ <p style="font-size:11.5pt;color:#ddd0ea">Ab Version 0.9.0 dreht sich das Spiel mit deinem Handy mit. Jedes Menü hat ein eigenes Layout für Hoch- und Querformat.</p>
+ <div class="phones">
+  <img src="../screenshots/portrait/01_hub.png">
+  <img src="../screenshots/portrait/17_auto_battle.png">
+  <img src="../screenshots/portrait/05_combat_target.png">
+ </div>
+ <h2 style="font-size:20pt;margin-top:4mm">Alles drin</h2>
+ <ul class="check">
+  <li>7 Heldenklassen mit eigenen Fähigkeiten</li>
+  <li>Taktik-Kämpfe oder Auto-Kampf</li>
+  <li>Mystisches Licht: Nebel, Fackeln, Glut</li>
+  <li>Erkundungsmodi: alles, direkt, selbst</li>
+  <li>Bosse mit Lebensbalken</li>
+  <li>Taverne mit Idle-Expeditionen</li>
+  <li>Schmiede: Upgraden &amp; Verschmelzen</li>
+  <li>Krämer &amp; Waffenhändler</li>
+  <li>Tutorial mit Mortis</li>
+  <li>Spielstand übersteht Neustarts</li>
+  <li>Offline spielbar</li>
+  <li>Fair: keine Werbung, kein Echtgeld</li>
+ </ul>
+ <div class="quote">„Jeder Raum tiefer macht dich reicher – und die Gruft hungriger.“</div>
+ <div class="cta">Bald auf Android · Gier &amp; Gruft</div>
+ <div class="foot"><span>Testversion 0.9.0</span><span>Gier &amp; Gruft v0.9.0</span></div>
+</div>
+</body></html>
