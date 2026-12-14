@@ -44,22 +44,31 @@ func build() -> void:
 	root.add_child(info)
 
 	# Aktionsleiste (Querformat): Energie | 4 Fähigkeiten | Tauschen | Zug beenden
-	var bottom := UIKit.hbox(8)
+	# Hochformat: Energie + Tauschen + Zug beenden oben, Fähigkeiten darunter
+	var pt := UIKit.portrait()
+	var bottom: BoxContainer = UIKit.vbox(6) if pt else UIKit.hbox(8)
 	root.add_child(bottom)
+	var row1: BoxContainer = UIKit.hbox(8) if pt else bottom
+	if pt:
+		bottom.add_child(row1)
 	energy_lbl = UIKit.label("", 24, UIKit.GOLD)
 	energy_lbl.custom_minimum_size = Vector2(130, 0)
-	bottom.add_child(energy_lbl)
+	row1.add_child(energy_lbl)
 	ability_grid = GridContainer.new()
 	ability_grid.columns = 4
 	ability_grid.add_theme_constant_override("h_separation", 8)
 	ability_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(ability_grid)
+	if pt:
+		var sp := Control.new()
+		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row1.add_child(sp)
 	swap_btn = UIKit.button(tr("BTN_SWAP"), _on_swap, 17, 60)
 	swap_btn.custom_minimum_size.x = 150
-	bottom.add_child(swap_btn)
+	row1.add_child(swap_btn)
 	end_btn = UIKit.accent_button(tr("BTN_END_TURN"), _on_end_turn, accent, 19, 60)
 	end_btn.custom_minimum_size.x = 170
-	bottom.add_child(end_btn)
+	row1.add_child(end_btn)
 
 	fx_layer = Control.new()
 	fx_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -84,6 +93,11 @@ func _slot_pos(u: Combat.Unit) -> Vector2:
 	var h := stage.size.y
 	var front := u.slot < 2
 	var lane := u.slot % 2
+	if UIKit.portrait():
+		# Hochformat: Gegner oben, Helden unten; vordere Reihe jeweils zur Mitte
+		var px := 0.27 + 0.46 * lane + (0.04 if front else -0.04)
+		var py := (0.66 if front else 0.93) if u.is_hero else (0.48 if front else 0.24)
+		return Vector2(floor(w * px - UnitView.W / 2.0), floor(h * py - UnitView.FEET))
 	var fx := 0.31 if front else 0.13
 	fx += 0.04 * lane
 	if not u.is_hero:

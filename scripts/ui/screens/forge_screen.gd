@@ -34,7 +34,7 @@ func build() -> void:
 		av.add_child(b)
 	# --- Waffen der Helden ---
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 1 if UIKit.portrait() else 2
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 12)
 	root.add_child(grid)
@@ -66,7 +66,7 @@ func _weapon_card(hid: String) -> Control:
 	var w := Game.hero_weapon(hid)
 	var rc: Color = Defs.RARITY_COLORS[int(w["rarity"])]
 	var p := UIKit.panel(rc)
-	p.custom_minimum_size = Vector2(550, 0)
+	p.custom_minimum_size = Vector2(minf(550, UIKit.view_size().x - 56.0), 0)
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var hb := UIKit.hbox(12)
 	p.add_child(hb)

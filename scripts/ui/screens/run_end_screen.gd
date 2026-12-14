@@ -22,12 +22,12 @@ func build() -> void:
 			v.add_child(UIKit.label(tr("END_ITEMS") % [int(params.get("items", 0))], 24, UIKit.GOLD))
 	v.add_child(UIKit.label(tr("END_SOULS") % [Fmt.num(float(params.get("souls", 0.0)))], 26, UIKit.BLUE))
 	root.add_child(UIKit.spacer(30))
-	var row := UIKit.hbox(16)
+	var row := UIKit.split(16)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	root.add_child(row)
 	var again := UIKit.accent_button(tr("BTN_NEXT_MISSION"), func(): go("dungeons"), UIKit.GOLD, 28, 90)
-	again.custom_minimum_size.x = 420
+	again.custom_minimum_size.x = 420 if not UIKit.portrait() else 0
 	row.add_child(again)
 	var home := UIKit.accent_button(tr("BTN_TO_CAMP"), func(): go("hub"), UIKit.RED, 28, 90)
-	home.custom_minimum_size.x = 420
+	home.custom_minimum_size.x = 420 if not UIKit.portrait() else 0
 	row.add_child(home)

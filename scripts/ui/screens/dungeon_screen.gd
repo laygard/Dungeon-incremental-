@@ -23,12 +23,13 @@ func build() -> void:
 	elif Game.daily_claimable() == 0:
 		params["sel"] = 1
 	sel = clampi(int(params.get("sel", 0)), 0, maxi(0, missions.size() - 1))
-	var h := UIKit.hbox(16)
+	var h := UIKit.split(16)
 	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(h)
 	var frame := PanelContainer.new()
 	frame.add_theme_stylebox_override("panel", UIKit.box(Color("3e281c"), Color("8a5a3c"), 6, 0, 8))
 	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	h.add_child(frame)
 	board = Control.new()
 	board.clip_contents = true
@@ -42,7 +43,7 @@ func build() -> void:
 	timer_lbl = UIKit.label("", 16, Color("f4e4c1"))
 	board.add_child(timer_lbl)
 	var dp := UIKit.panel(UIKit.GOLD)
-	dp.custom_minimum_size = Vector2(430, 0)
+	dp.custom_minimum_size = Vector2(0, 420) if UIKit.portrait() else Vector2(430, 0)
 	h.add_child(dp)
 	detail = UIKit.vbox(8)
 	dp.add_child(detail)

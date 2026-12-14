@@ -11,7 +11,7 @@ func build() -> void:
 		root.add_child(UIKit.label(info, 20, UIKit.GOLD))
 	root.add_child(UIKit.label(tr("HEROES_SUB") % [Defs.PRESTIGE_LEVEL, int(Defs.STAR_BONUS * 100)], 16, UIKit.GREY))
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 1 if UIKit.portrait() else 2
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 12)
 	root.add_child(grid)
@@ -23,7 +23,7 @@ func _hero_card(h: Dictionary) -> Control:
 	var hid: String = h["id"]
 	var cls: Dictionary = Defs.CLASSES[h["class"]]
 	var p := UIKit.panel(h["accent"])
-	p.custom_minimum_size = Vector2(550, 0)
+	p.custom_minimum_size = Vector2(minf(550, UIKit.view_size().x - 56.0), 0)
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var hb := UIKit.hbox(12)
 	p.add_child(hb)

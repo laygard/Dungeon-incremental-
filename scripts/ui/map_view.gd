@@ -293,16 +293,17 @@ func _follow(delta: float, snap := false) -> void:
 	var vp := get_parent() as Control
 	if vp == null or vp.size.x < 10:
 		return
-	var grid := Vector2(int(m.get("cols", FloorMap.COLS)) / float(FloorMap.COLS), int(m.get("rows", FloorMap.ROWS)) / float(FloorMap.ROWS))
-	var want := (vp.size * ZOOM * grid).floor()
+	# Zellen etwa gleich groß wie im Querformat – im Hochformat wird einfach mehr gescrollt
+	var cell := maxf(maxf(vp.size.x, vp.size.y) * ZOOM / float(FloorMap.COLS), vp.size.x * 0.55)
+	var want := (Vector2(int(m.get("cols", FloorMap.COLS)), int(m.get("rows", FloorMap.ROWS))) * Vector2(cell, cell * 0.92)).floor()
 	if size != want:
 		size = want
 	if _trail.is_empty():
 		return
 	var lead := _trail[_trail.size() - 1]
 	var target := vp.size / 2.0 - lead
-	target.x = clampf(target.x, vp.size.x - size.x, 0.0)
-	target.y = clampf(target.y, vp.size.y - size.y, 0.0)
+	target.x = clampf(target.x, vp.size.x - size.x, 0.0) if size.x > vp.size.x else (vp.size.x - size.x) / 2.0
+	target.y = clampf(target.y, vp.size.y - size.y, 0.0) if size.y > vp.size.y else (vp.size.y - size.y) / 2.0
 	position = target if snap else position.lerp(target, minf(1.0, delta * 6.0))
 	position = position.round()
 

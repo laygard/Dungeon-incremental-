@@ -54,6 +54,21 @@ static func _nunito(weight: int) -> Font:
 
 
 ## Karte/Panel: abgerundet, weicher Schatten, feiner Rand.
+## Sichtbare Größe (logisch) und Ausrichtung.
+static func view_size() -> Vector2:
+	var tree := Engine.get_main_loop() as SceneTree
+	return tree.root.get_visible_rect().size if tree else Vector2(1280, 720)
+
+static func portrait() -> bool:
+	var s := view_size()
+	return s.y > s.x
+
+## Haupt-Aufteilung eines Bildschirms: nebeneinander (quer) oder untereinander (hoch).
+static func split(sep := 14) -> BoxContainer:
+	var b: BoxContainer = VBoxContainer.new() if portrait() else HBoxContainer.new()
+	b.add_theme_constant_override("separation", sep)
+	return b
+
 static func box(bg: Color, border: Color, bw := 3, shadow := 6, pad := 12) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg

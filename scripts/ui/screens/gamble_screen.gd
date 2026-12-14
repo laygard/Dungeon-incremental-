@@ -23,13 +23,14 @@ func build() -> void:
 	room = params.get("room", false)
 	exit = not room
 	root.add_child(RunHeader.new())
-	var h := UIKit.hbox(16)
+	var h := UIKit.split(16)
 	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(h)
 	# Links: der Tisch (oder die Truhen)
 	var stage := PanelContainer.new()
 	stage.add_theme_stylebox_override("panel", UIKit.box(Color("0d0e17"), UIKit.GREEN if room else UIKit.GOLD, 3, 0, 10))
 	stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	h.add_child(stage)
 	table = DiceTable.new()
 	table.setup(exit, tr("YOU"), _opp())
@@ -40,7 +41,7 @@ func build() -> void:
 	stage.add_child(area)
 	# Rechts: Bedienung
 	var side := UIKit.panel(UIKit.GREEN if room else UIKit.GOLD)
-	side.custom_minimum_size = Vector2(420, 0)
+	side.custom_minimum_size = Vector2(0 if UIKit.portrait() else 420, 0)
 	h.add_child(side)
 	var v := UIKit.vbox(10)
 	side.add_child(v)

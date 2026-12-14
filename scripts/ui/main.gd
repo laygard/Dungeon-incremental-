@@ -29,7 +29,22 @@ func refresh_backdrop() -> void:
 	backdrop.set_fx(Game.data.get("fx", true))
 
 
+var _portrait := false
+
+## Hoch- oder Querformat: logische Auflösung passend drehen, damit Schrift und Buttons gleich
+## groß bleiben. Beim Wechsel wird der aktuelle Bildschirm neu aufgebaut.
+func _apply_orientation(rebuild := true) -> void:
+	var ws := Vector2(get_tree().root.size)
+	var p := ws.y > ws.x
+	get_tree().root.content_scale_size = Vector2i(720, 1280) if p else Vector2i(1280, 720)
+	if p != _portrait:
+		_portrait = p
+		if rebuild and current:
+			go(current_name, current.params)
+
 func _ready() -> void:
+	_apply_orientation(false)
+	get_tree().root.size_changed.connect(_apply_orientation)
 	theme = UIKit.build_theme()
 	backdrop = Backdrop.new()
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

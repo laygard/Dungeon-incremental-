@@ -23,11 +23,12 @@ func _init() -> void:
 func build() -> void:
 	sel = String(params.get("sel", "atk"))
 	rows = Game.talent_rows()
-	var h := UIKit.hbox(18)
+	var h := UIKit.split(18)
 	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(h)
 	var tp := UIKit.panel(UIKit.BLUE)
 	tp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	h.add_child(tp)
 	scroll = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -45,7 +46,7 @@ func build() -> void:
 	if sv > 0:
 		_restore.call_deferred(sv)
 	var dp := UIKit.panel(UIKit.GOLD)
-	dp.custom_minimum_size = Vector2(400, 0)
+	dp.custom_minimum_size = Vector2(0 if UIKit.portrait() else 400, 0)
 	h.add_child(dp)
 	detail = UIKit.vbox(10)
 	dp.add_child(detail)

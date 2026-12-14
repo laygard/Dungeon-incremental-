@@ -12,7 +12,7 @@ func build() -> void:
 	timer = UIKit.label("", 16, UIKit.DIM)
 	root.add_child(timer)
 	var grid := GridContainer.new()
-	grid.columns = 3
+	grid.columns = 2 if UIKit.portrait() else 3
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 12)
 	root.add_child(grid)
@@ -34,7 +34,7 @@ func _recruit_card(i: int, o: Dictionary) -> Control:
 	var acc := Color(String(o["accent"]))
 	var cls: Dictionary = Defs.CLASSES[o["class"]]
 	var p := UIKit.panel(tc)
-	p.custom_minimum_size = Vector2(360, 0)
+	p.custom_minimum_size = Vector2(318 if UIKit.portrait() else 360, 0)
 	var v := UIKit.vbox(4)
 	p.add_child(v)
 	var fig := HeroArt.make(cls["shape"], acc, 96)

@@ -62,7 +62,7 @@ func build() -> void:
 	map_view.arrived.connect(_on_arrived)
 	# Hinweis oben links über der Karte
 	hint = UIKit.label(tr("MAP_HINT"), 16, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT)
-	hint.position = Vector2(14, 8)
+	hint.position = Vector2(14, 66 if UIKit.portrait() else 8)
 	hint.size = Vector2(900, 24)
 	hint.autowrap_mode = TextServer.AUTOWRAP_OFF
 	vp.add_child(hint)
@@ -94,9 +94,16 @@ func build() -> void:
 	tog.move_child(explore_btn, 0)
 
 	# Untere Leiste: Party | Zauber / Gegenstände | Fliehen
-	var bottom := UIKit.hbox(12)
+	# Hochformat: Party + Fliehen oben, darunter Zauber und Gegenstände
+	var pt := UIKit.portrait()
+	var bottom: BoxContainer = UIKit.vbox(6) if pt else UIKit.hbox(12)
 	root.add_child(bottom)
-	bottom.add_child(_party_strip())
+	var top_row: BoxContainer = UIKit.hbox(12) if pt else bottom
+	if pt:
+		bottom.add_child(top_row)
+	var strip := _party_strip()
+	strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL if pt else Control.SIZE_FILL
+	top_row.add_child(strip)
 	var mid := UIKit.vbox(2)
 	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(mid)
@@ -134,7 +141,7 @@ func build() -> void:
 	var flee := UIKit.button(tr("BTN_FLEE"), _flee, 16, 52)
 	flee_btn = flee
 	flee.custom_minimum_size.x = 170
-	bottom.add_child(flee)
+	top_row.add_child(flee)
 	_show_battle_ui(false)
 	Tutorial.offer(self, [{"id": "map", "target": frame}, {"id": "goal"}, {"id": "toggles", "target": tog}, {"id": "flee", "target": flee}])
 
@@ -187,8 +194,17 @@ func _show_choices() -> void:
 	var v := UIKit.vbox(8)
 	choice_box.add_child(v)
 	v.add_child(UIKit.label(tr("CHOOSE_T"), 20, UIKit.GOLD))
-	var row := UIKit.hbox(10)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var row: Container
+	if UIKit.portrait():
+		var g := GridContainer.new()
+		g.columns = 2
+		g.add_theme_constant_override("h_separation", 10)
+		g.add_theme_constant_override("v_separation", 8)
+		row = g
+	else:
+		var hb := UIKit.hbox(10)
+		hb.alignment = BoxContainer.ALIGNMENT_CENTER
+		row = hb
 	v.add_child(row)
 	var m: Dictionary = Game.run.map
 	for i in list:
@@ -227,7 +243,8 @@ func _show_choices() -> void:
 		row.add_child(b)
 	await get_tree().process_frame
 	if choice_box:
-		choice_box.position = Vector2((vp_ref.size.x - choice_box.size.x) / 2.0, vp_ref.size.y - choice_box.size.y - 12).round()
+		var cy := 96.0 if UIKit.portrait() else vp_ref.size.y - choice_box.size.y - 12
+		choice_box.position = Vector2((vp_ref.size.x - choice_box.size.x) / 2.0, cy).round()
 	if Game.run.depth == 1:
 		Tutorial.offer(self, [{"id": "choose", "target": choice_box}])
 

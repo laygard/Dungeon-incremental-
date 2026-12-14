@@ -79,7 +79,7 @@ static func nav_bar(active: String, screen: Screen) -> Control:
 	for tab in TABS:
 		var id: String = tab[0]
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(170, 76)
+		b.custom_minimum_size = Vector2(minf(170.0, floor(UIKit.view_size().x / TABS.size())), 76)
 		b.flat = true
 		var on := id == active
 		var empty := StyleBoxEmpty.new()

@@ -65,16 +65,22 @@ func _section(t: String) -> void:
 func _choice(title: String, opts: Array, cb: Callable) -> void:
 	var p := UIKit.panel(UIKit.BONE, UIKit.PANEL, 10)
 	root.add_child(p)
-	var h := UIKit.hbox(10)
-	p.add_child(h)
+	var pt := UIKit.portrait()
+	var outer: BoxContainer = UIKit.vbox(6) if pt else UIKit.hbox(10)
+	p.add_child(outer)
 	var l := UIKit.label(title, 19, UIKit.BONE, HORIZONTAL_ALIGNMENT_LEFT)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(l)
+	outer.add_child(l)
+	var h := UIKit.hbox(8)
+	outer.add_child(h)
 	for k in opts.size():
 		var idx: int = k
 		var on: bool = opts[k][1]
 		var b := UIKit.button(String(opts[k][0]), func(): cb.call(idx), 17, 54)
 		b.custom_minimum_size.x = 190
+		if pt:
+			b.custom_minimum_size.x = 0
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		UIKit.paint_button(b, Color("8a6d2a") if on else UIKit.FACE)
 		h.add_child(b)
 

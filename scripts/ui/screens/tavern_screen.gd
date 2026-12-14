@@ -48,7 +48,7 @@ func build() -> void:
 	list.add_child(UIKit.spacer(8))
 	list.add_child(UIKit.label(tr("ROSTER_T"), 30, UIKit.BONE))
 	var grid := GridContainer.new()
-	grid.columns = 4
+	grid.columns = 3 if UIKit.portrait() else 4
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
 	list.add_child(grid)

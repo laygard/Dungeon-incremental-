@@ -16,13 +16,13 @@ func build() -> void:
 	var r := Game.run
 	accent = Defs.DUNGEONS[r.dungeon]["accent"]
 	root.add_child(RunHeader.new())
-	var h := UIKit.hbox(16)
+	var h := UIKit.split(16)
 	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(h)
 
 	# Links: Ergebnis und Lage
 	var left := UIKit.vbox(10)
-	left.custom_minimum_size = Vector2(360, 0)
+	left.custom_minimum_size = Vector2(0 if UIKit.portrait() else 360, 0)
 	h.add_child(left)
 	var res := UIKit.panel(UIKit.GOLD)
 	left.add_child(res)

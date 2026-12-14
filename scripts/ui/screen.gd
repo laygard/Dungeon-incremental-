@@ -41,7 +41,7 @@ func _ready() -> void:
 		center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		center.alignment = BoxContainer.ALIGNMENT_CENTER
 		sc.add_child(center)
-		root.custom_minimum_size = Vector2(MENU_W, 0)
+		root.custom_minimum_size = Vector2(minf(MENU_W, UIKit.view_size().x - 56.0), 0)
 		center.add_child(root)
 	else:
 		m.add_child(root)

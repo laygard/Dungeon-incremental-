@@ -100,7 +100,7 @@ func _on_tapped(id: String) -> void:
 	col.add_child(hb)
 	var card := _building_card(id)
 	card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	card.custom_minimum_size = Vector2(640, 0)
+	card.custom_minimum_size = Vector2(minf(640, UIKit.view_size().x - 70.0), 0)
 	hb.add_child(card)
 	col.add_child(UIKit.spacer(8))
 	card.modulate.a = 0.0
@@ -137,7 +137,7 @@ func _building_card(id: String) -> Control:
 	var locked := lvl <= 0
 	var p := UIKit.panel(UIKit.GOLD if not locked else UIKit.DIM)
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	p.custom_minimum_size = Vector2(540, 0)
+	p.custom_minimum_size = Vector2(minf(540, UIKit.view_size().x - 56.0), 0)
 	var h := UIKit.hbox(14)
 	p.add_child(h)
 	var frame := PanelContainer.new()
