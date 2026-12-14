@@ -357,9 +357,10 @@ Ziel-Pacing:
 | Engine | Godot 4 |
 | Sprache | Deutsch & Englisch |
 
-Noch offen:
-1. **Name:** „Gier & Gruft“ behalten oder einen Noir-Titel (z. B. *„Blood & Bounty“*, *„Grimm Wager“*)?
-2. **Story:** Gibt es eine Rahmenhandlung (z. B. Söldnertruppe schuldet einem Dämon Gold) oder reines Gameplay?
+| Name | „Gier & Gruft“ (EN: „Greed & Grave“) |
+| Story | Beiwerk: Die Söldnertruppe schuldet dem Dämon **Vorrax** 66.666 Gold. Tilgen bringt Gunst (+Gold), danach kommt eine höhere Schuld |
+
+**Prototyp v0.1:** liegt im Repo (siehe `README.md`).
 
 ---
 

@@ -1,0 +1,439 @@
+class_name Combat
+extends RefCounted
+## Reine Kampflogik (ohne UI) – rundenbasiert, 4 Helden vs. bis zu 4 Gegner.
+## Slots 0/1 = vordere Reihe, 2/3 = hintere Reihe (für beide Seiten).
+## Die UI liest nach jeder Aktion `events` aus und spielt sie ab.
+
+class Unit:
+	extends RefCounted
+	var id := ""
+	var name_key := ""
+	var is_hero := false
+	var shape := ""
+	var accent := Color.WHITE
+	var cls := ""
+	var row := "front"
+	var max_hp := 1.0
+	var hp := 1.0
+	var atk := 1.0
+	var block := 0.0
+	var slot := 0
+	var abilities: Array = []
+	var cooldowns := {}
+	var pattern: Array = []
+	var pattern_idx := 0
+	var intent: Array = []
+	var revive := false
+	var boss := false
+	var elite := false
+	var st := {}
+
+	func _init() -> void:
+		clear_status()
+
+	func clear_status() -> void:
+		st = {"burn_t": 0, "burn_d": 0.0, "poison_t": 0, "poison_d": 0.0,
+			"stun": 0, "vuln": 0, "weak": 0, "taunt": 0}
+
+	func alive() -> bool:
+		return hp > 0.0
+
+	func front() -> bool:
+		return slot < 2
+
+
+var heroes: Array = []
+var enemies: Array = []
+var energy := 4
+var max_energy := 4
+var turn := 1
+var rng: RandomNumberGenerator
+var events: Array = []
+var stolen := 0.0
+var steal_base := 0.0
+var result := ""
+
+
+func _init(hero_units: Array, enemy_units: Array, r: RandomNumberGenerator, max_e: int, steal_gold_base: float) -> void:
+	heroes = hero_units
+	enemies = enemy_units
+	rng = r
+	max_energy = max_e
+	steal_base = steal_gold_base
+	for e in enemies:
+		e.pattern_idx = rng.randi_range(0, maxi(0, e.pattern.size() - 1))
+		_roll_intent(e)
+	_start_player_turn()
+
+
+# --- Helfer ----------------------------------------------------------------------
+func living(arr: Array) -> Array:
+	return arr.filter(func(u): return u.alive())
+
+func hero_in_slot(slot: int) -> Unit:
+	for h in heroes:
+		if h.slot == slot:
+			return h
+	return null
+
+func _ev(kind: String, unit: Unit, amount := 0.0, text := "", extra := {}) -> void:
+	var e := {"kind": kind, "unit": unit, "amount": amount, "text": text}
+	e.merge(extra)
+	events.append(e)
+
+func take_events() -> Array:
+	var e := events
+	events = []
+	return e
+
+func _check_end() -> void:
+	if result != "":
+		return
+	if living(enemies).is_empty():
+		result = "win"
+	elif living(heroes).is_empty():
+		result = "lose"
+
+
+# --- Spielerzug --------------------------------------------------------------------
+func _start_player_turn() -> void:
+	energy = max_energy
+	for h in heroes:
+		if not h.alive():
+			continue
+		h.block = 0.0
+		for k in h.cooldowns.keys():
+			if h.cooldowns[k] > 0:
+				h.cooldowns[k] -= 1
+		if h.st["taunt"] > 0:
+			h.st["taunt"] -= 1
+		_tick_dots(h)
+	_check_end()
+
+## Gibt "" zurück, wenn nutzbar, sonst einen Übersetzungs-Schlüssel mit dem Grund.
+func can_use(h: Unit, ab_id: String) -> String:
+	if result != "":
+		return "R_OVER"
+	if not h.alive():
+		return "R_DEAD"
+	if h.st["stun"] > 0:
+		return "R_STUNNED"
+	var ab: Dictionary = Defs.ABILITIES[ab_id]
+	if int(ab["cost"]) > energy:
+		return "R_ENERGY"
+	if int(h.cooldowns.get(ab_id, 0)) > 0:
+		return "R_COOLDOWN"
+	if ab["range"] == "melee" and not h.front():
+		return "R_BACKROW"
+	return ""
+
+func needs_target(ab_id: String) -> bool:
+	var t: String = Defs.ABILITIES[ab_id]["target"]
+	return t == "enemy" or t == "ally"
+
+func _melee_reach() -> Array:
+	var alive_e := living(enemies)
+	var fr := alive_e.filter(func(u): return u.front())
+	return fr if not fr.is_empty() else alive_e
+
+func valid_targets(_h: Unit, ab_id: String) -> Array:
+	var ab: Dictionary = Defs.ABILITIES[ab_id]
+	match ab["target"]:
+		"enemy":
+			return _melee_reach() if ab["range"] == "melee" else living(enemies)
+		"ally":
+			return living(heroes)
+	return []
+
+func use(h: Unit, ab_id: String, target: Unit = null) -> bool:
+	if can_use(h, ab_id) != "":
+		return false
+	var ab: Dictionary = Defs.ABILITIES[ab_id]
+	var targets: Array = []
+	match ab["target"]:
+		"enemy", "ally":
+			if target == null or not valid_targets(h, ab_id).has(target):
+				return false
+			targets = [target]
+		"self":
+			targets = [h]
+		"all_enemies":
+			targets = living(enemies)
+		"front_enemies":
+			targets = _melee_reach()
+		"all_allies":
+			targets = living(heroes)
+	energy -= int(ab["cost"])
+	var cd: int = int(ab["cd"])
+	if cd > 0:
+		h.cooldowns[ab_id] = cd + 1
+	_ev("ability", h, 0.0, ab["name"])
+	for fx in ab["fx"]:
+		_apply_fx(h, fx, targets)
+	_check_end()
+	return true
+
+func can_swap(h: Unit) -> bool:
+	return result == "" and h.alive() and h.st["stun"] == 0 and energy >= 1
+
+## Tauscht den Helden mit dem Platz direkt vor/hinter ihm.
+func swap(h: Unit) -> bool:
+	if not can_swap(h):
+		return false
+	var other_slot := (h.slot + 2) % 4
+	var other := hero_in_slot(other_slot)
+	if other != null:
+		other.slot = h.slot
+	h.slot = other_slot
+	energy -= 1
+	_ev("swap", h)
+	return true
+
+func _apply_fx(src: Unit, fx: Dictionary, targets: Array) -> void:
+	var weak_mult := 0.7 if src.st["weak"] > 0 else 1.0
+	match fx["t"]:
+		"dmg":
+			var mult := float(fx["m"]) * weak_mult
+			if fx.get("coin", false):
+				if rng.randf() < 0.5:
+					mult *= 2.0
+					_ev("text", src, 0.0, "TXT_HEADS")
+				else:
+					mult *= 0.5
+					_ev("text", src, 0.0, "TXT_TAILS")
+			for t in targets:
+				if not t.alive():
+					continue
+				var crit := rng.randf() < float(fx.get("crit", 0.0))
+				_damage(t, src.atk * mult * (2.0 if crit else 1.0), crit)
+		"dice_dmg":
+			var roll := rng.randi_range(1, 6)
+			_ev("text", src, float(roll), "TXT_DICE")
+			for t in targets:
+				if not t.alive():
+					continue
+				_damage(t, src.atk * float(fx["m"]) * roll * weak_mult, roll == 6)
+				if roll == 6 and t.alive():
+					t.st["stun"] = maxi(t.st["stun"], 1)
+					_ev("status", t, 0.0, "ST_STUN")
+		"block":
+			for t in targets:
+				var b := src.atk * float(fx["m"])
+				t.block += b
+				_ev("block", t, b)
+		"self_block":
+			var b2 := src.atk * float(fx["m"])
+			src.block += b2
+			_ev("block", src, b2)
+		"self_taunt":
+			src.st["taunt"] = maxi(src.st["taunt"], int(fx["n"]))
+			_ev("status", src, 0.0, "ST_TAUNT")
+		"status":
+			for t in targets:
+				if t.alive():
+					t.st[fx["s"]] = maxi(t.st[fx["s"]], int(fx["n"]))
+					_ev("status", t, 0.0, "ST_" + String(fx["s"]).to_upper())
+		"burn":
+			for t in targets:
+				if t.alive():
+					t.st["burn_t"] = maxi(t.st["burn_t"], int(fx["n"]))
+					t.st["burn_d"] = maxf(t.st["burn_d"], src.atk * float(fx["m"]))
+					_ev("status", t, 0.0, "ST_BURN")
+		"poison":
+			for t in targets:
+				if t.alive():
+					t.st["poison_d"] += src.atk * float(fx["m"])
+					t.st["poison_t"] = maxi(t.st["poison_t"], 3)
+					_ev("status", t, 0.0, "ST_POISON")
+		"heal":
+			for t in targets:
+				var amt := src.atk * float(fx["m"])
+				if fx.get("rand", false):
+					amt *= rng.randf_range(0.5, 1.6)
+				_heal(t, amt)
+		"steal":
+			var g := steal_base * float(fx["m"]) * rng.randf_range(0.8, 1.2)
+			stolen += g
+			_ev("gold", src, g)
+		"energy_gamble":
+			if rng.randf() < 0.5:
+				energy += 2
+				_ev("text", src, 2.0, "TXT_ENERGY_WIN")
+			else:
+				var loss := src.max_hp * 0.15
+				src.hp = maxf(1.0, src.hp - loss)
+				_ev("dmg", src, loss)
+				_ev("text", src, 0.0, "TXT_ENERGY_LOSE")
+
+func _damage(t: Unit, amount: float, crit := false) -> void:
+	if t.st["vuln"] > 0:
+		amount *= 1.5
+	amount = ceilf(amount)
+	var absorbed := minf(t.block, amount)
+	t.block -= absorbed
+	amount -= absorbed
+	if absorbed > 0.0 and amount <= 0.0:
+		_ev("blocked", t, absorbed)
+		return
+	t.hp -= amount
+	_ev("dmg", t, amount, "", {"crit": crit})
+	_check_death(t)
+
+func _heal(t: Unit, amount: float) -> void:
+	if not t.alive():
+		return
+	amount = ceilf(amount)
+	t.hp = minf(t.max_hp, t.hp + amount)
+	_ev("heal", t, amount)
+
+func _check_death(t: Unit) -> void:
+	if t.hp > 0.0:
+		return
+	t.hp = 0.0
+	if t.revive:
+		t.revive = false
+		t.hp = ceilf(t.max_hp * 0.5)
+		t.clear_status()
+		_ev("text", t, 0.0, "TXT_REVIVE")
+		return
+	t.clear_status()
+	t.block = 0.0
+	_ev("death", t)
+
+func _tick_dots(u: Unit) -> void:
+	if u.st["burn_t"] > 0:
+		var d := ceilf(u.st["burn_d"])
+		u.st["burn_t"] -= 1
+		if u.st["burn_t"] == 0:
+			u.st["burn_d"] = 0.0
+		u.hp -= d
+		_ev("dot", u, d, "ST_BURN")
+		_check_death(u)
+	if u.alive() and u.st["poison_t"] > 0:
+		var p := ceilf(u.st["poison_d"])
+		u.st["poison_t"] -= 1
+		if u.st["poison_t"] == 0:
+			u.st["poison_d"] = 0.0
+		u.hp -= p
+		_ev("dot", u, p, "ST_POISON")
+		_check_death(u)
+
+
+# --- Gegnerzug ------------------------------------------------------------------------
+func begin_enemy_phase() -> void:
+	for h in heroes:
+		if h.alive():
+			_end_of_turn_decay(h)
+			if h.st["stun"] > 0:
+				h.st["stun"] -= 1
+	for e in enemies:
+		if e.alive():
+			e.block = 0.0
+			_tick_dots(e)
+	_check_end()
+
+func _end_of_turn_decay(u: Unit) -> void:
+	if u.st["vuln"] > 0:
+		u.st["vuln"] -= 1
+	if u.st["weak"] > 0:
+		u.st["weak"] -= 1
+
+func enemy_act(i: int) -> void:
+	if result != "" or i >= enemies.size():
+		return
+	var e: Unit = enemies[i]
+	if not e.alive():
+		return
+	if e.st["stun"] > 0:
+		e.st["stun"] -= 1
+		_ev("text", e, 0.0, "TXT_STUNNED")
+	else:
+		_do_intent(e)
+	_end_of_turn_decay(e)
+	_check_end()
+
+func end_enemy_phase() -> void:
+	if result != "":
+		return
+	for e in enemies:
+		if e.alive():
+			_roll_intent(e)
+	turn += 1
+	_start_player_turn()
+
+func _roll_intent(e: Unit) -> void:
+	if e.pattern.is_empty():
+		e.intent = ["attack", 1.0]
+		return
+	e.intent = e.pattern[e.pattern_idx % e.pattern.size()]
+	e.pattern_idx += 1
+
+func _pick_hero_target(e: Unit) -> Unit:
+	var alive_h := living(heroes)
+	if alive_h.is_empty():
+		return null
+	var taunters := alive_h.filter(func(h): return h.st["taunt"] > 0)
+	if not taunters.is_empty():
+		return taunters[rng.randi_range(0, taunters.size() - 1)]
+	var pool := alive_h
+	if e.row == "front":
+		var fr := alive_h.filter(func(h): return h.front())
+		if not fr.is_empty():
+			pool = fr
+	return pool[rng.randi_range(0, pool.size() - 1)]
+
+func _do_intent(e: Unit) -> void:
+	var kind: String = e.intent[0]
+	var v: float = float(e.intent[1])
+	var weak_mult := 0.7 if e.st["weak"] > 0 else 1.0
+	_ev("enemy_act", e, 0.0, "IN_" + kind.to_upper())
+	match kind:
+		"attack":
+			var t := _pick_hero_target(e)
+			if t:
+				_damage(t, e.atk * v * weak_mult)
+		"attack_all":
+			for t in living(heroes):
+				_damage(t, e.atk * v * weak_mult)
+		"block":
+			e.block += e.atk * v
+			_ev("block", e, e.atk * v)
+		"guard_all":
+			for o in living(enemies):
+				o.block += e.atk * v
+				_ev("block", o, e.atk * v)
+		"weak":
+			var t2 := _pick_hero_target(e)
+			if t2:
+				t2.st["weak"] = maxi(t2.st["weak"], int(v))
+				_ev("status", t2, 0.0, "ST_WEAK")
+		"burn", "burn_all":
+			var tl: Array = living(heroes) if kind == "burn_all" else [_pick_hero_target(e)]
+			for t3 in tl:
+				if t3:
+					t3.st["burn_t"] = maxi(t3.st["burn_t"], 2)
+					t3.st["burn_d"] = maxf(t3.st["burn_d"], e.atk * v)
+					_ev("status", t3, 0.0, "ST_BURN")
+		"poison", "poison_all":
+			var pl: Array = living(heroes) if kind == "poison_all" else [_pick_hero_target(e)]
+			for t4 in pl:
+				if t4:
+					t4.st["poison_d"] += e.atk * v
+					t4.st["poison_t"] = maxi(t4.st["poison_t"], 3)
+					_ev("status", t4, 0.0, "ST_POISON")
+		"heal_allies":
+			for o2 in living(enemies):
+				if o2.hp < o2.max_hp:
+					_heal(o2, e.atk * v)
+
+## Text + Zahl für die Absichts-Anzeige über dem Gegner.
+func intent_value(e: Unit) -> float:
+	var kind: String = e.intent[0]
+	var v: float = float(e.intent[1])
+	var weak_mult := 0.7 if e.st["weak"] > 0 else 1.0
+	match kind:
+		"attack", "attack_all":
+			return ceilf(e.atk * v * weak_mult)
+		"block", "guard_all", "heal_allies", "burn", "burn_all", "poison", "poison_all":
+			return ceilf(e.atk * v)
+	return v

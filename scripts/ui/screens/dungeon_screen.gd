@@ -1,0 +1,32 @@
+extends Screen
+## Auswahl des Dungeons (Dungeon-Kette).
+
+func build() -> void:
+	root.add_child(UIKit.title(tr("DUNGEONS_T"), UIKit.RED, 48))
+	root.add_child(UIKit.label(tr("DUNGEONS_SUB"), 22, UIKit.GREY))
+	var list := scroll_area()
+	var unlocked := int(Game.data["unlocked"])
+	for i in Defs.DUNGEONS.size():
+		var dg: Dictionary = Defs.DUNGEONS[i]
+		var ok: bool = dg["playable"] and i < unlocked
+		var p := UIKit.panel(dg["accent"] if ok else UIKit.DIM)
+		list.add_child(p)
+		var v := UIKit.vbox(6)
+		p.add_child(v)
+		var head := "%d · %s" % [i + 1, tr(dg["name"])]
+		v.add_child(UIKit.label(head, 30, dg["accent"] if ok else UIKit.DIM))
+		v.add_child(UIKit.label(tr(dg["desc"]), 20, UIKit.GREY if ok else UIKit.DIM))
+		v.add_child(UIKit.label(tr("DG_INFO") % [int(dg["floors"]), Fmt.num(Defs.enemy_hp_mult(i, 1, 99))], 18, UIKit.GREY))
+		if ok:
+			var best := int(Game.data["best"].get(str(i), 0))
+			if best > 0:
+				v.add_child(UIKit.label(tr("DG_BEST") % [best], 18, UIKit.GOLD))
+			var idx := i
+			v.add_child(UIKit.accent_button(tr("BTN_ENTER"), func(): _enter(idx), dg["accent"], 28, 76))
+		elif dg["playable"]:
+			v.add_child(UIKit.label(tr("DG_LOCKED"), 20, UIKit.DIM))
+	root.add_child(UIKit.button(tr("BACK"), func(): go("hub")))
+
+func _enter(i: int) -> void:
+	Game.start_run(i)
+	go("floor")

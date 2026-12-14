@@ -1,0 +1,89 @@
+extends SceneTree
+## Erzeugt Screenshots aller Bildschirme:
+##   xvfb-run godot --path . --rendering-driver opengl3 -s tests/screenshots.gd -- <ausgabeordner> [de|en]
+
+var out := "user://shots"
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() > 0:
+		out = args[0]
+	var lang := args[1] if args.size() > 1 else "de"
+	DirAccess.make_dir_recursive_absolute(out)
+	await _frames(2)   # Autoloads fertig laden lassen
+	var G = root.get_node("Game")
+	G.persist = false
+	G.data = G.default_data()
+	G.data["intro_seen"] = true
+	G.data["vault"] = 4321.0
+	G.data["souls"] = 37.0
+	G.data["debt_paid"] = 12000.0
+	G.data["favor"] = 1
+	G.data["unlocked"] = 2
+	root.get_node("I18n").apply_locale(lang)
+	var main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await _frames(4)
+	await _shot(main, "01_hub", "hub")
+	await _shot(main, "02_dungeons", "dungeons")
+	await _shot(main, "03_heroes", "heroes")
+	G.start_run(0)
+	G.run.depth = 4
+	G.run.greed = 3
+	G.run.bag = 812.0
+	G.gen_doors()
+	G.run.doors = ["fight", "elite", "gamble"]
+	await _shot(main, "04_floor", "floor")
+	main.go("combat", {"kind": "fight"})
+	await _frames(6)
+	var cs = main.current
+	var h = cs.selected
+	cs._on_ability(h.abilities[0])
+	await _frames(4)
+	_save("05_combat_target")
+	if cs.pending != "":
+		cs._on_unit_tapped(cs.combat.valid_targets(h, cs.pending)[0])
+	await _frames(8)
+	_save("06_combat_hit")
+	G.run.depth = 10
+	main.go("combat", {"kind": "boss"})
+	await _frames(40)
+	_save("07_boss")
+	G.run.depth = 4
+	G.run.last_reward = {"gold": 96.0, "levels": ["finn"], "weapon": {"type": "daggers", "rarity": 2, "level": 3, "plus": 0}}
+	G.run.items = [G.run.last_reward["weapon"]]
+	await _shot(main, "08_decision", "decision")
+	await _shot(main, "09_gamble", "gamble", {"room": false})
+	main.current._play_chests()
+	await _frames(4)
+	var btns: Array = []
+	for b in main.current.area.get_child(1).get_children():
+		btns.append(b)
+	main.current._open_chest(0, [0.0, 3.0, 1.5], 812.0, btns)
+	await _frames(6)
+	_save("10_chests")
+	main.go("run_end", {"died": true, "depth": 7, "lost": 1234.0, "souls": 4.0, "items": 2})
+	await _frames(4)
+	_save("11_run_end")
+	G.data["intro_seen"] = false
+	main.queue_free()
+	await _frames(2)
+	main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await _frames(6)
+	_save("00_intro")
+	quit()
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+func _shot(main, name: String, scr: String, p := {}) -> void:
+	main.go(scr, p)
+	await _frames(6)
+	_save(name)
+
+func _save(name: String) -> void:
+	var img := root.get_viewport().get_texture().get_image()
+	img.save_png(out + "/" + name + ".png")
+	print("saved ", name)
