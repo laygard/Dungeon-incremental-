@@ -32,6 +32,7 @@ func _initialize() -> void:
 	_test_i18n()
 	_test_gamble()
 	_test_map()
+	_test_tree()
 	_test_town()
 	_test_combat_sim()
 	_test_new_heroes()
@@ -69,6 +70,9 @@ func _test_i18n() -> void:
 	for t in Defs.TALENTS.values():
 		keys[t["name"]] = "defs"
 		keys[t["desc"]] = "defs"
+	for kind in Defs.GEN_ORDER + ["all"]:
+		keys["TLG_" + kind.to_upper()] = "defs"
+		keys["TLG_" + kind.to_upper() + "_D"] = "defs"
 	for door in ["FIGHT", "ELITE", "BOSS", "TREASURE", "GAMBLE", "SHRINE"]:
 		keys["DOOR_" + door] = "floor"
 		keys["DOOR_" + door + "_D"] = "floor"
@@ -169,6 +173,48 @@ func _sim_run(dungeon: int, _take := "fight") -> Dictionary:
 				return {"depth": d2, "died": false, "turns": float(turns_total) / maxi(1, fights)}
 			G.go_deeper()
 	return {}
+
+func _test_tree() -> void:
+	print("[Endloser Talentbaum]")
+	_fresh()
+	check(G.talent_rows() == 5, "Start: 5 Ebenen sichtbar")
+	var ok := true
+	for r in range(5, 120):
+		var row: Array = Defs.tree_row(r)
+		if row.is_empty() or (Defs.is_keystone_row(r) and row.size() != 1):
+			ok = false
+		for id in row:
+			var d := Defs.talent_def(id)
+			if d.is_empty() or Defs.talent_def(d["parent"]).is_empty() or int(Defs.talent_def(d["parent"])["pos"].y) != r - 1:
+				ok = false
+	check(ok, "120 Ebenen erzeugt, jeder Knoten hängt an der Ebene darüber")
+	check(Defs.tree_row(7) == Defs.tree_row(7) and Defs.talent_def(Defs.tree_row(7)[0])["kind"] != "", "Ebenen sind deterministisch")
+	var g5: String = Defs.tree_row(5)[0]
+	check(not G.talent_available(g5), "Ebene 6 schläft noch")
+	G.data["souls"] = 1e9
+	for i in 5:
+		G.buy_talent("atk")
+	check(G.talent_rows() == 6, "5 Talentstufen → neue Ebene (%d)" % G.talent_rows())
+	var par: String = Defs.talent_def(g5)["parent"]
+	while G.talent(par) < 1:
+		var chain := [par]
+		while not G.talent_available(chain[chain.size() - 1]):
+			chain.append(Defs.talent_def(chain[chain.size() - 1])["parent"])
+		G.buy_talent(chain[chain.size() - 1])
+	check(G.talent_available(g5), "Prozeduraler Knoten nach Eltern-Knoten kaufbar")
+	var kind: String = Defs.talent_def(g5)["kind"]
+	var before: float = G.tbonus(kind)
+	check(G.buy_talent(g5) and G.tbonus(kind) > before, "Bonus %s wirkt (+%.0f %%)" % [kind, G.tbonus(kind) * 100.0])
+	for i in 200:
+		var bought := false
+		for r in G.talent_rows():
+			for id in Defs.tree_row(r):
+				if G.buy_talent(id):
+					bought = true
+		if not bought:
+			break
+	check(G.talent_rows() > 30, "Baum wächst weiter: %d Ebenen nach %d Stufen" % [G.talent_rows(), G.talent_total()])
+	_fresh()
 
 func _test_town() -> void:
 	print("[Stadt, Schmiede, Läden, Prestige]")

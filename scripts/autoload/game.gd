@@ -138,8 +138,8 @@ func hero_stats(hid: String) -> Dictionary:
 	var w := hero_weapon(hid)
 	var star := 1.0 + Defs.STAR_BONUS * int(hero(hid).get("stars", 0))
 	return {
-		"max_hp": ceilf(float(cls["hp"]) * lm * star * (1.0 + 0.08 * talent("hp")) * (1.0 + trait_value(hid, "tough"))),
-		"atk": float(cls["atk"]) * lm * star * Defs.weapon_mult(w) * (1.0 + 0.08 * talent("atk")) * (1.0 + trait_value(hid, "brutal")),
+		"max_hp": ceilf(float(cls["hp"]) * lm * star * (1.0 + 0.08 * talent("hp") + tbonus("hp")) * (1.0 + trait_value(hid, "tough"))),
+		"atk": float(cls["atk"]) * lm * star * Defs.weapon_mult(w) * (1.0 + 0.08 * talent("atk") + tbonus("atk")) * (1.0 + trait_value(hid, "brutal")),
 	}
 
 ## Stärke einer Eigenschaft eines Helden (0 wenn er sie nicht hat).
@@ -175,7 +175,7 @@ func prestige(hid: String) -> bool:
 
 func add_xp(hid: String, amount: float) -> int:
 	var h := hero(hid)
-	h["xp"] = float(h["xp"]) + amount * (1.0 + trait_value(hid, "learner")) * (1.0 + 0.08 * talent("xp"))
+	h["xp"] = float(h["xp"]) + amount * (1.0 + trait_value(hid, "learner")) * (1.0 + 0.08 * talent("xp") + tbonus("xp"))
 	var ups := 0
 	while float(h["xp"]) >= Defs.xp_needed(int(h["level"])):
 		h["xp"] = float(h["xp"]) - Defs.xp_needed(int(h["level"]))
@@ -433,12 +433,40 @@ func cancel_expedition(idx: int) -> void:
 
 # --- Talente -----------------------------------------------------------------------
 func talent_available(id: String) -> bool:
-	var par: String = Defs.TALENTS[id]["parent"]
+	var t := Defs.talent_def(id)
+	if t.is_empty() or int(t["pos"].y) >= talent_rows():
+		return false
+	var par: String = t["parent"]
 	return par == "" or talent(par) >= 1
+
+func talent_total() -> int:
+	var n := 0
+	for k in data["talents"].keys():
+		n += int(data["talents"][k])
+	return n
+
+## Sichtbare Ebenen des Talentbaums: 5 feste + eine je 5 gekaufte Stufen (endlos).
+func talent_rows() -> int:
+	return Defs.TREE_BASE_ROWS + talent_total() / Defs.TREE_STEP
+
+## Summe der Boni aus den prozeduralen Knoten (z. B. "atk" → 0.12 = +12 %).
+## Schlüsselknoten ("all") zählen für Angriff, Leben und Gold mit.
+func tbonus(kind: String) -> float:
+	var v := 0.0
+	for k in data["talents"].keys():
+		var lvl := int(data["talents"][k])
+		if lvl <= 0 or Defs.TALENTS.has(k):
+			continue
+		var d := Defs.talent_def(k)
+		if not d.get("gen", false):
+			continue
+		if d["kind"] == kind or (d["kind"] == "all" and kind in ["atk", "hp", "gold"]):
+			v += float(d["per"]) * lvl
+	return v
 
 func buy_talent(id: String) -> bool:
 	var lvl := talent(id)
-	if lvl >= int(Defs.TALENTS[id]["max"]) or not talent_available(id):
+	if lvl >= int(Defs.talent_def(id)["max"]) or not talent_available(id):
 		return false
 	var cost := Defs.talent_cost(id, lvl)
 	if float(data["souls"]) < cost:
@@ -477,7 +505,7 @@ func dice_min_face() -> int:
 	return 1 + talent("dice")
 
 func gold_mult() -> float:
-	return (1.0 + 0.10 * talent("gold")) * (1.0 + 0.05 * int(data["favor"])) * (1.0 + party_trait("greedy"))
+	return (1.0 + 0.10 * talent("gold") + tbonus("gold")) * (1.0 + 0.05 * int(data["favor"])) * (1.0 + party_trait("greedy"))
 
 
 # --- Dämonenschuld (Story-Beiwerk + Gold-Senke) --------------------------------------
@@ -720,7 +748,7 @@ func create_combat(kind: String) -> Combat:
 	var steal_base := Defs.floor_gold(run.dungeon, run.depth) * run.greed_mult() * gold_mult()
 	var c := Combat.new(build_heroes(), build_enemies(kind), run.rng, max_energy(), steal_base)
 	c.mana += talent("mana")
-	c.spell_mult = 1.0 + 0.10 * talent("spell")
+	c.spell_mult = 1.0 + 0.10 * talent("spell") + tbonus("spell")
 	return c
 
 ## Nach gewonnenem Kampf: HP übernehmen, Beute & EP vergeben.
@@ -755,7 +783,7 @@ func on_combat_won(kind: String, c: Combat) -> Dictionary:
 					if float(run.hp[hid]) > 0.0:
 						var mx: float = hero_stats(hid)["max_hp"]
 						run.hp[hid] = minf(mx, float(run.hp[hid]) + mx * bl)
-	if kind == "elite" or kind == "boss" or run.rng.randf() < 0.08 + 0.03 * talent("loot"):
+	if kind == "elite" or kind == "boss" or run.rng.randf() < 0.08 + 0.03 * talent("loot") + tbonus("loot"):
 		var w := roll_weapon(1 if kind == "boss" else 0)
 		run.items.append(w)
 		reward["weapon"] = w
@@ -832,7 +860,7 @@ func save_run() -> void:
 	save_game()
 
 func end_run(died: bool) -> Dictionary:
-	var souls: float = floor(Defs.souls_for(run.dungeon, run.depth) * (1.0 + 0.10 * (building_level("temple") - 1)))
+	var souls: float = floor(Defs.souls_for(run.dungeon, run.depth) * (1.0 + 0.10 * (building_level("temple") - 1) + tbonus("souls")))
 	var summary := {"died": died, "depth": run.depth, "dungeon": run.dungeon, "souls": souls,
 		"gold": 0.0, "lost": 0.0, "items": run.items.size()}
 	if died:
@@ -966,7 +994,7 @@ func treasury_stored() -> float:
 	if lvl <= 0:
 		return 0.0
 	var hours := clampf((now() - float(data["treasury_t"])) / 3600.0, 0.0, TREASURY_CAP_H)
-	return floor(hours * Defs.treasury_rate(lvl) * gold_mult() * (1.0 + 0.15 * talent("vaultx")))
+	return floor(hours * Defs.treasury_rate(lvl) * gold_mult() * (1.0 + 0.15 * talent("vaultx") + tbonus("treasury")))
 
 func collect_treasury() -> float:
 	var g := treasury_stored()

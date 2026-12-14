@@ -24,7 +24,7 @@ Das vollständige Spielkonzept steht in [`KONZEPT.md`](KONZEPT.md).
   - **Schatzkammer:** produziert Gold, auch offline (bis 8 h).
 - **Meta-Progression:**
   - **Prestige:** Ab Level 15 steigt ein Held auf (zurück auf Level 1) und bekommt einen Stern (+25 % Werte).
-  - **Tempel:** Seelen kaufen Talente in einem Fertigkeitsbaum.
+  - **Tempel:** Seelen kaufen Talente in einem endlosen Fertigkeitsbaum. Alle 5 Talentstufen wächst eine neue Ebene, jede 5. Ebene ist ein Schlüsselknoten.
   - **Expeditionen:** Helden ziehen im Hintergrund los oder **trainieren**, um zu leveln.
 - **Dungeon-Kette:** Aschekrypta (10 Etagen) und Unterstadt (12 Etagen), jeweils mit Boss. Danach geht es endlos in die Tiefe.
 - **Dämonenschuld:** Du schuldest Vorrax 66.666 Gold. Abbezahlte Zehntel bringen Gunst (+Gold).

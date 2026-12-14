@@ -246,8 +246,95 @@ static func souls_for(dungeon: int, depth: int) -> float:
 	return floor(pow(depth, 1.3) / 3.0 * (1.0 + 0.75 * dungeon)) + 1.0
 
 static func talent_cost(id: String, level: int) -> float:
-	var t: Dictionary = TALENTS[id]
+	var t: Dictionary = talent_def(id)
 	return ceil(float(t["base"]) * pow(float(t["growth"]), level))
+
+# --- Endloser Talentbaum ------------------------------------------------------------
+# Unter den festen Talenten (Ebenen 0–4) wächst der Baum prozedural weiter: Für alle
+# TREE_STEP gekauften Talentstufen wird eine neue Ebene sichtbar. Jede 5. Ebene ist ein
+# einzelner Schlüsselknoten („Pforte“), an dem die nächste Ebene hängt.
+const TREE_BASE_ROWS := 5
+const TREE_STEP := 5
+const TREE_COLS := 5
+const GEN_KINDS := {
+	"atk": {"per": 0.04, "icon": "w_sword"},
+	"hp": {"per": 0.04, "icon": "sp_heal"},
+	"gold": {"per": 0.05, "icon": "coins"},
+	"xp": {"per": 0.05, "icon": "shrine"},
+	"souls": {"per": 0.05, "icon": "skull"},
+	"spell": {"per": 0.06, "icon": "w_staff"},
+	"treasury": {"per": 0.08, "icon": "anvil"},
+	"loot": {"per": 0.01, "icon": "chest"},
+}
+const GEN_ORDER := ["atk", "hp", "gold", "xp", "souls", "spell", "treasury", "loot"]
+static var _tree_rows := {}
+static var _gen_defs := {}
+
+static func is_keystone_row(r: int) -> bool:
+	return r >= TREE_BASE_ROWS and (r - TREE_BASE_ROWS) % 5 == 4
+
+## IDs der Knoten in Ebene r (fest oder prozedural, deterministisch).
+static func tree_row(r: int) -> Array:
+	if _tree_rows.has(r):
+		return _tree_rows[r]
+	var ids: Array = []
+	if r < TREE_BASE_ROWS:
+		for id in TALENTS.keys():
+			if TALENTS[id]["pos"].y == r:
+				ids.append(id)
+		ids.sort_custom(func(a, b): return TALENTS[a]["pos"].x < TALENTS[b]["pos"].x)
+		_tree_rows[r] = ids
+		return ids
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7919 * r + 13
+	var prev: Array = tree_row(r - 1)
+	var cols: Array = []
+	if is_keystone_row(r):
+		cols = [2]
+	else:
+		var pool := range(TREE_COLS)
+		var n := rng.randi_range(2, 4)
+		for i in n:
+			var k := rng.randi_range(0, pool.size() - 1)
+			cols.append(pool[k])
+			pool.remove_at(k)
+		cols.sort()
+	for x in cols:
+		var id := "g%d_%d" % [r, x]
+		# Eltern-Knoten: nächstgelegener in der Ebene darüber
+		var par: String = prev[0]
+		var best := 99
+		for pid in prev:
+			var d := absi(int(talent_def(pid)["pos"].x) - int(x))
+			if d < best:
+				best = d
+				par = pid
+		var depth := r - TREE_BASE_ROWS
+		var d: Dictionary
+		if is_keystone_row(r):
+			d = {"name": "TLG_ALL", "desc": "TLG_ALL_D", "kind": "all", "per": 0.10, "icon": "sp_ward",
+				"base": ceil(40.0 * pow(1.3, depth)), "growth": 2.5, "max": 3, "keystone": true}
+		else:
+			var kind: String = GEN_ORDER[rng.randi_range(0, GEN_ORDER.size() - 1)]
+			var gk: Dictionary = GEN_KINDS[kind]
+			d = {"name": "TLG_" + kind.to_upper(), "desc": "TLG_" + kind.to_upper() + "_D", "kind": kind,
+				"per": float(gk["per"]) * (1.0 + 0.1 * float(depth / 5)), "icon": gk["icon"],
+				"base": ceil(8.0 * pow(1.3, depth)), "growth": 1.4, "max": 10, "keystone": false}
+		d["pos"] = Vector2i(x, r)
+		d["parent"] = par
+		d["gen"] = true
+		_gen_defs[id] = d
+		ids.append(id)
+	_tree_rows[r] = ids
+	return ids
+
+static func talent_def(id: String) -> Dictionary:
+	if TALENTS.has(id):
+		return TALENTS[id]
+	if not _gen_defs.has(id):
+		var r := int(id.substr(1).split("_")[0])
+		tree_row(r)
+	return _gen_defs.get(id, {})
 
 ## Angeheuerte Rekruten (vom Spielstand gefüllt) – gleiche Felder wie HEROES + "trait", "tier".
 static var RECRUITS: Array = []

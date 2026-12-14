@@ -43,6 +43,14 @@ func _initialize() -> void:
 	G.data["talents"]["atk"] = 3
 	G.data["talents"]["gold"] = 1
 	await _shot(main, "18_talents", "talents")
+	# Tiefer im endlosen Baum
+	for id in ["hp", "gold", "xp", "energy", "loot", "mana", "spell", "dice", "pouch", "vaultx"]:
+		G.data["talents"][id] = 2 if id != "energy" else 1
+	for r in range(5, 10):
+		for id in Defs.tree_row(r):
+			if G.talent_rows() > r:
+				G.data["talents"][id] = 1 + r % 3
+	await _shot(main, "19_talents_deep", "talents", {"sel": Defs.tree_row(9)[0], "scroll": 420})
 	G.start_run(0)
 	G.run.depth = 4
 	G.run.greed = 3
