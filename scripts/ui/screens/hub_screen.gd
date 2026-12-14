@@ -32,7 +32,19 @@ func build() -> void:
 	vh.add_child(s)
 
 	root.add_child(UIKit.spacer(6))
-	root.add_child(UIKit.accent_button(tr("BTN_DESCEND"), func(): go("dungeons"), UIKit.RED, 34, 110))
+	if Game.run:
+		var dg: Dictionary = Defs.DUNGEONS[Game.run.dungeon]
+		root.add_child(UIKit.accent_button(tr("BTN_RESUME") + "\n" + tr("RESUME_INFO") % [tr(dg["name"]), Game.run.depth, Fmt.num(Game.run.bag)], func(): main.resume_run(), UIKit.GOLD, 28, 110))
+	else:
+		root.add_child(UIKit.accent_button(tr("BTN_DESCEND"), func(): go("dungeons"), UIKit.RED, 34, 110))
+	var n_ready := Game.expeditions_ready()
+	var tav_txt := tr("BTN_TAVERN")
+	if n_ready > 0:
+		tav_txt += "  " + tr("EX_READY_BADGE") % [n_ready]
+	var tav := UIKit.button(tav_txt, func(): go("tavern"))
+	if n_ready > 0:
+		tav.add_theme_stylebox_override("normal", UIKit.box(UIKit.PANEL, UIKit.GOLD, 4, 6, 14))
+	root.add_child(tav)
 	root.add_child(UIKit.button(tr("BTN_HEROES"), func(): go("heroes")))
 	root.add_child(UIKit.button(tr("BTN_TALENTS"), func(): go("talents")))
 	var bottom := UIKit.hbox(10)

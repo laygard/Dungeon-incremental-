@@ -26,6 +26,8 @@ func build() -> void:
 		rv.add_child(UIKit.label(tr("LOOT_WEAPON") % [Game.weapon_name(w)], 22, Defs.RARITY_COLORS[int(w["rarity"])]))
 	for hid in rw.get("levels", []):
 		rv.add_child(UIKit.label(tr("LEVEL_UP") % [tr(Defs.hero_def(hid)["name"])], 22, UIKit.GREEN))
+	if rw.has("hero"):
+		rv.add_child(UIKit.label(tr("NEW_HERO") % [tr(Defs.hero_def(rw["hero"])["name"])], 24, UIKit.GOLD))
 	if rw.get("unlocked", false):
 		rv.add_child(UIKit.label(tr("DUNGEON_UNLOCKED"), 24, UIKit.RED))
 
@@ -39,7 +41,7 @@ func build() -> void:
 	iv.add_child(UIKit.label(tr("AT_RISK") % [Fmt.num(r.bag), r.items.size()], 24, UIKit.GOLD))
 	iv.add_child(UIKit.label(tr("NEXT_PREVIEW") % [Fmt.num(pv["gold"]), Fmt._dec(pv["threat"], 2)], 20, UIKit.GREY))
 	var alive := 0
-	for hid in r.hp.keys():
+	for hid in r.party:
 		if float(r.hp[hid]) > 0.0:
 			alive += 1
 	iv.add_child(UIKit.label(tr("PARTY_ALIVE") % [alive], 20, UIKit.GREEN if alive >= 3 else UIKit.RED))

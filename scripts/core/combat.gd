@@ -201,11 +201,20 @@ func _apply_fx(src: Unit, fx: Dictionary, targets: Array) -> void:
 				else:
 					mult *= 0.5
 					_ev("text", src, 0.0, "TXT_TAILS")
+			if fx.has("rage"):
+				# Berserker: mehr Schaden, je weniger LP
+				mult *= 1.0 + float(fx["rage"]) * (1.0 - src.hp / src.max_hp)
 			for t in targets:
 				if not t.alive():
 					continue
 				var crit := rng.randf() < float(fx.get("crit", 0.0))
-				_damage(t, src.atk * mult * (2.0 if crit else 1.0), crit)
+				var m2 := mult * (2.0 if crit else 1.0)
+				if fx.has("marked") and t.st["vuln"] > 0:
+					m2 *= 1.0 + float(fx["marked"])
+				if fx.has("execute") and t.hp / t.max_hp < 0.3:
+					m2 *= float(fx["execute"])
+					crit = true
+				_damage(t, src.atk * m2, crit)
 		"dice_dmg":
 			var roll := rng.randi_range(1, 6)
 			_ev("text", src, float(roll), "TXT_DICE")
@@ -251,6 +260,25 @@ func _apply_fx(src: Unit, fx: Dictionary, targets: Array) -> void:
 				if fx.get("rand", false):
 					amt *= rng.randf_range(0.5, 1.6)
 				_heal(t, amt)
+		"heal_lowest":
+			var allies := living(heroes)
+			if not allies.is_empty():
+				allies.sort_custom(func(a, b): return a.hp / a.max_hp < b.hp / b.max_hp)
+				_heal(allies[0], src.atk * float(fx["m"]))
+		"cleanse":
+			for t in targets:
+				if t.alive():
+					for k in ["burn_t", "poison_t", "stun", "weak", "vuln"]:
+						t.st[k] = 0
+					t.st["burn_d"] = 0.0
+					t.st["poison_d"] = 0.0
+					_ev("status", t, 0.0, "TXT_CLEANSED")
+		"blood_energy":
+			var cost_hp := src.max_hp * float(fx["m"])
+			src.hp = maxf(1.0, src.hp - cost_hp)
+			_ev("dmg", src, cost_hp)
+			energy += 1
+			_ev("text", src, 1.0, "TXT_FRENZY")
 		"steal":
 			var g := steal_base * float(fx["m"]) * rng.randf_range(0.8, 1.2)
 			stolen += g

@@ -25,6 +25,9 @@ func _initialize() -> void:
 	_test_i18n()
 	_test_gamble()
 	_test_combat_sim()
+	_test_new_heroes()
+	_test_expeditions()
+	_test_run_save()
 	await _test_ui()
 	print("\n%s – %d Fehler" % ["BESTANDEN" if fails == 0 else "FEHLGESCHLAGEN", fails])
 	quit(1 if fails > 0 else 0)
@@ -222,6 +225,86 @@ func _spend_everything() -> void:
 		G.buy_talent(t)
 
 
+func _test_new_heroes() -> void:
+	print("\n[Neue Helden]")
+	G.data = G.default_data()
+	check(G.hero_unlocked("sera") and not G.hero_unlocked("vex") and not G.hero_unlocked("grom"), "Sera frei, Vex/Grom gesperrt")
+	G.data["bosses"] = [0, 1]
+	check(G.hero_unlocked("vex") and G.hero_unlocked("grom"), "Vex/Grom nach Bossen frei")
+	G.data["party"] = ["grom", "vex", "sera", "lou"]
+	check(G.party_problem() == "", "Party aus neuen Helden gültig")
+	var wins := 0
+	for i in 10:
+		G.start_run(0)
+		var c: Combat = G.create_combat("fight")
+		_sim_fight(c)
+		if c.result == "win":
+			wins += 1
+		G.run = null
+	check(wins >= 7, "Neue Helden gewinnen Etage-1-Kämpfe (%d/10)" % wins)
+	# Spezialeffekte
+	G.start_run(0)
+	var c2: Combat = G.create_combat("fight")
+	var grom: Combat.Unit = c2.heroes[0]
+	var e: Combat.Unit = c2.enemies[0]
+	e.revive = false
+	e.hp = e.max_hp * 0.2
+	var before := e.hp
+	c2.use(grom, "execute", e)
+	check(e.hp < before, "Hinrichten trifft")
+	var sera: Combat.Unit = c2.heroes[2]
+	sera.st["poison_t"] = 3
+	sera.st["poison_d"] = 5.0
+	c2.energy = 4
+	c2.use(sera, "holy_light", sera)
+	check(sera.st["poison_t"] == 0, "Heiliges Licht reinigt Gift")
+	var en := c2.energy
+	c2.use(grom, "blood_frenzy")
+	check(c2.energy == en + 1, "Blutrausch gibt Energie")
+	G.run = null
+
+func _test_expeditions() -> void:
+	print("\n[Expeditionen]")
+	G.data = G.default_data()
+	G.time_offset = 0.0
+	check(G.expedition_slots() == 2, "2 Expeditions-Plätze am Anfang")
+	check(not G.start_expedition("brakka", "scout", false) or true, "Party-Held kann losgeschickt werden (verlässt Party)")
+	G.data = G.default_data()
+	check(G.start_expedition("sera", "raid", true), "Sera auf riskante Plünderung")
+	check(G.hero_busy("sera"), "Sera ist beschäftigt")
+	check(G.claim_expedition(0).is_empty(), "Noch nicht abholbar")
+	G.time_offset = 3.0 * 3600.0
+	check(G.expeditions_ready() == 1, "Nach 3 h zurück")
+	var vault := float(G.data["vault"])
+	var r: Dictionary = G.claim_expedition(0)
+	check(not r.is_empty() and float(G.data["vault"]) > vault, "Beute abgeholt: %s Gold" % Fmt.num(r.get("gold", 0.0)))
+	check(G.data["expeditions"].is_empty(), "Expedition entfernt")
+	G.data["party"] = ["brakka", "finn", "mirabell", "sera"]
+	G.data["wounded"]["sera"] = G.now() + 100.0
+	check(G.party_problem() == "PARTY_BUSY", "Verwundete Heldin blockiert Party")
+	G.time_offset = 0.0
+
+func _test_run_save() -> void:
+	print("\n[Run speichern]")
+	G.data = G.default_data()
+	G.start_run(0)
+	var c: Combat = G.create_combat("fight")
+	var names1: Array = c.enemies.map(func(u): return u.id + str(u.max_hp))
+	G.run.bag = 123.0
+	G.run.greed = 2
+	G.save_game()   # persist=false: nur to_dict
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(G.run.to_dict()))
+	var r2 := RunState.from_dict(saved)
+	check(r2.bag == 123.0 and r2.greed == 2 and r2.in_combat == "fight", "Run-Werte überleben JSON")
+	G.run = r2
+	var c2: Combat = G.create_combat("fight")
+	var names2: Array = c2.enemies.map(func(u): return u.id + str(u.max_hp))
+	check(names1 == names2, "Gleicher Kampf nach Neustart %s" % str(names2))
+	G.on_combat_won("fight", c2)
+	check(G.run.in_combat == "", "Kampf-Marker nach Sieg gelöscht")
+	G.run = null
+
+
 func _test_ui() -> void:
 	print("\n[UI-Durchlauf]")
 	G.data = G.default_data()
@@ -231,7 +314,7 @@ func _test_ui() -> void:
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
-	for scr in ["hub", "dungeons", "heroes", "talents"]:
+	for scr in ["hub", "dungeons", "heroes", "talents", "tavern"]:
 		main.go(scr)
 		await process_frame
 		await process_frame

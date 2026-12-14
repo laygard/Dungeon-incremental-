@@ -10,6 +10,7 @@ var data: Dictionary = {}
 var run: RunState = null
 var rng := RandomNumberGenerator.new()
 var persist := true            # Tests schalten das Speichern ab
+var time_offset := 0.0         # Tests können damit "in die Zukunft reisen"
 
 
 func _ready() -> void:
@@ -28,6 +29,8 @@ func default_data() -> Dictionary:
 		"talents": {"hp": 0, "atk": 0, "gold": 0, "dice": 0, "energy": 0},
 		"unlocked": 1, "best": {},
 		"locale": "", "intro_seen": false, "next_uid": 1, "runs": 0,
+		"party": Defs.START_PARTY.duplicate(), "bosses": [],
+		"expeditions": [], "wounded": {}, "run": null,
 	}
 	for h in Defs.HEROES:
 		var cls: Dictionary = Defs.CLASSES[h["class"]]
@@ -48,19 +51,31 @@ func load_game() -> void:
 	if parsed is Dictionary:
 		for k in parsed.keys():
 			data[k] = parsed[k]
-		# Fehlende Helden/Talente nach Updates ergänzen
+		# Fehlende Felder/Helden/Talente nach Updates ergänzen
 		var fresh := default_data()
-		for hid in fresh["heroes"].keys():
-			if not data["heroes"].has(hid):
-				data["heroes"][hid] = fresh["heroes"][hid]
+		for k in fresh.keys():
+			if not data.has(k):
+				data[k] = fresh[k]
+		for h in Defs.HEROES:
+			if not data["heroes"].has(h["id"]):
+				var w := {"uid": 0, "type": Defs.CLASSES[h["class"]]["weapon"], "rarity": 0, "level": 1, "plus": 0}
+				add_weapon(w)
+				data["heroes"][h["id"]] = {"level": 1, "xp": 0.0, "weapon": w["uid"]}
 		for t in fresh["talents"].keys():
 			if not data["talents"].has(t):
 				data["talents"][t] = 0
+		# Waffen-Zahlen wieder zu int (JSON kennt nur float)
+		for w in data["weapons"]:
+			for k in ["uid", "rarity", "level", "plus"]:
+				w[k] = int(w[k])
+		if data.get("run") is Dictionary:
+			run = RunState.from_dict(data["run"])
 
 func save_game() -> void:
 	if not persist:
 		changed.emit()
 		return
+	data["run"] = run.to_dict() if run else null
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(data))
@@ -220,7 +235,10 @@ func roll_weapon(min_rarity := 0) -> Dictionary:
 		if roll <= 0.0:
 			rarity = i
 			break
-	var types := Defs.WEAPON_TYPES.keys()
+	var types: Array = []
+	for h in Defs.HEROES:
+		if hero_unlocked(h["id"]):
+			types.append(Defs.CLASSES[h["class"]]["weapon"])
 	var lvl := 1 + rng.randi_range(0, 2) + (run.depth / 3 if run else 0)
 	return {"uid": 0, "type": types[rng.randi_range(0, types.size() - 1)], "rarity": rarity, "level": lvl, "plus": 0}
 
@@ -228,6 +246,131 @@ func add_weapon(w: Dictionary) -> void:
 	w["uid"] = int(data["next_uid"])
 	data["next_uid"] = int(data["next_uid"]) + 1
 	data["weapons"].append(w)
+
+
+# --- Freischaltung & Party ----------------------------------------------------------
+func hero_unlocked(hid: String) -> bool:
+	var h := Defs.hero_def(hid)
+	if not h.has("unlock"):
+		return true
+	return data["bosses"].has(int(h["unlock"]))
+
+func unlocked_heroes() -> Array:
+	return Defs.HEROES.filter(func(h): return hero_unlocked(h["id"])).map(func(h): return h["id"])
+
+func now() -> float:
+	return Time.get_unix_time_from_system() + time_offset
+
+func hero_on_expedition(hid: String) -> bool:
+	for e in data["expeditions"]:
+		if e["hero"] == hid:
+			return true
+	return false
+
+func wounded_left(hid: String) -> float:
+	return maxf(0.0, float(data["wounded"].get(hid, 0.0)) - now())
+
+func hero_busy(hid: String) -> bool:
+	return hero_on_expedition(hid) or wounded_left(hid) > 0.0
+
+## "" wenn die Party startklar ist, sonst Grund-Schlüssel.
+func party_problem() -> String:
+	var p: Array = data["party"]
+	if p.size() != 4:
+		return "PARTY_NEED_4"
+	for hid in p:
+		if not hero_unlocked(hid):
+			return "PARTY_NEED_4"
+		if hero_busy(hid):
+			return "PARTY_BUSY"
+	return ""
+
+func toggle_party(hid: String) -> void:
+	var p: Array = data["party"]
+	if p.has(hid):
+		p.erase(hid)
+	elif p.size() < 4 and hero_unlocked(hid) and not hero_busy(hid):
+		p.append(hid)
+	save_game()
+
+func move_in_party(hid: String, dir: int) -> void:
+	var p: Array = data["party"]
+	var i := p.find(hid)
+	var j := i + dir
+	if i < 0 or j < 0 or j >= p.size():
+		return
+	p[i] = p[j]
+	p[j] = hid
+	save_game()
+
+
+# --- Expeditionen (Idle-Teil) ------------------------------------------------------
+func expedition_slots() -> int:
+	return 1 + int(data["unlocked"])
+
+## Grundwert einer Expedition, skaliert mit dem Fortschritt (tiefster freigeschalteter Dungeon).
+func expedition_preview(hid: String, type: String, risky: bool) -> Dictionary:
+	var ex: Dictionary = Defs.EXPEDITIONS[type]
+	var d := int(data["unlocked"]) - 1
+	var best := maxi(5, int(data["best"].get(str(d), 5)))
+	var m := float(ex["mult"]) * (2.0 if risky else 1.0)
+	var cls := Defs.class_of(hid)
+	var gold := Defs.floor_gold(d, best) * 4.0 * m * gold_mult() * (1.3 if cls == "rogue" else 1.0)
+	var xp := Defs.fight_xp(d, best) * 1.5 * m * (1.25 if cls in ["warrior", "mage", "berserker"] else 1.0)
+	var wchance := minf(0.95, float(ex["weapon"]) * (2.0 if risky else 1.0) + (0.15 if cls == "ranger" else 0.0))
+	var wound := (0.30 if risky else 0.0) * (0.35 if cls == "cleric" else 1.0)
+	return {"gold": gold, "xp": xp, "souls": float(ex["souls"]) * (1 + d) * (2.0 if risky else 1.0),
+		"weapon": wchance, "wound": wound, "jackpot": cls == "gambler", "duration": float(ex["minutes"]) * 60.0}
+
+func start_expedition(hid: String, type: String, risky: bool) -> bool:
+	if hero_busy(hid) or data["expeditions"].size() >= expedition_slots() or not hero_unlocked(hid):
+		return false
+	var pv := expedition_preview(hid, type, risky)
+	data["expeditions"].append({"hero": hid, "type": type, "risky": risky, "start": now(), "end": now() + float(pv["duration"])})
+	data["party"].erase(hid)
+	save_game()
+	return true
+
+func expedition_done(e: Dictionary) -> bool:
+	return now() >= float(e["end"])
+
+func expeditions_ready() -> int:
+	var n := 0
+	for e in data["expeditions"]:
+		if expedition_done(e):
+			n += 1
+	return n
+
+## Holt eine fertige Expedition ab und verteilt die Beute.
+func claim_expedition(idx: int) -> Dictionary:
+	var e: Dictionary = data["expeditions"][idx]
+	if not expedition_done(e):
+		return {}
+	var hid: String = e["hero"]
+	var pv := expedition_preview(hid, e["type"], bool(e["risky"]))
+	var gold: float = pv["gold"] * rng.randf_range(0.85, 1.15)
+	var jackpot := false
+	if pv["jackpot"] and rng.randf() < 0.25:
+		gold *= 2.0
+		jackpot = true
+	data["vault"] = float(data["vault"]) + gold
+	data["souls"] = float(data["souls"]) + float(pv["souls"])
+	var ups := add_xp(hid, pv["xp"])
+	var res := {"hero": hid, "gold": gold, "souls": pv["souls"], "levels": ups, "jackpot": jackpot, "weapon": {}, "wounded": false}
+	if rng.randf() < float(pv["weapon"]):
+		var w := roll_weapon(1 if e["type"] == "delve" else 0)
+		add_weapon(w)
+		res["weapon"] = w
+	if rng.randf() < float(pv["wound"]):
+		data["wounded"][hid] = now() + 4.0 * 3600.0
+		res["wounded"] = true
+	data["expeditions"].remove_at(idx)
+	save_game()
+	return res
+
+func cancel_expedition(idx: int) -> void:
+	data["expeditions"].remove_at(idx)
+	save_game()
 
 
 # --- Talente -----------------------------------------------------------------------
@@ -286,10 +429,13 @@ func start_run(dungeon: int) -> void:
 	run = RunState.new()
 	run.rng.randomize()
 	run.dungeon = dungeon
-	for h in Defs.HEROES:
-		run.hp[h["id"]] = hero_stats(h["id"])["max_hp"]
-		run.slots[h["id"]] = int(h["slot"])
+	run.party = data["party"].duplicate()
+	for i in run.party.size():
+		var hid: String = run.party[i]
+		run.hp[hid] = hero_stats(hid)["max_hp"]
+		run.slots[hid] = i
 	gen_doors()
+	save_game()
 
 func gen_doors() -> void:
 	run.resolved = false
@@ -377,8 +523,8 @@ func build_enemies(kind: String) -> Array:
 
 func build_heroes() -> Array:
 	var list: Array = []
-	for h in Defs.HEROES:
-		var hid: String = h["id"]
+	for hid in run.party:
+		var h := Defs.hero_def(hid)
 		var cls: Dictionary = Defs.CLASSES[h["class"]]
 		var st := hero_stats(hid)
 		var u := Combat.Unit.new()
@@ -398,11 +544,20 @@ func build_heroes() -> Array:
 	return list
 
 func create_combat(kind: String) -> Combat:
+	# Zustand merken → nach App-Neustart startet derselbe Kampf neu
+	if run.in_combat == kind and run.room_rng_state != "":
+		run.rng.state = run.room_rng_state.to_int()
+	else:
+		run.in_combat = kind
+		run.room_rng_state = str(run.rng.state)
+		save_game()
 	var steal_base := Defs.floor_gold(run.dungeon, run.depth) * run.greed_mult() * gold_mult()
 	return Combat.new(build_heroes(), build_enemies(kind), run.rng, max_energy(), steal_base)
 
 ## Nach gewonnenem Kampf: HP übernehmen, Beute & EP vergeben.
 func on_combat_won(kind: String, c: Combat) -> Dictionary:
+	run.in_combat = ""
+	run.room_rng_state = ""
 	for u in c.heroes:
 		run.hp[u.id] = u.hp
 		run.slots[u.id] = u.slot
@@ -425,6 +580,11 @@ func on_combat_won(kind: String, c: Combat) -> Dictionary:
 		reward["weapon"] = w
 	if kind == "boss" and not run.boss_done:
 		run.boss_done = true
+		if not data["bosses"].has(run.dungeon):
+			data["bosses"].append(run.dungeon)
+			for h in Defs.HEROES:
+				if int(h.get("unlock", -1)) == run.dungeon:
+					reward["hero"] = h["id"]
 		var nxt := run.dungeon + 2
 		if nxt > int(data["unlocked"]) and nxt <= Defs.playable_dungeons():
 			data["unlocked"] = nxt
@@ -444,29 +604,30 @@ func open_treasure() -> Dictionary:
 		reward["weapon"] = w
 	run.resolved = true
 	run.last_reward = reward
+	save_game()
 	return reward
 
 func use_shrine() -> Dictionary:
-	for h in Defs.HEROES:
-		var hid: String = h["id"]
+	for hid in run.party:
 		var mx: float = hero_stats(hid)["max_hp"]
 		var cur := float(run.hp[hid])
 		run.hp[hid] = maxf(mx * 0.3, minf(mx, cur + mx * 0.35))
 	run.resolved = true
 	run.last_reward = {"shrine": true}
+	save_game()
 	return run.last_reward
 
 ## Weiter in die nächste Etage.
 func go_deeper() -> void:
 	run.greed += 2 if run.in_abyss() else 1
 	run.depth += 1
-	for h in Defs.HEROES:
-		var hid: String = h["id"]
+	for hid in run.party:
 		if float(run.hp[hid]) > 0.0:
 			var mx: float = hero_stats(hid)["max_hp"]
 			run.hp[hid] = minf(mx, float(run.hp[hid]) + mx * 0.10)
 	run.last_reward = {}
 	gen_doors()
+	save_game()
 
 ## Teilen: Anteil p (0..1) des Gold-Beutels + alle Waffen sichern.
 func share(p: float) -> float:
@@ -485,6 +646,10 @@ func _record_best() -> void:
 	data["best"][key] = maxi(int(data["best"].get(key, 0)), run.depth)
 
 ## Run beenden. died = true → Beutel verloren.
+## Nach Glücksspiel o. Ä. den Run-Zustand sichern.
+func save_run() -> void:
+	save_game()
+
 func end_run(died: bool) -> Dictionary:
 	var souls := Defs.souls_for(run.dungeon, run.depth)
 	var summary := {"died": died, "depth": run.depth, "dungeon": run.dungeon, "souls": souls,

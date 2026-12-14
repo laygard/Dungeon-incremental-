@@ -25,6 +25,9 @@ const CLASSES := {
 	"rogue": {"name": "CL_ROGUE", "hp": 40.0, "atk": 10.0, "abilities": ["stab", "pickpocket"], "weapon": "daggers", "shape": "rogue"},
 	"mage": {"name": "CL_MAGE", "hp": 34.0, "atk": 11.0, "abilities": ["firebolt", "frost_nova"], "weapon": "staff", "shape": "mage"},
 	"gambler": {"name": "CL_GAMBLER", "hp": 38.0, "atk": 9.0, "abilities": ["coin_shot", "lucky_potion"], "weapon": "dice", "shape": "gambler"},
+	"cleric": {"name": "CL_CLERIC", "hp": 46.0, "atk": 7.0, "abilities": ["smite", "prayer"], "weapon": "mace", "shape": "cleric"},
+	"ranger": {"name": "CL_RANGER", "hp": 38.0, "atk": 10.0, "abilities": ["aimed_shot", "mark"], "weapon": "bow", "shape": "ranger"},
+	"berserker": {"name": "CL_BERSERKER", "hp": 58.0, "atk": 10.0, "abilities": ["rage_strike", "blood_frenzy"], "weapon": "greataxe", "shape": "berserker"},
 }
 
 const HEROES := [
@@ -32,7 +35,12 @@ const HEROES := [
 	{"id": "finn", "name": "HERO_FINN", "class": "rogue", "slot": 1, "accent": Color(0.55, 0.80, 0.35)},
 	{"id": "mirabell", "name": "HERO_MIRABELL", "class": "mage", "slot": 2, "accent": Color(0.95, 0.50, 0.15)},
 	{"id": "lou", "name": "HERO_LOU", "class": "gambler", "slot": 3, "accent": Color(0.90, 0.72, 0.20)},
+	{"id": "sera", "name": "HERO_SERA", "class": "cleric", "slot": 3, "accent": Color(0.95, 0.90, 0.55)},
+	{"id": "vex", "name": "HERO_VEX", "class": "ranger", "slot": 2, "accent": Color(0.35, 0.75, 0.70), "unlock": 0},
+	{"id": "grom", "name": "HERO_GROM", "class": "berserker", "slot": 0, "accent": Color(0.85, 0.30, 0.10), "unlock": 1},
 ]
+## unlock = Index des Dungeons, dessen Boss besiegt sein muss (fehlt = von Anfang an)
+const START_PARTY := ["brakka", "finn", "mirabell", "lou"]
 
 # --- Waffentypen (jede Waffe bringt 2 Fähigkeiten mit) --------------------------
 const WEAPON_TYPES := {
@@ -40,6 +48,9 @@ const WEAPON_TYPES := {
 	"daggers": {"name": "WT_DAGGERS", "abilities": ["throw_knife", "poison_blade"]},
 	"staff": {"name": "WT_STAFF", "abilities": ["fireball", "arcane_shield"]},
 	"dice": {"name": "WT_DICE", "abilities": ["loaded_dice", "double_or_nothing"]},
+	"mace": {"name": "WT_MACE", "abilities": ["holy_light", "sanctuary"]},
+	"bow": {"name": "WT_BOW", "abilities": ["volley", "snare"]},
+	"greataxe": {"name": "WT_GREATAXE", "abilities": ["whirlwind", "execute"]},
 }
 
 # --- Fähigkeiten -----------------------------------------------------------------
@@ -82,6 +93,33 @@ const ABILITIES := {
 		"fx": [{"t": "dice_dmg", "m": 0.4}]},
 	"double_or_nothing": {"name": "AB_DOUBLE_OR_NOTHING", "cost": 0, "cd": 3, "range": "ranged", "target": "self",
 		"fx": [{"t": "energy_gamble"}]},
+
+	"smite": {"name": "AB_SMITE", "cost": 1, "cd": 0, "range": "melee", "target": "enemy",
+		"fx": [{"t": "dmg", "m": 0.8}, {"t": "heal_lowest", "m": 0.5}]},
+	"prayer": {"name": "AB_PRAYER", "cost": 2, "cd": 2, "range": "ranged", "target": "all_allies",
+		"fx": [{"t": "heal", "m": 0.8}]},
+	"holy_light": {"name": "AB_HOLY_LIGHT", "cost": 1, "cd": 1, "range": "ranged", "target": "ally",
+		"fx": [{"t": "heal", "m": 1.5}, {"t": "cleanse"}]},
+	"sanctuary": {"name": "AB_SANCTUARY", "cost": 2, "cd": 3, "range": "ranged", "target": "all_allies",
+		"fx": [{"t": "block", "m": 0.6}, {"t": "cleanse"}]},
+
+	"aimed_shot": {"name": "AB_AIMED_SHOT", "cost": 1, "cd": 0, "range": "ranged", "target": "enemy",
+		"fx": [{"t": "dmg", "m": 1.0, "marked": 0.5}]},
+	"mark": {"name": "AB_MARK", "cost": 1, "cd": 1, "range": "ranged", "target": "enemy",
+		"fx": [{"t": "dmg", "m": 0.4}, {"t": "status", "s": "vuln", "n": 2}]},
+	"volley": {"name": "AB_VOLLEY", "cost": 2, "cd": 1, "range": "ranged", "target": "all_enemies",
+		"fx": [{"t": "dmg", "m": 0.6}]},
+	"snare": {"name": "AB_SNARE", "cost": 2, "cd": 3, "range": "ranged", "target": "enemy",
+		"fx": [{"t": "dmg", "m": 0.3}, {"t": "status", "s": "stun", "n": 1}]},
+
+	"rage_strike": {"name": "AB_RAGE_STRIKE", "cost": 1, "cd": 0, "range": "melee", "target": "enemy",
+		"fx": [{"t": "dmg", "m": 1.0, "rage": 1.5}]},
+	"blood_frenzy": {"name": "AB_BLOOD_FRENZY", "cost": 0, "cd": 2, "range": "melee", "target": "self",
+		"fx": [{"t": "blood_energy", "m": 0.12}]},
+	"whirlwind": {"name": "AB_WHIRLWIND", "cost": 2, "cd": 1, "range": "melee", "target": "all_enemies",
+		"fx": [{"t": "dmg", "m": 0.75, "rage": 1.0}]},
+	"execute": {"name": "AB_EXECUTE", "cost": 1, "cd": 1, "range": "melee", "target": "enemy",
+		"fx": [{"t": "dmg", "m": 0.7, "execute": 3.0}]},
 }
 
 # --- Gegner ----------------------------------------------------------------------
@@ -135,6 +173,13 @@ const TALENTS := {
 	"gold": {"name": "TL_GOLD", "desc": "TL_GOLD_D", "base": 4.0, "growth": 1.7, "max": 50},
 	"dice": {"name": "TL_DICE", "desc": "TL_DICE_D", "base": 12.0, "growth": 3.0, "max": 2},
 	"energy": {"name": "TL_ENERGY", "desc": "TL_ENERGY_D", "base": 60.0, "growth": 1.0, "max": 1},
+}
+
+# --- Expeditionen ---------------------------------------------------------------------
+const EXPEDITIONS := {
+	"scout": {"name": "EX_SCOUT", "minutes": 30.0, "mult": 1.0, "weapon": 0.05, "souls": 0.0},
+	"raid": {"name": "EX_RAID", "minutes": 120.0, "mult": 4.5, "weapon": 0.20, "souls": 1.0},
+	"delve": {"name": "EX_DELVE", "minutes": 480.0, "mult": 16.0, "weapon": 0.55, "souls": 3.0},
 }
 
 # --- Formeln -------------------------------------------------------------------------

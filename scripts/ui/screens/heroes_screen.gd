@@ -10,7 +10,8 @@ func build() -> void:
 	root.add_child(info)
 	var list := scroll_area()
 	for h in Defs.HEROES:
-		list.add_child(_hero_card(h))
+		if Game.hero_unlocked(h["id"]):
+			list.add_child(_hero_card(h))
 	var spare := Game.spare_weapons()
 	var inv := UIKit.panel(UIKit.DIM)
 	list.add_child(inv)
@@ -41,7 +42,7 @@ func _hero_card(h: Dictionary) -> Control:
 	var p := UIKit.panel(h["accent"])
 	var hb := UIKit.hbox(12)
 	p.add_child(hb)
-	hb.add_child(Figure.new(cls["shape"], h["accent"], 120))
+	hb.add_child(HeroArt.make(cls["shape"], h["accent"], 120))
 	var v := UIKit.vbox(6)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_child(v)

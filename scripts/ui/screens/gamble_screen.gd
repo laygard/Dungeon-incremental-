@@ -97,6 +97,7 @@ func _play_chests() -> void:
 		return
 	if not room:
 		Game.run.chest_used = true
+		Game.save_run()
 	var layout := Gamble.chest_layout(Game.run.rng)
 	var bet := stake()
 	_clear_area()
@@ -138,6 +139,7 @@ func _open_chest(idx: int, layout: Array, bet: float, buttons: Array) -> void:
 	_after_round()
 
 func _after_round() -> void:
+	Game.save_run()
 	await get_tree().create_timer(0.4).timeout
 	busy = false
 	# Header aktualisieren

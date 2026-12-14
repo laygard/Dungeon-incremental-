@@ -28,5 +28,9 @@ func build() -> void:
 	root.add_child(UIKit.button(tr("BACK"), func(): go("hub")))
 
 func _enter(i: int) -> void:
+	var prob := Game.party_problem()
+	if prob != "":
+		main.message(tr("PARTY_T"), tr(prob), func(): go("tavern"))
+		return
 	Game.start_run(i)
 	go("floor")

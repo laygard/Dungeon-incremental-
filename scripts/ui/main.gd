@@ -11,6 +11,7 @@ const SCREENS := {
 	"decision": preload("res://scripts/ui/screens/decision_screen.gd"),
 	"gamble": preload("res://scripts/ui/screens/gamble_screen.gd"),
 	"run_end": preload("res://scripts/ui/screens/run_end_screen.gd"),
+	"tavern": preload("res://scripts/ui/screens/tavern_screen.gd"),
 }
 
 var current: Control
@@ -32,6 +33,23 @@ func _ready() -> void:
 		message(tr("STORY_INTRO_T"), tr("STORY_INTRO"), func():
 			Game.data["intro_seen"] = true
 			Game.save_game())
+
+## Speichern, wenn Android die App pausiert oder schließt.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		Game.save_game()
+
+## Gespeicherten Run an der richtigen Stelle fortsetzen.
+func resume_run() -> void:
+	var r: RunState = Game.run
+	if r == null:
+		go("hub")
+	elif r.in_combat != "":
+		go("combat", {"kind": r.in_combat})
+	elif r.resolved:
+		go("decision")
+	else:
+		go("floor")
 
 func go(screen: String, p := {}) -> void:
 	if current:

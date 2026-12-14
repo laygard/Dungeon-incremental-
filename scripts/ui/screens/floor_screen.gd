@@ -28,13 +28,13 @@ func build() -> void:
 
 func _party_strip() -> Control:
 	var h := UIKit.hbox(6)
-	for hd in Defs.HEROES:
-		var hid: String = hd["id"]
+	for hid in Game.run.party:
+		var hd := Defs.hero_def(hid)
 		var mx: float = Game.hero_stats(hid)["max_hp"]
 		var cur := float(Game.run.hp[hid])
 		var v := UIKit.vbox(0)
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var f := Figure.new(Defs.CLASSES[hd["class"]]["shape"], hd["accent"], 70)
+		var f := HeroArt.make(Defs.CLASSES[hd["class"]]["shape"], hd["accent"], 70)
 		f.set_dead(cur <= 0.0)
 		v.add_child(f)
 		v.add_child(UIKit.bar(cur, mx, UIKit.GREEN, 10))

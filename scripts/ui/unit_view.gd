@@ -26,7 +26,7 @@ func _init(u: Combat.Unit) -> void:
 	fig_holder.custom_minimum_size = Vector2(0, 80 if not u.boss else 104)
 	fig_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(fig_holder)
-	fig = Figure.new(u.shape, u.accent, 80 if not u.boss else 104)
+	fig = HeroArt.make(u.shape, u.accent, 80 if not u.boss else 104)
 	fig.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	fig_holder.add_child(fig)
 	fig_holder.resized.connect(func(): fig.position = Vector2((fig_holder.size.x - fig.size.x) / 2.0, 0))
