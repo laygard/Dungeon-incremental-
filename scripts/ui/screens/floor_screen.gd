@@ -138,7 +138,7 @@ func build() -> void:
 	item_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	mid.add_child(item_row)
 	_build_items()
-	var flee := UIKit.button(tr("BTN_FLEE"), _flee, 16, 52)
+	var flee := UIKit.button(tr("BTN_FLEE") % [int(round(Game.flee_loss() * 100.0))], _flee, 16, 52)
 	flee_btn = flee
 	flee.custom_minimum_size.x = 170
 	top_row.add_child(flee)
@@ -533,7 +533,7 @@ func _flee() -> void:
 	# Ohne Schlepper: Hals über Kopf raus – die Hälfte des Beutels bleibt liegen.
 	if not flee_armed and Game.run.bag > 0.0:
 		flee_armed = true
-		flee_btn.text = tr("BTN_FLEE_CONFIRM") % [Fmt.num(floor(Game.run.bag * 0.5))]
+		flee_btn.text = tr("BTN_FLEE_CONFIRM") % [Fmt.num(floor(Game.run.bag * Game.flee_loss()))]
 		UIKit.paint_button(flee_btn, UIKit.RED)
 		return
 	var s := Game.flee()

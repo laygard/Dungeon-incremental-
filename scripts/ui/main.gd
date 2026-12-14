@@ -17,6 +17,7 @@ const SCREENS := {
 	"merchant": preload("res://scripts/ui/screens/merchant_screen.gd"),
 	"guild": preload("res://scripts/ui/screens/guild_screen.gd"),
 	"settings": preload("res://scripts/ui/screens/settings_screen.gd"),
+	"pact": preload("res://scripts/ui/screens/pact_screen.gd"),
 }
 
 var current: Control

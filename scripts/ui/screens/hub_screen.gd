@@ -62,6 +62,15 @@ func build() -> void:
 	var pay := UIKit.button(tr("DEBT_PAY_SHORT"), _pay, 16, 54)
 	pay.disabled = float(d["vault"]) <= 0.0
 	drow.add_child(pay)
+	if Game.pact_unlocked():
+		var prow := UIKit.hbox(8)
+		dv.add_child(prow)
+		prow.add_child(Chrome.icon("seal", 30))
+		var pl := UIKit.label(tr("BTN_SEALS") % [int(d["seals"])] + ("  ·  " + tr("PACT_COUNT_SHORT") % [int(d["pacts"])] if int(d["pacts"]) > 0 else ""), 15, UIKit.GOLD, HORIZONTAL_ALIGNMENT_LEFT)
+		pl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		prow.add_child(pl)
+		var pb := UIKit.accent_button(tr("BTN_PACT_SHORT") + ("  +" + str(Game.pact_preview()) if Game.pact_preview() > 0 else ""), func(): go("pact"), Color("c0304a"), 16, 46)
+		prow.add_child(pb)
 	var runs := UIKit.label(tr("HUB_RUNS") % [int(d["runs"])], 16, UIKit.DIM, HORIZONTAL_ALIGNMENT_RIGHT)
 	runs.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	runs.position -= Vector2(220, 30)
@@ -128,6 +137,8 @@ func _tutorial(dp: Control, cta: Control, grid: Control, cards: Dictionary) -> v
 		steps.append({"id": "temple", "target": cards["temple"]})
 	if int(d["runs"]) >= 2:
 		steps.append({"id": "forge", "target": cards["forge"]})
+	if Game.pact_unlocked() and int(d["pacts"]) == 0:
+		steps.append({"id": "pact", "target": dp})
 	Tutorial.offer(self, steps)
 
 ## Gebäude-Karte: Symbol, Name, Stufe + Balken, Effekt, Betreten / Ausbauen.

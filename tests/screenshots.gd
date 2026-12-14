@@ -36,6 +36,19 @@ func _initialize() -> void:
 	await _shot(main, "01_hub", "hub")
 	await _shot(main, "01b_town_forge", "hub", {"open": "forge"})
 	await _shot(main, "22_settings", "settings")
+	# Pakt mit Vorrax: Schuld 1 getilgt, schon Segen gekauft
+	var bk := {"tier": G.data["debt_tier"], "paid": G.data["pact_paid"], "seals": G.data["seals"], "pact": G.data["pact"].duplicate()}
+	G.data["debt_tier"] = 2
+	G.data["pact_paid"] = Defs.DEBT_BASE * 4.0
+	G.data["seals"] = 7
+	G.data["pact"] = {"gold": 3, "power": 1, "guide": 1}
+	await _shot(main, "01c_town_pact", "hub")
+	await _shot(main, "23_pact", "pact")
+	await _shot(main, "23b_pact_done", "pact", {"done": 6})
+	G.data["debt_tier"] = bk["tier"]
+	G.data["pact_paid"] = bk["paid"]
+	G.data["seals"] = bk["seals"]
+	G.data["pact"] = bk["pact"]
 	await _shot(main, "02_dungeons", "dungeons")
 	await _shot(main, "02b_contract", "dungeons", {"sel": 4})
 	var dq: Dictionary = G.daily()

@@ -195,6 +195,19 @@ const EXPEDITIONS := {
 
 # --- Formeln -------------------------------------------------------------------------
 const DEBT_BASE := 66666.0
+
+## Pakt mit Vorrax: dauerhafte Segen, bezahlt mit Siegeln.
+## per = Bonus je Stufe (Multiplikator), cost/grow = Kosten in Siegeln.
+const PACT := {
+	"gold":  {"name": "PACT_GOLD",  "desc": "PACT_GOLD_D",  "icon": "coins",   "per": 0.25, "max": 20, "cost": 1, "grow": 1},
+	"souls": {"name": "PACT_SOULS", "desc": "PACT_SOULS_D", "icon": "skull",   "per": 0.25, "max": 20, "cost": 1, "grow": 1},
+	"power": {"name": "PACT_POWER", "desc": "PACT_POWER_D", "icon": "w_greataxe", "per": 0.10, "max": 20, "cost": 2, "grow": 1},
+	"xp":    {"name": "PACT_XP",    "desc": "PACT_XP_D",    "icon": "sp_frost", "per": 0.25, "max": 20, "cost": 1, "grow": 1},
+	"greed": {"name": "PACT_GREED", "desc": "PACT_GREED_D", "icon": "bag",     "max": 10, "cost": 2, "grow": 2},
+	"start": {"name": "PACT_START", "desc": "PACT_START_D", "icon": "chest",   "max": 6,  "cost": 2, "grow": 2},
+	"guide": {"name": "PACT_GUIDE", "desc": "PACT_GUIDE_D", "icon": "stairs",  "max": 5,  "cost": 1, "grow": 1},
+	"flee":  {"name": "PACT_FLEE",  "desc": "PACT_FLEE_D",  "icon": "potion",  "max": 5,  "cost": 1, "grow": 1},
+}
 const ENEMY_HP_BASE := 1.7      # globaler Faktor auf Gegner-LP
 const ENEMY_ATK_BASE := 1.15    # globaler Faktor auf Gegner-Angriff
 const ENEMY_HP_GROWTH := 1.19   # pro Etage

@@ -34,6 +34,7 @@ func default_data() -> Dictionary:
 		"hired": [], "recruits": [], "buildings": {"tavern": 1, "forge": 1, "temple": 1},
 		"consumables": {"potion": 1}, "treasury_t": 0.0,
 		"merchant": {}, "guild": {},
+		"seals": 0, "pacts": 0, "pact": {}, "pact_paid": 0.0,
 	}
 	for h in Defs.HEROES:
 		var cls: Dictionary = Defs.CLASSES[h["class"]]
@@ -86,6 +87,10 @@ func _load_file() -> void:
 			data["buildings"][k] = int(data["buildings"][k])
 		for k in data["consumables"].keys():
 			data["consumables"][k] = int(data["consumables"][k])
+		for k in data["pact"].keys():
+			data["pact"][k] = int(data["pact"][k])
+		data["seals"] = int(data["seals"])
+		data["pacts"] = int(data["pacts"])
 		if data.get("run") is Dictionary:
 			run = RunState.from_dict(data["run"])
 			# alter Spielstand ohne Karte → Etage neu erzeugen
@@ -136,7 +141,7 @@ func hero_stats(hid: String) -> Dictionary:
 	var lvl := hero_level(hid)
 	var lm := pow(Defs.HERO_LEVEL_GROWTH, lvl - 1)
 	var w := hero_weapon(hid)
-	var star := 1.0 + Defs.STAR_BONUS * int(hero(hid).get("stars", 0))
+	var star := (1.0 + Defs.STAR_BONUS * int(hero(hid).get("stars", 0))) * pact_mult("power")
 	return {
 		"max_hp": ceilf(float(cls["hp"]) * lm * star * (1.0 + 0.08 * talent("hp") + tbonus("hp")) * (1.0 + trait_value(hid, "tough"))),
 		"atk": float(cls["atk"]) * lm * star * Defs.weapon_mult(w) * (1.0 + 0.08 * talent("atk") + tbonus("atk")) * (1.0 + trait_value(hid, "brutal")),
@@ -175,7 +180,7 @@ func prestige(hid: String) -> bool:
 
 func add_xp(hid: String, amount: float) -> int:
 	var h := hero(hid)
-	h["xp"] = float(h["xp"]) + amount * (1.0 + trait_value(hid, "learner")) * (1.0 + 0.08 * talent("xp") + tbonus("xp"))
+	h["xp"] = float(h["xp"]) + amount * (1.0 + trait_value(hid, "learner")) * (1.0 + 0.08 * talent("xp") + tbonus("xp")) * pact_mult("xp")
 	var ups := 0
 	while float(h["xp"]) >= Defs.xp_needed(int(h["level"])):
 		h["xp"] = float(h["xp"]) - Defs.xp_needed(int(h["level"]))
@@ -411,7 +416,7 @@ func claim_expedition(idx: int) -> Dictionary:
 		gold *= 2.0
 		jackpot = true
 	data["vault"] = float(data["vault"]) + gold
-	data["souls"] = float(data["souls"]) + float(pv["souls"])
+	data["souls"] = float(data["souls"]) + floor(float(pv["souls"]) * pact_mult("souls"))
 	var ups := add_xp(hid, pv["xp"])
 	add_weapon_xp(hero_weapon(hid), float(pv["xp"]) * 0.5)
 	var res := {"hero": hid, "gold": gold, "souls": pv["souls"], "levels": ups, "jackpot": jackpot, "weapon": {}, "wounded": false}
@@ -505,7 +510,7 @@ func dice_min_face() -> int:
 	return 1 + talent("dice")
 
 func gold_mult() -> float:
-	return (1.0 + 0.10 * talent("gold") + tbonus("gold")) * (1.0 + 0.05 * int(data["favor"])) * (1.0 + party_trait("greedy"))
+	return (1.0 + 0.10 * talent("gold") + tbonus("gold")) * (1.0 + 0.05 * int(data["favor"])) * (1.0 + party_trait("greedy")) * pact_mult("gold")
 
 
 # --- Dämonenschuld (Story-Beiwerk + Gold-Senke) --------------------------------------
@@ -524,6 +529,7 @@ func pay_debt() -> Array:
 	var before := int(floor(float(data["debt_paid"]) / debt_total() * 10.0))
 	data["vault"] = float(data["vault"]) - amount
 	data["debt_paid"] = float(data["debt_paid"]) + amount
+	data["pact_paid"] = float(data["pact_paid"]) + amount
 	var after := int(floor(float(data["debt_paid"]) / debt_total() * 10.0 + 0.0001))
 	if after > before:
 		data["favor"] = int(data["favor"]) + (after - before)
@@ -534,6 +540,93 @@ func pay_debt() -> Array:
 		msgs.append("STORY_DEBT_PAID")
 	save_game()
 	return msgs
+
+
+# --- Pakt mit Vorrax (großer Neustart) ----------------------------------------------
+## Pakt-Stufe eines Paktsegens.
+func pact_level(id: String) -> int:
+	return int(data["pact"].get(id, 0))
+
+## Multiplikator eines prozentualen Segens (1.0 ohne Segen).
+func pact_mult(id: String) -> float:
+	var p: Dictionary = Defs.PACT.get(id, {})
+	if p.is_empty() or not p.has("per"):
+		return 1.0
+	return 1.0 + float(p["per"]) * pact_level(id)
+
+## Gier-Bonus je Gier-Stufe im Run (Grund 10 %).
+func greed_step() -> float:
+	return 0.10 + 0.02 * pact_level("greed")
+
+## Den Pakt darf man schließen, sobald die erste Schuld getilgt ist.
+func pact_unlocked() -> bool:
+	return int(data["debt_tier"]) >= 2 or int(data["pacts"]) > 0
+
+## Siegel, die ein Pakt jetzt einbrächte: aus dem an Vorrax gezahlten Gold
+## und der tiefsten erreichten Gruft.
+func pact_preview() -> int:
+	var paid := float(data["pact_paid"]) / Defs.DEBT_BASE
+	if paid <= 0.0:
+		return 0
+	return int(floor(3.0 * sqrt(paid))) + maxi(0, int(data["unlocked"]) - 1)
+
+func can_pact() -> bool:
+	return pact_unlocked() and run == null and pact_preview() > 0
+
+## Startgold nach einem Pakt.
+func pact_start_gold() -> float:
+	var l := pact_level("start")
+	return 0.0 if l <= 0 else 1000.0 * pow(4.0, l - 1)
+
+## Schließt den Pakt: Stadt, Gold, Seelen, Talente, Heldenstufen und Waffen
+## fallen an Vorrax. Es bleiben: Helden (mit Sternen), Siegel, Paktsegen,
+## besiegte Bosse, Einstellungen und Tutorial-Fortschritt.
+func make_pact() -> int:
+	if not can_pact():
+		return 0
+	var gain := pact_preview()
+	var fresh := default_data()
+	var keep := ["locale", "intro_seen", "tut", "tut_off", "missions_done", "daily", "runs",
+		"bosses", "hired", "recruits", "merchant", "guild", "seals", "pacts", "pact"]
+	var old := data
+	data = fresh
+	for k in keep:
+		data[k] = old[k]
+	data["next_uid"] = maxi(int(old["next_uid"]), int(fresh["next_uid"]))
+	# Helden behalten ihre Sterne und bekommen frische Startwaffen
+	for hid in old["heroes"].keys():
+		var cls: Dictionary = Defs.CLASSES[Defs.class_of(hid)]
+		var w := {"uid": 0, "type": cls["weapon"], "rarity": 0, "level": 1, "plus": 0, "xp": 0.0}
+		add_weapon(w)
+		data["heroes"][hid] = {"level": 1, "xp": 0.0, "weapon": w["uid"], "stars": int(old["heroes"][hid].get("stars", 0))}
+	# Startwaffen aus default_data ohne Helden-Bezug entfernen
+	var eq := equipped_uids()
+	data["weapons"] = data["weapons"].filter(func(w): return eq.has(int(w["uid"])))
+	var party: Array = old["party"].filter(func(h): return hero_unlocked(h))
+	data["party"] = party if not party.is_empty() else Defs.START_PARTY.duplicate()
+	data["seals"] = int(old["seals"]) + gain
+	data["pacts"] = int(old["pacts"]) + 1
+	data["vault"] = pact_start_gold()
+	data["treasury_t"] = now()
+	sync_recruits()
+	save_game()
+	return gain
+
+func pact_cost(id: String) -> int:
+	var p: Dictionary = Defs.PACT[id]
+	return int(p["cost"]) + int(p.get("grow", 1)) * pact_level(id)
+
+func buy_pact(id: String) -> bool:
+	var p: Dictionary = Defs.PACT[id]
+	if pact_level(id) >= int(p["max"]):
+		return false
+	var c := pact_cost(id)
+	if int(data["seals"]) < c:
+		return false
+	data["seals"] = int(data["seals"]) - c
+	data["pact"][id] = pact_level(id) + 1
+	save_game()
+	return true
 
 
 # --- Run-Ablauf --------------------------------------------------------------------
@@ -584,7 +677,7 @@ func at_exit() -> bool:
 
 ## Gebühr des Schleppers (Anteil am Beutel)
 func guide_fee() -> float:
-	return 0.12
+	return maxf(0.02, 0.12 - 0.02 * pact_level("guide"))
 
 func leave_with_guide() -> Dictionary:
 	run.bag -= floor(run.bag * guide_fee())
@@ -598,9 +691,12 @@ func send_up(p: float) -> float:
 	# Anteil q vom verbleibenden Beutel, so dass genau (part - fee) gesichert wird
 	return share(clampf((part - fee) / maxf(1.0, run.bag), 0.0, 1.0))
 
+func flee_loss() -> float:
+	return maxf(0.1, 0.5 - 0.08 * pact_level("flee"))
+
 ## Panische Flucht ohne Schlepper: die Hälfte des Beutels bleibt liegen.
 func flee() -> Dictionary:
-	var lost: float = floor(run.bag * 0.5)
+	var lost: float = floor(run.bag * flee_loss())
 	run.bag -= lost
 	var s := end_run(false)
 	s["fled_lost"] = lost
@@ -935,7 +1031,7 @@ func save_run() -> void:
 	save_game()
 
 func end_run(died: bool) -> Dictionary:
-	var souls: float = floor(Defs.souls_for(run.dungeon, run.depth) * (1.0 + 0.10 * (building_level("temple") - 1) + tbonus("souls")) * float(Defs.tier(run.tier())["reward"]))
+	var souls: float = floor(Defs.souls_for(run.dungeon, run.depth) * (1.0 + 0.10 * (building_level("temple") - 1) + tbonus("souls")) * float(Defs.tier(run.tier())["reward"]) * pact_mult("souls"))
 	var summary := {"died": died, "depth": run.depth, "dungeon": run.dungeon, "souls": souls,
 		"gold": 0.0, "lost": 0.0, "items": run.items.size(), "rooms": run.rooms_done, "kills": run.kills}
 	if died:
@@ -958,7 +1054,7 @@ func next_floor_preview() -> Dictionary:
 	var d := run.depth + 1
 	var greed_next := run.greed + (2 if d > run.floors() + 1 else 1)
 	return {
-		"gold": Defs.floor_gold(run.dungeon, d) * (1.0 + 0.10 * greed_next) * gold_mult() * run.reward_mult(),
+		"gold": Defs.floor_gold(run.dungeon, d) * (1.0 + greed_step() * greed_next) * gold_mult() * run.reward_mult(),
 		"threat": Defs.enemy_hp_mult(run.dungeon, d, run.floors()) / Defs.enemy_hp_mult(run.dungeon, run.depth, run.floors()),
 	}
 

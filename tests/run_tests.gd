@@ -37,6 +37,7 @@ func _initialize() -> void:
 	_test_missions()
 	_test_daily()
 	_test_stairs()
+	_test_pact()
 	_test_town()
 	_test_combat_sim()
 	_test_new_heroes()
@@ -260,6 +261,53 @@ func _test_daily() -> void:
 	check(int(G.daily()["quests"][0]["prog"]) == c.enemies.size(), "Besiegte Gegner zählen für die Tagesaufgabe")
 	G.end_run(false)
 	_fresh()
+
+func _test_pact() -> void:
+	print("[Pakt mit Vorrax]")
+	_fresh()
+	check(not G.pact_unlocked() and not G.can_pact(), "Pakt anfangs gesperrt")
+	G.data["vault"] = Defs.DEBT_BASE * 4.0
+	G.pay_debt()
+	check(int(G.data["debt_tier"]) == 2 and G.pact_unlocked(), "Nach der 1. Schuld ist der Pakt frei")
+	G.data["unlocked"] = 3
+	G.data["buildings"]["forge"] = 5
+	G.data["talents"]["gold"] = 4
+	G.hero("brakka")["level"] = 20
+	G.hero("brakka")["stars"] = 2
+	G.data["bosses"] = [0]
+	var hired: Array = G.data["hired"].duplicate()
+	var pv: int = G.pact_preview()
+	check(pv == 3 + 2, "Vorschau: 3 Siegel + 2 für die Gruft (%d)" % pv)
+	var gold_before: float = G.gold_mult()
+	G.start_run(0)
+	check(not G.can_pact(), "Kein Pakt während eines Runs")
+	G.run = null
+	var gain: int = G.make_pact()
+	check(gain == pv and int(G.data["seals"]) == pv and int(G.data["pacts"]) == 1, "Pakt bringt %d Siegel" % gain)
+	check(float(G.data["vault"]) == 0.0 and int(G.data["debt_tier"]) == 1 and G.building_level("forge") == 1 and G.talent("gold") == 0 and int(G.data["unlocked"]) == 1, "Stadt, Gold, Talente, Schuld zurückgesetzt")
+	check(G.hero_level("brakka") == 1 and int(G.hero("brakka")["stars"]) == 2, "Heldenstufe zurück, Sterne bleiben")
+	check(G.data["hired"] == hired and G.data["bosses"] == [0], "Helden und Bosse bleiben")
+	check(not G.hero_weapon("brakka").is_empty() and G.data["weapons"].size() == G.data["heroes"].size(), "Jeder Held hat eine frische Startwaffe")
+	check(G.pact_preview() == 0 and not G.can_pact(), "Neuer Pakt erst nach neuen Zahlungen")
+	check(G.buy_pact("gold") and G.pact_level("gold") == 1 and int(G.data["seals"]) == pv - 1, "Segen Goldgier gekauft")
+	check(absf(G.pact_mult("gold") - 1.25) < 0.001, "Goldgier +25 %")
+	var st_before := float(G.hero_stats("brakka")["atk"])
+	G.data["seals"] = 50
+	G.buy_pact("power")
+	check(float(G.hero_stats("brakka")["atk"]) > st_before * 1.09, "Dämonenkraft erhöht Angriff")
+	G.buy_pact("flee")
+	G.buy_pact("guide")
+	check(absf(G.flee_loss() - 0.42) < 0.001 and absf(G.guide_fee() - 0.10) < 0.001, "Abhauen 42 %, Schlepper 10 %")
+	G.buy_pact("greed")
+	G.start_run(0)
+	G.run.greed = 5
+	check(absf(G.run.greed_mult() - 1.6) < 0.001, "Bodenlose Gier: 5 Stufen = +60 %")
+	G.run = null
+	G.buy_pact("start")
+	G.data["pact_paid"] = Defs.DEBT_BASE
+	G.make_pact()
+	check(float(G.data["vault"]) == 1000.0 and G.pact_level("gold") == 1, "Blutgeld: 1000 Startgold, Segen bleiben")
+	check(gold_before > 0.0, "ok")
 
 func _test_stairs() -> void:
 	print("[Level & Treppen-NPCs]")

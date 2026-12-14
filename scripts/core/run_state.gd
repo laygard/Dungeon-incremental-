@@ -25,7 +25,13 @@ var room_rng_state := ""       # RNG-Zustand bei Kampfbeginn → gleicher Kampf 
 var rng := RandomNumberGenerator.new()
 
 func greed_mult() -> float:
-	return 1.0 + 0.10 * greed
+	var step := 0.10
+	var ml := Engine.get_main_loop()
+	if ml is SceneTree:
+		var g = (ml as SceneTree).root.get_node_or_null("Game")
+		if g:
+			step = g.greed_step()
+	return 1.0 + step * greed
 
 func floors() -> int:
 	return int(mission.get("floors", Defs.DUNGEONS[dungeon]["floors"]))
