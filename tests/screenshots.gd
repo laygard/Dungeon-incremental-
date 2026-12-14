@@ -62,6 +62,9 @@ func _initialize() -> void:
 	G.run.greed = 3
 	G.run.bag = 812.0
 	G.gen_doors()
+	G.run.map["npc"] = "guide"
+	for rm in G.run.map["rooms"]:
+		rm["seen"] = true
 	G.run.doors = ["fight", "elite", "gamble"]
 	await _shot(main, "04_floor", "floor")
 	main.current._auto_battle("fight")
@@ -88,7 +91,13 @@ func _initialize() -> void:
 	G.run.depth = 4
 	G.run.last_reward = {"gold": 96.0, "levels": ["finn"], "weapon": {"type": "daggers", "rarity": 2, "level": 3, "plus": 0}}
 	G.run.items = [G.run.last_reward["weapon"]]
+	G.run.map["npc"] = "guide"
 	await _shot(main, "08_decision", "decision")
+	G.run.last_reward = {}
+	G.run.map["npc"] = "merchant"
+	await _shot(main, "08b_decision_merchant", "decision")
+	G.run.map["npc"] = ""
+	await _shot(main, "08c_decision_empty", "decision")
 	await _shot(main, "09_gamble", "gamble", {"exit": true, "stake": 100})
 	main.current._play_dice()
 	await _frames(30)

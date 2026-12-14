@@ -15,6 +15,8 @@ var mana_lbl: Label
 var spell_btns := {}
 var item_row: HBoxContainer
 var busy := false
+var flee_btn: Button
+var flee_armed := false
 var choice_box: PanelContainer
 var vp_ref: Control
 
@@ -117,6 +119,7 @@ func build() -> void:
 	mid.add_child(item_row)
 	_build_items()
 	var flee := UIKit.button(tr("BTN_FLEE"), _flee, 16, 52)
+	flee_btn = flee
 	flee.custom_minimum_size.x = 170
 	bottom.add_child(flee)
 	_show_battle_ui(false)
@@ -191,6 +194,7 @@ func _show_choices() -> void:
 			"gamble":
 				col = Color("1f5a35")
 		var b := Button.new()
+		b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		b.text = tr("DOOR_" + t.to_upper())
 		var shape := map_view._icon_for(r)
 		if shape != "":
@@ -459,8 +463,11 @@ func _show_toast(rw: Dictionary) -> void:
 func _flee() -> void:
 	if busy:
 		return
-	if Game.run.bag <= 0.0:
-		var s := Game.end_run(false)
-		go("run_end", s)
+	# Ohne Schlepper: Hals über Kopf raus – die Hälfte des Beutels bleibt liegen.
+	if not flee_armed and Game.run.bag > 0.0:
+		flee_armed = true
+		flee_btn.text = tr("BTN_FLEE_CONFIRM") % [Fmt.num(floor(Game.run.bag * 0.5))]
+		UIKit.paint_button(flee_btn, UIKit.RED)
 		return
-	go("gamble", {"exit": true, "back": "floor", "stake": 50})
+	var s := Game.flee()
+	go("run_end", s)

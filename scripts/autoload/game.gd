@@ -554,13 +554,70 @@ func start_run(dungeon: int, mission := {}) -> void:
 func gen_doors() -> void:
 	run.resolved = false
 	var weights := {"fight": 3.0, "elite": 2.0 if run.depth >= 3 else 0.0, "treasure": 2.0, "gamble": 1.6, "shrine": 1.2}
-	run.map = FloorMap.generate(run.rng, run.is_boss_floor(), weights)
+	run.map = FloorMap.generate(run.rng, run.is_boss_floor(), weights, int(run.mission.get("size", 1)))
+	run.map["npc"] = _stairs_npc()
 	FloorMap.enter(run.map, 0)
 	var doors: Array = []
 	for r in run.map["rooms"]:
 		if not ["start", "empty", "stairs"].has(r["t"]):
 			doors.append(r["t"])
 	run.doors = doors
+
+## Wer an der Treppe wartet: Schlepper (bringt dich gegen Gebühr raus), Händler oder niemand.
+## Spätestens jedes 3. Level steht ein Schlepper da. Nach dem letzten Level wartet Mortis am Ausgang.
+func _stairs_npc() -> String:
+	if run.is_boss_floor():
+		return ""
+	var r := run.rng.randf()
+	if run.depth % 3 == 0 or r < 0.2 or (run.in_abyss() and r < 0.5):
+		return "guide"
+	if r < 0.55:
+		return "merchant"
+	return ""
+
+func stairs_npc() -> String:
+	return String(run.map.get("npc", "")) if run else ""
+
+## Am Ausgang ist der Weg frei: Letztes Level geschafft (Boss besiegt).
+func at_exit() -> bool:
+	return run.boss_done and run.depth >= run.floors()
+
+## Gebühr des Schleppers (Anteil am Beutel)
+func guide_fee() -> float:
+	return 0.12
+
+func leave_with_guide() -> Dictionary:
+	run.bag -= floor(run.bag * guide_fee())
+	return end_run(false)
+
+## Einen Teil des Beutels vom Schlepper hochbringen lassen (Gebühr auf den Anteil).
+func send_up(p: float) -> float:
+	var part := run.bag * p
+	var fee: float = floor(part * guide_fee())
+	run.bag -= fee
+	# Anteil q vom verbleibenden Beutel, so dass genau (part - fee) gesichert wird
+	return share(clampf((part - fee) / maxf(1.0, run.bag), 0.0, 1.0))
+
+## Panische Flucht ohne Schlepper: die Hälfte des Beutels bleibt liegen.
+func flee() -> Dictionary:
+	var lost: float = floor(run.bag * 0.5)
+	run.bag -= lost
+	var s := end_run(false)
+	s["fled_lost"] = lost
+	return s
+
+## Händler an der Treppe: verkauft Verbrauchsgüter gegen Gold aus dem Beutel.
+func npc_price(id: String) -> float:
+	return ceilf(item_price(id) * 1.3)
+
+func npc_buy(id: String) -> bool:
+	var price := npc_price(id)
+	if item_count(id) >= item_cap() or run.bag < price:
+		return false
+	run.bag -= price
+	data["consumables"][id] = item_count(id) + 1
+	save_game()
+	return true
 
 ## Auto-Erkunden: nächstes sinnvolles Ziel (Raumindex) oder -1.
 ## Reihenfolge: Beute (Schatz/Münzen, Schrein nur wenn verletzt) → Treppe, falls frei →
@@ -1184,14 +1241,16 @@ func mission_board() -> Array:
 		var id := "c%d_%d" % [mission_period(), k]
 		if data.get("missions_done", []).has(id):
 			continue
-		out.append(_mission(dg, el, t, mini(fl, full), false, id))
+		var sz := r.randi_range(0, 2)
+		out.append(_mission(dg, el, t, mini(fl, full), false, id, sz))
 	return out
 
-func _mission(dg: int, el: String, t: int, fl: int, story: bool, id: String) -> Dictionary:
+func _mission(dg: int, el: String, t: int, fl: int, story: bool, id: String, size_i := 1) -> Dictionary:
 	var tr_mult := float(Defs.tier(t)["reward"]) * float(Defs.element(el)["gold"])
 	var gold: float = floor(Defs.floor_gold(dg, fl) * fl * 0.8 * tr_mult)
 	var souls: float = ceil(fl * 0.4 * float(Defs.tier(t)["reward"])) + (0.0 if story else 2.0)
 	return {"id": id, "dungeon": dg, "element": el, "tier": t, "floors": fl, "story": story,
+		"size": size_i, "rooms": FloorMap.rooms_for(size_i),
 		"gold": gold, "souls": souls, "min_heroes": clampi(t + (1 if fl >= 7 else 0), 1, 4),
 		"power": recommended_power(dg, el, t, fl)}
 

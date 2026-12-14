@@ -163,6 +163,7 @@ const MIN_BUTTON_H := 54
 
 static func label(text: String, size := 26, color := BONE, align := HORIZONTAL_ALIGNMENT_CENTER) -> Label:
 	var l := Label.new()
+	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED   # Texte kommen schon übersetzt
 	l.text = text
 	l.horizontal_alignment = align
 	# Kurze Texte nie umbrechen (sonst werden sie in HBoxen senkrecht gestapelt)
@@ -180,6 +181,7 @@ static func title(text: String, color := RED, size := 56) -> Label:
 
 static func button(text: String, cb: Callable, size := 26, min_h := 72) -> Button:
 	var b := Button.new()
+	b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	b.text = text
 	b.custom_minimum_size = Vector2(0, maxi(min_h, MIN_BUTTON_H))
 	b.add_theme_font_size_override("font_size", maxi(size, MIN_FONT + 1))

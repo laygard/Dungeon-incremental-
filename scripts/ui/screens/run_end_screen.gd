@@ -15,6 +15,8 @@ func build() -> void:
 		v.add_child(UIKit.label(tr("END_LOST") % [Fmt.num(float(params.get("lost", 0.0))), int(params.get("items", 0))], 26, UIKit.RED))
 	else:
 		v.add_child(UIKit.label(tr("END_GOLD") % [Fmt.num(float(params.get("gold", 0.0)))], 26, UIKit.GOLD))
+		if float(params.get("fled_lost", 0.0)) > 0.0:
+			v.add_child(UIKit.label(tr("END_FLED") % [Fmt.num(float(params["fled_lost"]))], 22, UIKit.RED))
 		if int(params.get("items", 0)) > 0:
 			v.add_child(UIKit.label(tr("END_ITEMS") % [int(params.get("items", 0))], 24, UIKit.GOLD))
 	v.add_child(UIKit.label(tr("END_SOULS") % [Fmt.num(float(params.get("souls", 0.0)))], 26, UIKit.BLUE))

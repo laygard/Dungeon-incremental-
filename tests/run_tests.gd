@@ -36,6 +36,7 @@ func _initialize() -> void:
 	_test_tree()
 	_test_missions()
 	_test_daily()
+	_test_stairs()
 	_test_town()
 	_test_combat_sim()
 	_test_new_heroes()
@@ -257,6 +258,53 @@ func _test_daily() -> void:
 	c.result = "win"
 	G.on_combat_won("fight", c)
 	check(int(G.daily()["quests"][0]["prog"]) == c.enemies.size(), "Besiegte Gegner zählen für die Tagesaufgabe")
+	G.end_run(false)
+	_fresh()
+
+func _test_stairs() -> void:
+	print("[Level & Treppen-NPCs]")
+	_fresh()
+	var rng := RandomNumberGenerator.new()
+	for si in FloorMap.SIZES.size():
+		rng.seed = 11 + si
+		var m := FloorMap.generate(rng, false, {}, si)
+		check(int(m["cols"]) == int(FloorMap.SIZES[si]["cols"]) and m["rooms"].size() >= 4, "Levelgröße %d: %d Räume" % [si, m["rooms"].size()])
+	var seen := {}
+	for k in 30:
+		G.start_run(0)
+		G.run.depth = 1 + k % 3
+		G.gen_doors()
+		seen[G.stairs_npc()] = true
+		G.end_run(false)
+	check(seen.has("guide") and seen.has("merchant"), "Schlepper und Händlerin tauchen auf (%s)" % str(seen.keys()))
+	# Schlepper bringt raus: 12 % Gebühr
+	_fresh()
+	G.start_run(0)
+	G.run.bag = 1000.0
+	var v0: float = G.data["vault"]
+	G.leave_with_guide()
+	check(is_equal_approx(float(G.data["vault"]) - v0, 880.0), "Schlepper: 1000 → 880 gesichert (%s)" % str(float(G.data["vault"]) - v0))
+	# Teil hochbringen
+	_fresh()
+	G.start_run(0)
+	G.run.bag = 1000.0
+	v0 = G.data["vault"]
+	G.send_up(0.5)
+	check(absf(float(G.data["vault"]) - v0 - 440.0) < 1.5 and absf(G.run.bag - 500.0) < 1.5, "Hälfte hochgebracht: +%s, Beutel %s" % [str(float(G.data["vault"]) - v0), str(G.run.bag)])
+	G.end_run(false)
+	# Flucht: halber Beutel weg
+	_fresh()
+	G.start_run(0)
+	G.run.bag = 1000.0
+	v0 = G.data["vault"]
+	var s: Dictionary = G.flee()
+	check(float(s["fled_lost"]) == 500.0 and is_equal_approx(float(G.data["vault"]) - v0, 500.0), "Flucht: 500 verloren, 500 gesichert")
+	# Händlerin
+	_fresh()
+	G.start_run(0)
+	G.run.bag = 1000.0
+	var n0: int = G.item_count("potion")
+	check(G.npc_buy("potion") and G.item_count("potion") == n0 + 1 and G.run.bag == 1000.0 - G.npc_price("potion"), "Händlerin verkauft Trank aus dem Beutel")
 	G.end_run(false)
 	_fresh()
 

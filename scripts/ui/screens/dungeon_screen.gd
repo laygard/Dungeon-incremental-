@@ -330,7 +330,7 @@ func _show_detail() -> void:
 	var pc := UIKit.GREEN if power >= rec else (UIKit.ORANGE if power >= rec * 0.7 else UIKit.RED)
 	var rows := [
 		[tr("MS_DIFF"), tr(Defs.tier(int(m["tier"]))["name"]), UIKit.RED if int(m["tier"]) > 0 else UIKit.BONE],
-		[tr("MS_DEPTH"), tr("MS_FLOORS") % int(m["floors"]), UIKit.BONE],
+		[tr("MS_DEPTH"), tr("MS_FLOORS") % [int(m["floors"]), int(m.get("rooms", FloorMap.rooms_for(1)))], UIKit.BONE],
 		[tr("MS_REQ"), tr("MS_REQ_HEROES") % int(m["min_heroes"]), UIKit.GREEN if Game.data["party"].size() >= int(m["min_heroes"]) else UIKit.RED],
 		[tr("MS_POWER"), "%s / %s" % [Fmt.num(power), Fmt.num(rec)], pc],
 		[tr("MS_REWARD"), tr("MS_REWARD_V") % [Fmt.num(float(m["gold"])), Fmt.num(float(m["souls"]))], UIKit.GOLD],

@@ -8,19 +8,33 @@ extends RefCounted
 const COLS := 6
 const ROWS := 3
 const BLOCKING := ["fight", "elite", "boss"]
+## Levelgrößen: Raster, Länge des Hauptwegs, Zahl der Seitenräume → ca. 8 / 11 / 14 Räume
+const SIZES := [
+	{"cols": 6, "rows": 3, "path": [5, 6], "side": [2, 3]},
+	{"cols": 7, "rows": 3, "path": [6, 7], "side": [3, 4]},
+	{"cols": 8, "rows": 4, "path": [7, 8], "side": [4, 6]},
+]
 
-## m = {"rooms": [{x, y, t, done, seen}], "links": [[a, b], ...], "pos": int}
-static func generate(rng: RandomNumberGenerator, boss: bool, weights: Dictionary) -> Dictionary:
+## Ungefähre Raumzahl je Level einer Größe (für das Auftragsbrett).
+static func rooms_for(size_i: int) -> int:
+	var sz: Dictionary = SIZES[clampi(size_i, 0, SIZES.size() - 1)]
+	return int(round((sz["path"][0] + sz["path"][1] + sz["side"][0] + sz["side"][1]) / 2.0))
+
+## m = {"rooms": [{x, y, t, done, seen}], "links": [[a, b], ...], "pos": int, "cols", "rows"}
+static func generate(rng: RandomNumberGenerator, boss: bool, weights: Dictionary, size_i := 0) -> Dictionary:
+	var sz: Dictionary = SIZES[clampi(size_i, 0, SIZES.size() - 1)]
+	var cols: int = sz["cols"]
+	var rows: int = sz["rows"]
 	# 1) Hauptweg als Zufallslauf von links nach rechts
 	var path: Array = []
-	var cur := Vector2i(0, rng.randi_range(0, ROWS - 1))
+	var cur := Vector2i(0, rng.randi_range(0, rows - 1))
 	path.append(cur)
-	var target_len := 5 if boss else rng.randi_range(5, 6)
-	while path.size() < target_len and cur.x < COLS - 1:
+	var target_len := 5 if boss else rng.randi_range(int(sz["path"][0]), int(sz["path"][1]))
+	while path.size() < target_len and cur.x < cols - 1:
 		var opts: Array = [Vector2i(1, 0), Vector2i(1, 0)]
 		for dv in [Vector2i(0, -1), Vector2i(0, 1)]:
 			var n: Vector2i = cur + dv
-			if n.y >= 0 and n.y < ROWS and not path.has(n) and path.size() > 1:
+			if n.y >= 0 and n.y < rows and not path.has(n) and path.size() > 1:
 				opts.append(dv)
 		var step: Vector2i = opts[rng.randi() % opts.size()]
 		cur = cur + step
@@ -42,7 +56,7 @@ static func generate(rng: RandomNumberGenerator, boss: bool, weights: Dictionary
 		if i > 0:
 			links.append([i - 1, i])
 	# 2) Seitenräume an freien Nachbarfeldern des Hauptwegs (nicht an Wächter/Treppe)
-	var side_n := 1 if boss else rng.randi_range(2, 3)
+	var side_n := 1 if boss else rng.randi_range(int(sz["side"][0]), int(sz["side"][1]))
 	var types := _pick_types(rng, weights, side_n, boss)
 	var tries := 0
 	while types.size() > 0 and tries < 60:
@@ -52,7 +66,7 @@ static func generate(rng: RandomNumberGenerator, boss: bool, weights: Dictionary
 		var dirs: Array = [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]
 		var dv: Vector2i = dirs[rng.randi() % 4]
 		var nc: Vector2i = hc + dv
-		if nc.x < 0 or nc.x >= COLS or nc.y < 0 or nc.y >= ROWS or idx.has(nc):
+		if nc.x < 0 or nc.x >= cols or nc.y < 0 or nc.y >= rows or idx.has(nc):
 			continue
 		var t: String = types.pop_back()
 		rooms.append({"x": nc.x, "y": nc.y, "t": t, "done": false, "seen": host == 0})
@@ -62,7 +76,7 @@ static func generate(rng: RandomNumberGenerator, boss: bool, weights: Dictionary
 	for i in range(1, path.size() - 2):
 		if rooms[i]["t"] == "empty" and rng.randf() < 0.35:
 			rooms[i]["t"] = "coins"
-	return {"rooms": rooms, "links": links, "pos": 0}
+	return {"rooms": rooms, "links": links, "pos": 0, "cols": cols, "rows": rows, "npc": ""}
 
 static func _pick_types(rng: RandomNumberGenerator, weights: Dictionary, n: int, boss: bool) -> Array:
 	if boss:
@@ -70,14 +84,15 @@ static func _pick_types(rng: RandomNumberGenerator, weights: Dictionary, n: int,
 	var out: Array = []
 	while out.size() < n:
 		var total := 0.0
+		var uniq := out.size() < weights.size()     # erst jede Art einmal, dann Wiederholungen
 		for k in weights.keys():
-			if not out.has(k):
+			if not uniq or not out.has(k):
 				total += float(weights[k])
 		if total <= 0.0:
 			break
 		var r := rng.randf() * total
 		for k in weights.keys():
-			if out.has(k):
+			if uniq and out.has(k):
 				continue
 			r -= float(weights[k])
 			if r <= 0.0:
@@ -99,6 +114,9 @@ static func normalize(m: Dictionary) -> Dictionary:
 		links.append([int(l[0]), int(l[1])])
 	m["links"] = links
 	m["pos"] = int(m["pos"])
+	m["cols"] = int(m.get("cols", COLS))
+	m["rows"] = int(m.get("rows", ROWS))
+	m["npc"] = String(m.get("npc", ""))
 	return m
 
 static func neighbors(m: Dictionary, i: int) -> Array:

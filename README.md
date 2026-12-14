@@ -14,16 +14,18 @@ Das vollständige Spielkonzept steht in [`KONZEPT.md`](KONZEPT.md).
 | **Helden & Prestige** | **Krämerladen** | **Kampf (manuell)** |
 | ![](docs/screenshots/03_heroes.png) | ![](docs/screenshots/13_store.png) | ![](docs/screenshots/06_combat_hit.png) |
 
-## Was der Prototyp kann (v0.6)
+## Was der Prototyp kann (v0.7)
 
 - **Auftragsbrett der Abenteurergilde:** Zettel an der Wand. Hauptaufträge führen durch ganze Dungeons, Gildenaufträge (alle 6 h neu) bringen **Feuer, Eis oder Gift** und Schwierigkeitsgrade von Normal bis Verdammnis – mit Anforderungen, empfohlener Kampfkraft und Belohnung.
-- **Tagesaufgaben:** Jeden Tag drei neue Aufgaben am Gildenbrett (Gegner besiegen, Etage erreichen, Würfelspiele gewinnen …) mit Belohnung und Tagesbonus.
+- **Tagesaufgaben:** Jeden Tag drei neue Aufgaben am Gildenbrett (Gegner besiegen, Level erreichen, Würfelspiele gewinnen …) mit Belohnung und Tagesbonus.
 - **Tutorial:** Mortis, der Gruftwächter, erklärt alles Schritt für Schritt mit Spotlight auf dem jeweiligen Element (überspringbar, in der Stadt neu startbar).
 - **Würfeltisch:** Würfelbecher schütteln, aufknallen, Würfel kullern lassen. Wer die Gruft verlässt, trifft am Ausgang auf Mortis und kann ein letztes Mal zocken.
-- **Begehbare Dungeons:** Jede Etage ist eine Karte aus Räumen und Gängen in Draufsicht. Die Party läuft als Kette, Nebel verdeckt Unentdecktes. Nach jedem Raum wählst du, wohin es weitergeht. Vor der Treppe steht immer eine Wache. Auf Wunsch erkundet die Party selbst (**Auto-Erkunden**).
+- **Level statt Etagen:** Ein Dungeon hat mehrere Level (z. B. 7, 10 oder 12), jedes Level besteht aus ca. 5–8 Räumen. Wie viele Räume es sind, steht auf dem Auftragszettel.
+- **Schlepper & Händlerin an der Treppe:** An manchen Treppen wartet Schlepper Grimbart. Er bringt dich gegen 12 % des Beutels sicher hinaus oder trägt einen Teil des Beutels hoch, während du weitermachst. Wanderhändlerin Ilse verkauft dort Tränke, Bomben und Riechsalz gegen Gold aus dem Beutel. Wer ohne Schlepper abhaut, lässt die Hälfte des Beutels liegen.
+- **Begehbare Dungeons:** Jedes Level ist eine Karte aus Räumen und Gängen in Draufsicht. Die Party läuft als Kette, Nebel verdeckt Unentdecktes. Nach jedem Raum wählst du, wohin es weitergeht. Vor der Treppe steht immer eine Wache. Auf Wunsch erkundet die Party selbst (**Auto-Erkunden**).
 - **Auto-Kampf im Raum:** Kämpfe laufen direkt im Raum ab (Tempo ×1–3), mit Schadenszahlen und Geschossen. Du wirkst dazu **Zauber** mit Mana (Meteor, Heilwelle, Schutzschild, Frost) und nutzt Verbrauchsgüter (Trank, Riechsalz, Bombe, Laterne). Wer lieber selbst kämpft, schaltet Auto-Kampf ab und bekommt den taktischen Kampf in Seitenansicht.
 - **Allein starten, Gruppe aufbauen:** Du beginnst nur mit Brakka. Weitere Helden heuerst du in der Taverne an, Rekruten mit Eigenschaften (zäh, brutal, gierig, gelehrig, gesegnet, Schmied) und Seltenheit gibt es im Gildenhaus. Mehr Helden bedeuten mehr Gegner, aber auch mehr Energie.
-- **Push-your-Luck:** Nach jeder Etage entscheidest du: **Sichern**, **Teilen**, **Alles setzen** oder **Tiefer**. Der Gierzähler erhöht die Beute pro ungesicherter Etage. Dazu kommen Goblin-Würfel und Mimik-Truhen.
+- **Push-your-Luck:** Nach jedem Level geht es **tiefer**, aussteigen kannst du nur beim Schlepper, am Ausgang (nach dem Boss) oder per teurer Flucht. Der Gierzähler erhöht die Beute pro Level. Dazu kommen Goblin-Würfel und Mimik-Truhen.
 - **Stadt mit Gebäuden:** Taverne, Schmiede, Krämerladen, Händler, Gildenhaus, Tempel und Schatzkammer lassen sich ausbauen.
   - **Schmiede:** 3 gleiche Waffen zu einer seltenere verschmelzen, Waffen leveln und verbessern. Waffen sammeln im Kampf **EP**.
   - **Händler:** wechselnde Angebote alle 4 Stunden, gegen Gold neu würfeln.
@@ -32,7 +34,7 @@ Das vollständige Spielkonzept steht in [`KONZEPT.md`](KONZEPT.md).
   - **Prestige:** Ab Level 15 steigt ein Held auf (zurück auf Level 1) und bekommt einen Stern (+25 % Werte).
   - **Tempel:** Seelen kaufen Talente in einem endlosen Fertigkeitsbaum. Alle 5 Talentstufen wächst eine neue Ebene, jede 5. Ebene ist ein Schlüsselknoten.
   - **Expeditionen:** Helden ziehen im Hintergrund los oder **trainieren**, um zu leveln.
-- **Dungeon-Kette:** Aschekrypta (10 Etagen) und Unterstadt (12 Etagen), jeweils mit Boss. Danach geht es endlos in die Tiefe.
+- **Dungeon-Kette:** Aschekrypta (10 Level) und Unterstadt (12 Level), jeweils mit Boss. Danach geht es endlos in die Tiefe.
 - **Dämonenschuld:** Du schuldest Vorrax 66.666 Gold. Abbezahlte Zehntel bringen Gunst (+Gold).
 - **Komplett DE/EN:** Die Sprache folgt dem Gerät und lässt sich in der Stadt umschalten.
 

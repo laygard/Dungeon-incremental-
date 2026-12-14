@@ -56,6 +56,11 @@ func _ready() -> void:
 	_light.width = 256
 	_light.height = 256
 	resized.connect(_on_resized)
+	# Größe sofort beim Layout setzen – sonst bleibt der erste Frame nach jedem Raum schwarz.
+	var vp := get_parent() as Control
+	if vp:
+		vp.resized.connect(func(): _follow(0.0, true))
+		_follow.call_deferred(0.0, true)
 
 func add_hero(hid: String, shape: String, acc: Color) -> void:
 	var f := HeroArt.make(shape, acc, 64)
@@ -175,7 +180,7 @@ func end_battle() -> void:
 
 # --- Geometrie --------------------------------------------------------------------
 func cell_size() -> Vector2:
-	return Vector2(size.x / FloorMap.COLS, size.y / FloorMap.ROWS)
+	return Vector2(size.x / int(m.get("cols", FloorMap.COLS)), size.y / int(m.get("rows", FloorMap.ROWS)))
 
 func room_center(i: int) -> Vector2:
 	var c := FloorMap.cell_of(m, i)
@@ -227,7 +232,8 @@ func _follow(delta: float, snap := false) -> void:
 	var vp := get_parent() as Control
 	if vp == null or vp.size.x < 10:
 		return
-	var want := (vp.size * ZOOM).floor()
+	var grid := Vector2(int(m.get("cols", FloorMap.COLS)) / float(FloorMap.COLS), int(m.get("rows", FloorMap.ROWS)) / float(FloorMap.ROWS))
+	var want := (vp.size * ZOOM * grid).floor()
 	if size != want:
 		size = want
 	if _trail.is_empty():
@@ -358,6 +364,23 @@ func _draw() -> void:
 			var tp := Vector2(c.x - tw / 2.0, c.y + 24)
 			draw_string_outline(font, tp, cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 6, Color("1a1c2c"))
 			draw_string(font, tp, cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, col)
+	# Schlepper / Händlerin wartet neben der Treppe
+	var npc := String(m.get("npc", ""))
+	if npc != "":
+		for i in m["rooms"].size():
+			var r: Dictionary = m["rooms"][i]
+			if r["t"] != "stairs" or not r["seen"]:
+				continue
+			var c := room_center(i)
+			var shape := "warden" if npc == "guide" else "gambler"
+			var tint := UIKit.GOLD if npc == "guide" else UIKit.GREEN
+			var bob := sin(_pulse * 3.0 + 1.0) * 2.0
+			draw_texture_rect(Figure.texture_for(shape, tint), Rect2(c + Vector2(26, -50 + bob), Vector2(44, 44)), false)
+			var cap := TranslationServer.translate("NPC_GUIDE_SHORT" if npc == "guide" else "NPC_MERCHANT_SHORT")
+			var tw := font.get_string_size(cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+			var tp := Vector2(c.x + 48 - tw / 2.0, c.y - 54)
+			draw_string_outline(font, tp, cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 5, Color("1a1c2c"))
+			draw_string(font, tp, cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, tint)
 	# LP-Balken im Auto-Kampf
 	for u in battle.keys():
 		if not u.alive():
