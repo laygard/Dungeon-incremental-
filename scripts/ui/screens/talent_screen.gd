@@ -35,7 +35,12 @@ func build() -> void:
 	tp.add_child(scroll)
 	tree = Control.new()
 	tree.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tree.custom_minimum_size = Vector2(0, TOP + (rows + 1) * GAP.y + 30)
+	var th := TOP + (rows + 1) * GAP.y + 30
+	tree.custom_minimum_size = Vector2(0, th)
+	if UIKit.portrait():
+		# Hochformat: Baum nur so hoch wie nötig, Rest für die Details
+		tp.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		scroll.custom_minimum_size = Vector2(0, minf(th, UIKit.view_size().y - 700.0))
 	tree.draw.connect(_draw_links)
 	scroll.add_child(tree)
 	for r in rows + 1:
@@ -47,8 +52,11 @@ func build() -> void:
 		_restore.call_deferred(sv)
 	var dp := UIKit.panel(UIKit.GOLD)
 	dp.custom_minimum_size = Vector2(0 if UIKit.portrait() else 400, 0)
+	if UIKit.portrait():
+		dp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	h.add_child(dp)
 	detail = UIKit.vbox(10)
+	detail.alignment = BoxContainer.ALIGNMENT_CENTER
 	dp.add_child(detail)
 	_show_detail()
 
@@ -56,13 +64,17 @@ func _restore(v: int) -> void:
 	await get_tree().process_frame
 	scroll.scroll_vertical = v
 
+## Spaltenabstand: schrumpft, wenn der Baum sonst nicht in die Breite passt.
+func _gx() -> float:
+	return clampf((tree.size.x - 44.0 - NODE) / float(Defs.TREE_COLS - 1), 92.0, GAP.x)
+
 func _origin() -> Vector2:
-	var w := GAP.x * (Defs.TREE_COLS - 1) + NODE
-	return Vector2(maxf(60.0, (tree.size.x - w) / 2.0 + 20.0), TOP)
+	var w := _gx() * (Defs.TREE_COLS - 1) + NODE
+	return Vector2(maxf(40.0 if UIKit.portrait() else 60.0, (tree.size.x - w) / 2.0 + 20.0), TOP)
 
 func _node_pos(id: String) -> Vector2:
 	var p: Vector2i = Defs.talent_def(id)["pos"]
-	return Vector2(p.x * GAP.x, p.y * GAP.y)
+	return Vector2(p.x * _gx(), p.y * GAP.y)
 
 func _node(id: String, sleeping: bool) -> Control:
 	var t: Dictionary = Defs.talent_def(id)
@@ -119,7 +131,7 @@ func _draw_links() -> void:
 		var sleeping := r >= rows
 		# Ebenen-Beschriftung links
 		var y := o.y + r * GAP.y + NODE / 2.0 + 6
-		var cap := tr("TREE_ROW") % (r + 1)
+		var cap := str(r + 1) if o.x < 60.0 else tr("TREE_ROW") % (r + 1)
 		tree.draw_string(font, Vector2(8, y), cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.18 if sleeping else 0.35))
 		if Defs.is_keystone_row(r):
 			tree.draw_line(Vector2(8, y + 22), Vector2(tree.size.x - 8, y + 22), Color(UIKit.ORANGE, 0.12), 2.0)

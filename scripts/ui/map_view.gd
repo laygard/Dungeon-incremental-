@@ -36,6 +36,7 @@ var _time := 0.0
 var _reveal := {}                     # Raumindex -> Startzeit des Aufdeck-Effekts
 var _glow_layer: Control
 var _shots: Array = []                # Geschosse im Auto-Kampf: {a, b, t, col}
+var transposed := false               # Hochformat: Karte gedreht (Spalten ↔ Zeilen)
 const RANGED := {"mage": Color("ef7d57"), "ranger": Color("f4f4f4"), "cleric": Color("ffcd75"), "gambler": Color("ffcd75"), "cultist": Color("b13e53"), "plague": Color("a7f070"), "boss_crown": Color("b13e53")}
 
 func setup(map: Dictionary, acc: Color, enemy_shape: String, boss_shape: String) -> void:
@@ -210,8 +211,24 @@ func end_battle() -> void:
 	queue_redraw()
 
 # --- Geometrie --------------------------------------------------------------------
+## Höhe des Anführers im sichtbaren Ausschnitt.
+func party_screen_y() -> float:
+	if _trail.is_empty():
+		return 0.0
+	return position.y + _trail[_trail.size() - 1].y
+
+func dims() -> Vector2i:
+	var d := Vector2i(int(m.get("cols", FloorMap.COLS)), int(m.get("rows", FloorMap.ROWS)))
+	return Vector2i(d.y, d.x) if transposed else d
+
+## Rasterzelle eines Raums in Bildschirm-Ausrichtung.
+func _cell(i: int) -> Vector2i:
+	var c := FloorMap.cell_of(m, i)
+	return Vector2i(c.y, c.x) if transposed else c
+
 func cell_size() -> Vector2:
-	return Vector2(size.x / int(m.get("cols", FloorMap.COLS)), size.y / int(m.get("rows", FloorMap.ROWS)))
+	var d := dims()
+	return Vector2(size.x / d.x, size.y / d.y)
 
 ## Räume sind nicht starr im Raster: leicht versetzt und unterschiedlich groß (fest je Raum).
 func _room_hash(i: int) -> int:
@@ -227,13 +244,13 @@ func _room_scale(i: int) -> Vector2:
 	return Vector2(0.62 + float(h % 9) / 8.0 * 0.16, 0.58 + float((h / 9) % 9) / 8.0 * 0.16)
 
 func room_center(i: int) -> Vector2:
-	var c := Vector2(FloorMap.cell_of(m, i)) + Vector2(0.5, 0.5) + _jitter(i)
+	var c := Vector2(_cell(i)) + Vector2(0.5, 0.5) + _jitter(i)
 	var cs := cell_size()
 	return Vector2(floor(c.x * cs.x / PX) * PX, floor(c.y * cs.y / PX) * PX + 8)
 
 func room_rect(i: int) -> Rect2:
 	var cs := cell_size()
-	var sc := _room_scale(i)
+	var sc := _room_scale(i) + (Vector2(0.14, 0.12) if transposed else Vector2.ZERO)
 	var rs := Vector2(floor(cs.x * sc.x / PX) * PX, floor(cs.y * sc.y / PX) * PX)
 	return Rect2(room_center(i) - rs / 2.0 - Vector2(0, 8), rs)
 
@@ -241,7 +258,7 @@ func room_rect(i: int) -> Rect2:
 func corridor_corners(a: int, b: int) -> Array:
 	var ca := room_center(a)
 	var cb := room_center(b)
-	var horiz := FloorMap.cell_of(m, a).y == FloorMap.cell_of(m, b).y
+	var horiz := _cell(a).y == _cell(b).y
 	if horiz:
 		var mx: float = floor((ca.x + cb.x) / 2.0 / PX) * PX
 		return [Vector2(mx, ca.y), Vector2(mx, cb.y)]
@@ -294,8 +311,11 @@ func _follow(delta: float, snap := false) -> void:
 	if vp == null or vp.size.x < 10:
 		return
 	# Zellen etwa gleich groß wie im Querformat – im Hochformat wird einfach mehr gescrollt
-	var cell := maxf(maxf(vp.size.x, vp.size.y) * ZOOM / float(FloorMap.COLS), vp.size.x * 0.55)
-	var want := (Vector2(int(m.get("cols", FloorMap.COLS)), int(m.get("rows", FloorMap.ROWS))) * Vector2(cell, cell * 0.92)).floor()
+	var cell := maxf(vp.size.x, vp.size.y) * ZOOM / float(FloorMap.COLS)
+	if transposed:
+		# Hochformat: 3 Spalten füllen die Breite, die Kamera folgt nach unten
+		cell = maxf(vp.size.x / float(dims().x) * 1.15, vp.size.y / float(dims().y) / 0.92)
+	var want := (Vector2(dims()) * Vector2(cell, cell * 0.92)).floor()
 	if size != want:
 		size = want
 	if _trail.is_empty():
@@ -372,11 +392,13 @@ func _point_back(dist: float) -> Vector2:
 	return p
 
 func _gui_input(ev: InputEvent) -> void:
-	var pressed: bool = (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventScreenTouch and ev.pressed)
+	var pressed: bool = (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT)
 	if not pressed or walking:
 		return
 	var cs := cell_size()
 	var c := Vector2i(int(ev.position.x / cs.x), int(ev.position.y / cs.y))
+	if transposed:
+		c = Vector2i(c.y, c.x)
 	var i := FloorMap.room_at(m, c)
 	if i >= 0 and m["rooms"][i]["seen"]:
 		room_tapped.emit(i)
@@ -684,7 +706,7 @@ func _floor_look(look: int, x: int, y: int, rr: Rect2i, c: Color, mortar: Color)
 static var _base_cache := {}
 
 func _base_key() -> String:
-	var parts := PackedStringArray([str(Vector2i(size))])
+	var parts := PackedStringArray([str(Vector2i(size)), str(transposed)])
 	for r in m["rooms"]:
 		parts.append("%d,%d,%d" % [int(r["x"]), int(r["y"]), int(r.get("look", 0))])
 	for l in m["links"]:

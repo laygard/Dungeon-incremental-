@@ -35,7 +35,7 @@ func build() -> void:
 	if Game.run:
 		var dg: Dictionary = Defs.DUNGEONS[Game.run.dungeon]
 		cta_txt = tr("BTN_RESUME") + " · " + tr(dg["name"]) + " " + str(Game.run.depth)
-	var cta := town.add_plate("crypt", cta_txt, UIKit.RED)
+	var cta := town.add_plate("crypt", cta_txt, UIKit.RED, _descend)
 	cta.add_theme_font_size_override("font_size", 22)
 	var csb := UIKit.box(Color("5a1f2e"), UIKit.RED, 2, 0, 10)
 	csb.set_corner_radius_all(10)
@@ -71,22 +71,20 @@ func build() -> void:
 		prow.add_child(pl)
 		var pb := UIKit.accent_button(tr("BTN_PACT_SHORT") + ("  +" + str(Game.pact_preview()) if Game.pact_preview() > 0 else ""), func(): go("pact"), Color("c0304a"), 16, 46)
 		prow.add_child(pb)
-	var runs := UIKit.label(tr("HUB_RUNS") % [int(d["runs"])], 16, UIKit.DIM, HORIZONTAL_ALIGNMENT_RIGHT)
-	runs.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	runs.position -= Vector2(220, 30)
-	runs.size = Vector2(210, 24)
-	town.add_child(runs)
+	dv.add_child(UIKit.label(tr("HUB_RUNS") % [int(d["runs"])], 14, UIKit.DIM, HORIZONTAL_ALIGNMENT_LEFT))
 	if params.has("open"):
 		_on_tapped.call_deferred(String(params["open"]))
 	_tutorial.call_deferred(dp, cta, town, town.plates)
 
+func _descend() -> void:
+	if Game.run:
+		main.resume_run()
+	else:
+		go("dungeons")
+
+## Jedes Gebäude (auch die Gruft) öffnet beim Antippen dieselbe Karte unten;
+## die Kamera fährt zum Gebäude, damit klar ist, worum es geht.
 func _on_tapped(id: String) -> void:
-	if id == "crypt":
-		if Game.run:
-			main.resume_run()
-		else:
-			go("dungeons")
-		return
 	_close_sheet()
 	town.selected = id
 	# Gebäudekarte als Blatt unten über der Stadt
@@ -94,8 +92,13 @@ func _on_tapped(id: String) -> void:
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	shade.gui_input.connect(func(ev: InputEvent):
-		if (ev is InputEventMouseButton and ev.pressed) or (ev is InputEventScreenTouch and ev.pressed):
-			_close_sheet())
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			# anderes Gebäude angetippt → direkt dorthin wechseln, sonst schließen
+			var other := town.scene.hit(ev.position / town.shrink - town.world.position)
+			if other != "" and other != id:
+				_on_tapped.call_deferred(other)
+			else:
+				_close_sheet())
 	town.add_child(shade)
 	sheet = shade
 	var col := VBoxContainer.new()
@@ -107,13 +110,17 @@ func _on_tapped(id: String) -> void:
 	hb.alignment = BoxContainer.ALIGNMENT_CENTER
 	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(hb)
-	var card := _building_card(id)
+	var card := _crypt_card() if id == "crypt" else _building_card(id)
 	card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	card.custom_minimum_size = Vector2(minf(640, UIKit.view_size().x - 70.0), 0)
 	hb.add_child(card)
 	col.add_child(UIKit.spacer(8))
 	card.modulate.a = 0.0
 	card.create_tween().tween_property(card, "modulate:a", 1.0, 0.12)
+	await get_tree().process_frame
+	if is_instance_valid(card):
+		town.focus_bottom = card.size.y + 16.0
+		town.focus(id)
 
 func _close_sheet() -> void:
 	if sheet:
@@ -121,6 +128,7 @@ func _close_sheet() -> void:
 		sheet = null
 	if town:
 		town.selected = ""
+		town.focus_bottom = 0.0
 
 func _tutorial(dp: Control, cta: Control, grid: Control, cards: Dictionary) -> void:
 	if not Game.data.get("intro_seen", false):
@@ -140,6 +148,29 @@ func _tutorial(dp: Control, cta: Control, grid: Control, cards: Dictionary) -> v
 	if Game.pact_unlocked() and int(d["pacts"]) == 0:
 		steps.append({"id": "pact", "target": dp})
 	Tutorial.offer(self, steps)
+
+## Karte der Gruft: was einen unten erwartet, ein großer Knopf zum Hinabsteigen.
+func _crypt_card() -> Control:
+	var p := UIKit.panel(UIKit.RED, Color(0.1, 0.03, 0.06, 0.95))
+	var h := UIKit.hbox(14)
+	p.add_child(h)
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", UIKit.box(Color(0, 0, 0, 0.35), Color(1, 1, 1, 0.12), 2, 0, 6))
+	frame.add_child(Chrome.icon("stairs", 72))
+	frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	h.add_child(frame)
+	var v := UIKit.vbox(6)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	v.add_child(UIKit.label(tr("CRYPT_T"), 22, UIKit.RED, HORIZONTAL_ALIGNMENT_LEFT))
+	var dl := UIKit.label(tr("CRYPT_D") if Game.run == null else tr("CRYPT_RUN_D"), 16, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT)
+	dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(dl)
+	var txt := tr("BTN_DESCEND")
+	if Game.run:
+		txt = tr("BTN_RESUME")
+	v.add_child(UIKit.accent_button(txt, _descend, UIKit.RED, 20, 56))
+	return p
 
 ## Gebäude-Karte: Symbol, Name, Stufe + Balken, Effekt, Betreten / Ausbauen.
 func _building_card(id: String) -> Control:
@@ -164,7 +195,9 @@ func _building_card(id: String) -> Control:
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(nm)
 	head.add_child(UIKit.label(tr("LVL_OF") % [lvl, int(b["max"])] if not locked else tr("LOCKED"), 17, UIKit.GOLD if not locked else UIKit.DIM, HORIZONTAL_ALIGNMENT_RIGHT))
-	v.add_child(UIKit.label(_effect_text(id, lvl), 16, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT))
+	var eff := UIKit.label(_effect_text(id, lvl), 16, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT)
+	eff.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(eff)
 	var row := UIKit.hbox(8)
 	v.add_child(row)
 	if not locked and b["screen"] != "":

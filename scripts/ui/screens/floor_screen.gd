@@ -31,6 +31,11 @@ func build() -> void:
 	var dg: Dictionary = Defs.DUNGEONS[r.dungeon]
 	accent = dg["accent"]
 	root.add_child(RunHeader.new())
+	# Hochformat: Schalter und Hinweis über der Karte statt darauf
+	var ptop: VBoxContainer = null
+	if UIKit.portrait():
+		ptop = UIKit.vbox(4)
+		root.add_child(ptop)
 
 	var frame := PanelContainer.new()
 	frame.add_theme_stylebox_override("panel", UIKit.box(Color("0d0e17"), Color(1, 1, 1, 0.15), 2, 0, 0))
@@ -40,6 +45,7 @@ func build() -> void:
 	vp.clip_contents = true
 	frame.add_child(vp)
 	map_view = MapView.new()
+	map_view.transposed = UIKit.portrait()
 	var front: Array = dg.get("front", ["skeleton"])
 	map_view.setup(r.map, accent, Defs.ENEMIES[front[0]]["shape"], Defs.ENEMIES[dg.get("boss", "ash_lord")]["shape"])
 	vp.add_child(map_view)
@@ -62,17 +68,24 @@ func build() -> void:
 	map_view.arrived.connect(_on_arrived)
 	# Hinweis oben links über der Karte
 	hint = UIKit.label(tr("MAP_HINT"), 16, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT)
-	hint.position = Vector2(14, 66 if UIKit.portrait() else 8)
-	hint.size = Vector2(900, 24)
-	hint.autowrap_mode = TextServer.AUTOWRAP_OFF
-	vp.add_child(hint)
-	# Schalter oben rechts: Auto-Erkunden, Auto-Kampf, Tempo
 	var tog := UIKit.hbox(6)
-	vp.add_child(tog)
-	tog.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	tog.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	tog.position.y = 8
-	tog.position.x -= 8
+	if ptop:
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hint.custom_minimum_size = Vector2(0, 22)
+		tog.alignment = BoxContainer.ALIGNMENT_CENTER
+		ptop.add_child(tog)
+		ptop.add_child(hint)
+	else:
+		hint.position = Vector2(14, 8)
+		hint.size = Vector2(900, 24)
+		hint.autowrap_mode = TextServer.AUTOWRAP_OFF
+		vp.add_child(hint)
+		# Schalter oben rechts: Auto-Erkunden, Auto-Kampf, Tempo
+		vp.add_child(tog)
+		tog.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		tog.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		tog.position.y = 8
+		tog.position.x -= 8
 	var auto_btn := UIKit.button(tr("AUTO_ON") if _auto() else tr("AUTO_OFF"), func():
 		Game.data["auto_battle"] = not _auto()
 		Game.save_game()
@@ -243,7 +256,10 @@ func _show_choices() -> void:
 		row.add_child(b)
 	await get_tree().process_frame
 	if choice_box:
-		var cy := 96.0 if UIKit.portrait() else vp_ref.size.y - choice_box.size.y - 12
+		var cy := vp_ref.size.y - choice_box.size.y - 12
+		# Hochformat: Auswahl auf die Seite, auf der die Party gerade nicht steht
+		if UIKit.portrait() and map_view.party_screen_y() > vp_ref.size.y * 0.5:
+			cy = 12.0
 		choice_box.position = Vector2((vp_ref.size.x - choice_box.size.x) / 2.0, cy).round()
 	if Game.run.depth == 1:
 		Tutorial.offer(self, [{"id": "choose", "target": choice_box}])
@@ -340,7 +356,7 @@ func _make_boss_bar() -> void:
 	boss_bar = UIKit.bar(boss_unit.hp, boss_unit.max_hp, UIKit.RED, 14)
 	boss_bar.custom_minimum_size = Vector2(520, 14)
 	boss_box.add_child(boss_bar)
-	boss_box.position = Vector2((vp_ref.size.x - 520.0) / 2.0, 36)
+	boss_box.position = Vector2((vp_ref.size.x - 520.0) / 2.0, vp_ref.size.y - 70.0 if UIKit.portrait() else 36.0)
 	boss_box.modulate.a = 0.0
 	boss_box.create_tween().tween_property(boss_box, "modulate:a", 1.0, 0.4)
 

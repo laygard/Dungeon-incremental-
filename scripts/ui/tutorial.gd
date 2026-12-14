@@ -98,7 +98,7 @@ func _show() -> void:
 	var v := UIKit.vbox(8)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(v)
-	v.add_child(UIKit.label(tr("TUT_GUIDE"), 18, UIKit.GOLD, HORIZONTAL_ALIGNMENT_LEFT))
+	v.add_child(UIKit.label(tr("TUT_WARDEN"), 18, UIKit.GOLD, HORIZONTAL_ALIGNMENT_LEFT))
 	var txt := UIKit.label(tr("TUT_" + String(s["id"]).to_upper()), 21, UIKit.BONE, HORIZONTAL_ALIGNMENT_LEFT)
 	txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	txt.custom_minimum_size = Vector2(480, 0)
@@ -173,7 +173,7 @@ func _has_point(p: Vector2) -> bool:
 func _input(ev: InputEvent) -> void:
 	if not _tap():
 		return
-	var pressed: bool = (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventScreenTouch and ev.pressed)
+	var pressed: bool = (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT)
 	if pressed and hole.has_point(get_global_transform().affine_inverse() * ev.position):
 		mark(String(_step()["id"]))
 		steps.pop_front()

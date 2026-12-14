@@ -70,7 +70,7 @@ func stake() -> float:
 	return Game.run.bag * stake_slider.value / 100.0
 
 func _opp() -> String:
-	return tr("TUT_GUIDE").split(",")[0] if exit else "Goblin"
+	return tr("TUT_WARDEN").split(",")[0] if exit else "Goblin"
 
 func _update() -> void:
 	stake_lbl.text = tr("STAKE_LINE") % [Fmt.num(stake()), int(stake_slider.value)]

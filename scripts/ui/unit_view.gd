@@ -101,7 +101,7 @@ func _draw() -> void:
 			draw_rect(Rect2(cx - (4 - i) * p, top + i * p, (8 - 2 * i) * p, p), col)
 
 func _on_input(ev: InputEvent) -> void:
-	if (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventScreenTouch and ev.pressed):
+	if (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT):
 		tapped.emit(unit)
 		accept_event()
 
