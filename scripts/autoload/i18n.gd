@@ -567,6 +567,18 @@ const STRINGS := {
 
 	# --- Helden & Schmiede ---
 	"HEROES_T": ["Helden & Schmiede", "Heroes & Forge"],
+	"EQUIP_BEST_OK": ["Alle Helden tragen jetzt ihre beste Waffe.", "All heroes now carry their best weapon."],
+	"BTN_MELT2": ["Einschmelzen\n+%s Gold · %d Waffen", "Melt down\n+%s gold · %d weapons"],
+	"MELT_OK": ["Eingeschmolzen: +%s Gold", "Melted: +%s gold"],
+	"MERGE_D2": ["3 gleiche Waffen → 1 der nächsten Seltenheit. Beste Stufe und +n bleiben.", "3 matching weapons → 1 of the next rarity. Best level and +n are kept."],
+	"MERGE_ALL": ["Alle kombinieren (%d Sorten)", "Merge all (%d kinds)"],
+	"MERGE_ALL_OK": ["%d× kombiniert!", "Merged %d×!"],
+	"FORGE_WEAPONS_T": ["Waffen deiner Helden", "Your heroes' weapons"],
+	"BTN_MERGE": ["Schmieden\n%s Gold", "Forge\n%s gold"],
+	"FORGE_POWER": ["Stärke", "Power"],
+	"BTN_WLEVEL2": ["Auf Lv %d\n%s Gold", "To Lv %d\n%s gold"],
+	"BTN_UPGRADE2": ["+%d schmieden\n%s · %s", "Forge +%d\n%s · %s"],
+	"BTN_SWITCH2": ["Wechseln\n%d da", "Switch\n%d owned"],
 	"SPARE_WEAPONS": ["Ungenutzte Waffen: %d", "Unused weapons: %d"],
 	"BTN_EQUIP_BEST": ["Beste ausrüsten", "Equip best"],
 	"BTN_MELT": ["Einschmelzen (+%s)", "Melt down (+%s)"],

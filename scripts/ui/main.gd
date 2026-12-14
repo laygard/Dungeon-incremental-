@@ -72,8 +72,10 @@ func _notification(what: int) -> void:
 ## Android-Zurück-Taste: offenen Dialog schließen, sonst eine Ebene zurück (Menüs → Stadt).
 ## In der Stadt beendet sie die App (nach dem Speichern). Im Run passiert nichts – kein versehentliches Aufgeben.
 func _back() -> void:
-	if dialog_layer and dialog_layer.get_child_count() > 0:
-		return
+	if dialog_layer:
+		for c in dialog_layer.get_children():
+			if c is ColorRect:
+				return
 	if current_name in ["heroes", "talents", "forge", "tavern", "guild", "store", "merchant", "dungeons", "settings", "pact", "run_end"]:
 		go("hub")
 	elif current_name == "gamble" and current and current.params.get("town", false):
@@ -118,6 +120,30 @@ func go(screen: String, p := {}) -> void:
 	# Hinter Vollbild-Ansichten (Karte, Kampf) braucht der Hintergrund keine Effekte
 	if backdrop:
 		backdrop.set_fx(Game.data.get("fx", true) and not screen in ["floor", "combat"])
+
+## Kurze Meldung, die oben einblendet und von selbst verschwindet (blockiert nichts).
+func toast(text: String, col := UIKit.GOLD) -> void:
+	if text == "":
+		return
+	var p := UIKit.panel(col, UIKit.PANEL, 14)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := UIKit.label(text, 22, col)
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	p.add_child(l)
+	dialog_layer.add_child(p)
+	var w := minf(560.0, UIKit.view_size().x - 40.0)
+	p.custom_minimum_size = Vector2(w, 0)
+	p.size = Vector2(w, 0)
+	p.reset_size()
+	p.position = Vector2((UIKit.view_size().x - w) / 2.0, 70.0)
+	p.modulate.a = 0.0
+	var tw := p.create_tween()
+	tw.tween_property(p, "modulate:a", 1.0, 0.15)
+	tw.parallel().tween_property(p, "position:y", 96.0, 0.25).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	tw.tween_interval(1.8)
+	tw.tween_property(p, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(p.queue_free)
 
 ## Comic-Panel-Dialog mit Titel, Text und OK.
 func message(title_text: String, body: String, on_close := Callable()) -> void:

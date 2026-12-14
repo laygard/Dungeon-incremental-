@@ -56,7 +56,18 @@ func _initialize() -> void:
 	dq["quests"][1]["prog"] = int(dq["quests"][1]["goal"]) / 2
 	await _shot(main, "02c_daily", "dungeons", {"sel": 0})
 	await _shot(main, "03_heroes", "heroes")
+	for k in 6:
+		G.add_weapon({"type": "daggers", "rarity": 0, "level": 3 + k, "plus": 0, "xp": 0.0})
+	for k in 3:
+		G.add_weapon({"type": "staff", "rarity": 1, "level": 5, "plus": 1, "xp": 0.0})
+	var hw: Dictionary = G.hero_weapon("brakka")
+	if not hw.is_empty():
+		hw["rarity"] = 3
+		hw["level"] = 23
+		hw["plus"] = 1
+		hw["xp"] = 383.0
 	await _shot(main, "12_forge", "forge")
+	await _shot(main, "12b_forge_info", "forge", {"info": "Verbessert auf +2!"})
 	await _shot(main, "13_store", "store")
 	await _shot(main, "14_merchant", "merchant")
 	# Heldenaufträge: ein paar angeworbene Helden, dann eine heroische Enthüllung

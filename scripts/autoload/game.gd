@@ -1190,6 +1190,24 @@ func merge_groups() -> Array:
 	out.sort_custom(func(a, b): return a["rarity"] > b["rarity"])
 	return out
 
+## Kombiniert, solange möglich und bezahlbar (niedrige Seltenheit zuerst). Gibt die Anzahl zurück.
+func merge_all() -> int:
+	var n := 0
+	var guard := 0
+	while guard < 200:
+		guard += 1
+		var gs := merge_groups()
+		gs.sort_custom(func(x, y): return x["rarity"] < y["rarity"])
+		var done := false
+		for g in gs:
+			if not merge(g["type"], int(g["rarity"])).is_empty():
+				n += 1
+				done = true
+				break
+		if not done:
+			break
+	return n
+
 func merge_cost(rarity: int) -> float:
 	return ceilf(50.0 * pow(3.0, rarity))
 

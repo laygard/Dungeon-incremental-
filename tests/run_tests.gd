@@ -102,6 +102,15 @@ func _test_events() -> void:
 		dens += n
 	check(dens < 60, "Goblin-Höhle selten (%d/300)" % dens)
 	check(evs > 100, "Ereignisräume kommen vor (%d)" % evs)
+	# Schmiede: alle kombinieren
+	_fresh()
+	G.data["vault"] = 1e9
+	for k in 9:
+		G.add_weapon({"type": "daggers", "rarity": 0, "level": 1, "plus": 0, "xp": 0.0})
+	var n: int = G.merge_all()
+	check(n >= 4, "Alle kombinieren: 9 gewöhnliche → 3 seltene → 1 epische (%d)" % n)
+	var epic: int = G.data["weapons"].filter(func(w): return w["type"] == "daggers" and int(w["rarity"]) == 2).size()
+	check(epic >= 1, "Epische Dolche entstanden")
 	_fresh()
 
 func _test_i18n() -> void:
