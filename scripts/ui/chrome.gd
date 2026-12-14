@@ -64,6 +64,66 @@ static func _counter(p: PanelContainer, key: String) -> PanelContainer:
 			t2.tween_property(p, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK), CONNECT_ONE_SHOT)
 	return p
 
+## Material-Chips: Symbol + „vorhanden/benötigt“ (rot, wenn es nicht reicht).
+static func mat_row(need: Dictionary, fs := 15, show_have := true) -> HBoxContainer:
+	var h := UIKit.hbox(8)
+	for id in Defs.MAT_ORDER:
+		if not need.has(id):
+			continue
+		var n := int(need[id])
+		var have := Game.mat(id)
+		var c := UIKit.hbox(2)
+		c.add_child(icon(Defs.MATS[id]["icon"], fs + 9))
+		var txt := ("%s/%d" % [Fmt.num(have), n]) if show_have else ("+%d" % n)
+		var ok := have >= n or not show_have
+		var tl := UIKit.label(txt, fs, UIKit.BONE if ok else UIKit.RED)
+		tl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		c.add_child(tl)
+		h.add_child(c)
+	return h
+
+## Gefundene Materialien als „Symbol +n“ (Beute, Run-Ende).
+static func mat_gain(m: Dictionary, fs := 16) -> HBoxContainer:
+	var h := mat_row(m, fs, false)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	return h
+
+## Übersicht aller Materialien mit Fundort (Antippen der Material-Pille).
+static func show_mats(main) -> void:
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0, 0, 0.75)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	main.dialog_layer.add_child(shade)
+	var cc := CenterContainer.new()
+	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.add_child(cc)
+	var p := UIKit.panel(UIKit.GOLD, UIKit.PANEL, 18)
+	p.custom_minimum_size = Vector2(minf(620.0, UIKit.view_size().x - 30.0), 0)
+	cc.add_child(p)
+	var v := UIKit.vbox(6)
+	p.add_child(v)
+	v.add_child(UIKit.title(TranslationServer.translate("MATS_T"), UIKit.GOLD, 28))
+	var sub := UIKit.label(TranslationServer.translate("MATS_SUB"), 15, UIKit.GREY)
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(sub)
+	for id in Defs.MAT_ORDER:
+		var m: Dictionary = Defs.MATS[id]
+		var row := UIKit.hbox(10)
+		v.add_child(row)
+		row.add_child(icon(m["icon"], 36))
+		var tv := UIKit.vbox(0)
+		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(tv)
+		tv.add_child(UIKit.label(TranslationServer.translate(m["name"]), 18, m["col"], HORIZONTAL_ALIGNMENT_LEFT))
+		var src := UIKit.label(TranslationServer.translate(m["src"]), 13, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT)
+		src.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tv.add_child(src)
+		var have := Game.mat(id)
+		row.add_child(UIKit.label(Fmt.num(have), 22, UIKit.BONE if have > 0 else UIKit.DIM))
+	v.add_child(UIKit.button(TranslationServer.translate("OK"), func(): shade.queue_free(), 18, 54))
+	main.pop_in(shade, p)
+
 static func top_bar(title_text: String) -> Control:
 	var bar := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
@@ -79,6 +139,18 @@ static func top_bar(title_text: String) -> Control:
 	bar.add_child(h)
 	h.add_child(_counter(pill("coins", "", UIKit.GOLD), "vault"))
 	h.add_child(_counter(pill("skull", "", UIKit.BLUE), "souls"))
+	var total := 0
+	for k in Defs.MAT_ORDER:
+		total += Game.mat(k)
+	var mp := pill("bag", Fmt.num(total), UIKit.BONE)
+	mp.mouse_filter = Control.MOUSE_FILTER_STOP
+	mp.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			var ml = mp.get_tree().root.get_node_or_null("Main")
+			if ml == null:
+				ml = mp.get_tree().current_scene
+			show_mats(ml))
+	h.add_child(mp)
 	var t := UIKit.title(title_text, UIKit.BONE, 30)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL

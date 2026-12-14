@@ -35,6 +35,7 @@ func default_data() -> Dictionary:
 		"consumables": {"potion": 1}, "treasury_t": 0.0,
 		"merchant": {}, "guild": {},
 		"seals": 0, "pacts": 0, "pact": {}, "pact_paid": 0.0, "pity": 0, "commissions": 0,
+		"mats": {},
 	}
 	for h in Defs.HEROES:
 		var cls: Dictionary = Defs.CLASSES[h["class"]]
@@ -90,6 +91,8 @@ func _load_file() -> void:
 		for k in data["pact"].keys():
 			data["pact"][k] = int(data["pact"][k])
 		data["seals"] = int(data["seals"])
+		for k in data["mats"].keys():
+			data["mats"][k] = int(data["mats"][k])
 		data["pacts"] = int(data["pacts"])
 		if data.get("run") is Dictionary:
 			run = RunState.from_dict(data["run"])
@@ -258,8 +261,10 @@ func melt_spares() -> float:
 
 func level_weapon(w: Dictionary) -> bool:
 	var cost := weapon_level_cost(w)
-	if float(data["vault"]) < cost:
+	var mc := Defs.weapon_level_mats(w)
+	if float(data["vault"]) < cost or not has_mats(mc):
 		return false
+	pay_mats(mc)
 	data["vault"] = float(data["vault"]) - cost
 	w["level"] = int(w["level"]) + 1
 	save_game()
@@ -268,8 +273,10 @@ func level_weapon(w: Dictionary) -> bool:
 ## Verbessern +n: "ok", "fail", "down" oder "" (zu wenig Gold).
 func upgrade_weapon(w: Dictionary) -> String:
 	var cost := Defs.upgrade_cost(w)
-	if float(data["vault"]) < cost:
+	var mc := Defs.upgrade_mats(w)
+	if float(data["vault"]) < cost or not has_mats(mc):
 		return ""
+	pay_mats(mc)
 	data["vault"] = float(data["vault"]) - cost
 	var plus := int(w["plus"])
 	var res := "ok"
@@ -708,6 +715,8 @@ func flee_loss() -> float:
 func flee() -> Dictionary:
 	var lost: float = floor(run.bag * flee_loss())
 	run.bag -= lost
+	for k in run.mats.keys():
+		run.mats[k] = int(run.mats[k]) - int(floor(int(run.mats[k]) * flee_loss()))
 	var s := end_run(false)
 	s["fled_lost"] = lost
 	return s
@@ -967,6 +976,7 @@ func on_combat_won(kind: String, c: Combat) -> Dictionary:
 		var w := roll_weapon(1 if kind == "boss" else 0)
 		run.items.append(w)
 		reward["weapon"] = w
+	reward["mats"] = roll_mats(kind)
 	if kind == "boss" and not run.boss_done:
 		run.boss_done = true
 		if not data["bosses"].has(run.dungeon):
@@ -989,7 +999,7 @@ func open_treasure() -> Dictionary:
 	track("treasure")
 	var gold := Defs.floor_gold(run.dungeon, run.depth) * 1.6 * run.greed_mult() * gold_mult() * run.reward_mult()
 	run.bag += gold
-	var reward := {"gold": gold, "levels": [], "weapon": {}}
+	var reward := {"gold": gold, "levels": [], "weapon": {}, "mats": roll_mats("treasure")}
 	if run.rng.randf() < 0.35:
 		var w := roll_weapon()
 		run.items.append(w)
@@ -1074,6 +1084,7 @@ func resolve_event(choice: String) -> Dictionary:
 		"corpse:a":
 			run.bag += info["gold"]
 			rw["gold"] = info["gold"]
+			rw["mats"] = roll_mats("event")
 			if run.rng.randf() < 0.3:
 				var w := roll_weapon()
 				run.items.append(w)
@@ -1089,6 +1100,50 @@ func resolve_event(choice: String) -> Dictionary:
 	run.last_reward = rw
 	save_game()
 	return rw
+
+# --- Materialien ---------------------------------------------------------------------
+func mat(id: String) -> int:
+	return int(data["mats"].get(id, 0))
+
+func has_mats(need: Dictionary) -> bool:
+	for k in need.keys():
+		if mat(k) < int(need[k]):
+			return false
+	return true
+
+func pay_mats(need: Dictionary) -> void:
+	for k in need.keys():
+		data["mats"][k] = mat(k) - int(need[k])
+
+## Materialfund im Run: kind = fight / elite / boss / treasure / event.
+## Grundmaterial der Gruft überall, Tiefenmaterial erst ab Ebene 5, Element-Material im
+## Element-Auftrag, Obsidian ab höherer Schwierigkeit, Seelenstein vom Boss, Abyss-Splitter
+## nur ganz selten im Abgrund.
+func roll_mats(kind: String) -> Dictionary:
+	var r := run.rng
+	var out := {}
+	var scale := (1.0 + 0.08 * run.depth) * sqrt(float(Defs.tier(run.tier())["reward"]))
+	var add := func(id: String, n: float) -> void:
+		var k := int(floor(n * scale + r.randf()))
+		if k > 0:
+			out[id] = int(out.get(id, 0)) + k
+	var base: Dictionary = {"fight": 0.7, "elite": 2.0, "boss": 4.0, "treasure": 2.5, "event": 1.0}
+	var b: float = base.get(kind, 0.5)
+	add.call(Defs.dungeon_mat(run.dungeon), b * (0.6 + r.randf() * 0.8))
+	if run.depth >= Defs.DEEP_DEPTH and r.randf() < {"fight": 0.35, "elite": 0.7, "boss": 1.0, "treasure": 0.6}.get(kind, 0.3):
+		add.call(Defs.deep_mat(run.dungeon), b * 0.5)
+	var el := run.element()
+	if Defs.ELEMENT_MAT.has(el) and r.randf() < {"fight": 0.45, "elite": 0.8, "boss": 1.0, "treasure": 0.7}.get(kind, 0.4):
+		add.call(Defs.ELEMENT_MAT[el], b * 0.5)
+	if run.tier() >= Defs.OBSIDIAN_TIER and run.depth >= 3 and r.randf() < {"fight": 0.12, "elite": 0.4, "boss": 1.0, "treasure": 0.3}.get(kind, 0.1) * (0.6 + 0.4 * run.tier()):
+		add.call("obsidian", maxf(0.6, b * 0.25))
+	if kind == "boss" or (kind == "elite" and r.randf() < 0.08):
+		out["gem"] = int(out.get("gem", 0)) + (1 + run.tier() / 2 if kind == "boss" else 1)
+	if run.in_abyss() and r.randf() < {"fight": 0.02, "elite": 0.06, "boss": 0.3, "treasure": 0.08}.get(kind, 0.02):
+		out["void"] = int(out.get("void", 0)) + 1
+	for k in out.keys():
+		run.mats[k] = int(run.mats.get(k, 0)) + int(out[k])
+	return out
 
 ## Weiter in die nächste Etage.
 func go_deeper() -> void:
@@ -1131,8 +1186,12 @@ func end_run(died: bool) -> Dictionary:
 		"gold": 0.0, "lost": 0.0, "items": run.items.size(), "rooms": run.rooms_done, "kills": run.kills}
 	if died:
 		summary["lost"] = run.bag
+		summary["mats_lost"] = run.mats.duplicate()
 	else:
 		summary["gold"] = run.bag
+		summary["mats"] = run.mats.duplicate()
+		for k in run.mats.keys():
+			data["mats"][k] = mat(k) + int(run.mats[k])
 		track("gold", run.bag)
 		data["vault"] = float(data["vault"]) + run.bag
 		for w in run.items:
@@ -1214,11 +1273,13 @@ func merge_cost(rarity: int) -> float:
 ## Kombiniert 3 Waffen. Basis = ausgerüstete bzw. stärkste; behält beste Stufe und +n.
 func merge(wtype: String, rarity: int) -> Dictionary:
 	var cost := merge_cost(rarity)
-	if float(data["vault"]) < cost:
+	var mc := Defs.merge_mats(rarity)
+	if float(data["vault"]) < cost or not has_mats(mc):
 		return {}
 	var list: Array = data["weapons"].filter(func(w): return w["type"] == wtype and int(w["rarity"]) == rarity)
 	if list.size() < 3:
 		return {}
+	pay_mats(mc)
 	var eq := equipped_uids()
 	list.sort_custom(func(a, b):
 		var ea := eq.has(int(a["uid"]))
@@ -1261,8 +1322,10 @@ func upgrade_building(id: String) -> bool:
 	if building_maxed(id):
 		return false
 	var cost := building_next_cost(id)
-	if float(data["vault"]) < cost:
+	var mc := Defs.building_mats(id, building_level(id))
+	if float(data["vault"]) < cost or not has_mats(mc):
 		return false
+	pay_mats(mc)
 	if id == "treasury" and building_level(id) > 0:
 		collect_treasury()
 	data["vault"] = float(data["vault"]) - cost

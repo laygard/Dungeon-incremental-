@@ -159,7 +159,7 @@ func focus(id: String) -> void:
 	if not LAYOUT.has(id):
 		return
 	var L: Dictionary = LAYOUT[id]
-	var c := scene.iso(L["g"] + Vector2(L["w"], L["d"]) / 2.0) + Vector2(0, -float(L["h"]) * 0.5)
+	var c := scene.iso(L["g"] + Vector2(L["w"], L["d"]) / 2.0) + Vector2(0, -scene.bh(id) * 0.5)
 	cam_goal = _clamp(c + Vector2(0, focus_bottom / shrink / 2.0))
 
 func _tap(id: String) -> void:
@@ -223,13 +223,24 @@ class TownScene extends Node2D:
 		var g: Vector2 = L["g"]
 		var w: float = L["w"]
 		var d: float = L["d"]
-		var h: float = L["h"] + (14.0 if unlocked(id) else 0.0)
+		var h: float = bh(id) + (14.0 if unlocked(id) else 0.0)
 		var T := iso(g)
 		var R := iso(g + Vector2(w, 0))
 		var B := iso(g + Vector2(w, d))
 		var Lf := iso(g + Vector2(0, d))
 		var up := Vector2(0, -h)
 		return PackedVector2Array([Lf, B, R, R + up, T + up, Lf + up])
+
+	## Gebäudehöhe je Evolutionsstufe: ausgebaute Häuser wachsen in die Höhe.
+	func bh(id: String) -> float:
+		var h := float(LAYOUT[id]["h"])
+		if id == "crypt":
+			return h
+		match Defs.building_stage(id, Game.building_level(id)):
+			3: return round(h * 1.2)
+			4: return round(h * 1.35)
+			5: return round(h * 1.5)
+		return h
 
 	func hit(p: Vector2) -> String:
 		var ids: Array = LAYOUT.keys()
@@ -346,6 +357,47 @@ class TownScene extends Node2D:
 		draw_polyline(PackedVector2Array([L, rl, rr, B, L]), Color("1a1c2c"), 1.0)
 		draw_line(rr, R, Color("1a1c2c"), 1.0)
 
+	## Evolutionsstufen sichtbar machen.
+	##  2: Steinsockel + Laternen.  3: höher, 2. Fensterreihe.  4: goldener First + Banner.
+	##  5: Legendär – noch höher, goldene Dachkante, Funkeln und Lichtschein.
+	func _evolve(b: Dictionary, st: int, accent: Color, rl: Vector2, rr: Vector2) -> void:
+		if st < 2:
+			return
+		var L: Vector2 = b["L"]
+		var B: Vector2 = b["B"]
+		var R: Vector2 = b["R"]
+		var stone := Color("566c86")
+		var ink := Color("1a1c2c")
+		draw_colored_polygon(PackedVector2Array([L, B, B + Vector2(0, -3), L + Vector2(0, -3)]), stone.darkened(0.25))
+		draw_colored_polygon(PackedVector2Array([B, R, R + Vector2(0, -3), B + Vector2(0, -3)]), stone)
+		draw_line(L + Vector2(0, -3), B + Vector2(0, -3), ink, 1.0)
+		draw_line(B + Vector2(0, -3), R + Vector2(0, -3), ink, 1.0)
+		var flick := 0.8 + 0.2 * sin(t * 6.0 + L.x)
+		for f in [0.3, 0.7]:
+			var lp := L.lerp(B, f) + Vector2(-3, 1)
+			draw_rect(Rect2(lp + Vector2(0, -8), Vector2(1, 8)), ink)
+			draw_rect(Rect2(lp + Vector2(-1, -10), Vector2(3, 2)), Color("ffcd75") * flick)
+		if st < 4:
+			return
+		var gold := Color("ffcd75")
+		draw_line(rl, rr, gold, 2.0)
+		draw_rect(Rect2(rl.round() + Vector2(-1, -2), Vector2(3, 3)), gold)
+		draw_rect(Rect2(rr.round() + Vector2(-1, -2), Vector2(3, 3)), gold)
+		var up: Vector2 = b["up"]
+		for f in [0.08, 0.92]:
+			var bp := L.lerp(B, f) + up * 0.92
+			var wave := sin(t * 3.0 + f * 9.0)
+			draw_colored_polygon(PackedVector2Array([bp, bp + Vector2(3, 0), bp + Vector2(3, 9 + wave), bp + Vector2(1.5, 7 + wave), bp + Vector2(0, 9 + wave)]), accent)
+			draw_rect(Rect2(bp + Vector2(-1, -1), Vector2(5, 1)), gold)
+		if st < 5:
+			return
+		draw_line(b["L"] + up, b["B"] + up, gold, 1.0)
+		draw_line(b["B"] + up, b["R"] + up, gold, 1.0)
+		for k in 5:
+			var tt := fmod(t * 0.5 + k * 0.23, 1.0)
+			var sp := rl.lerp(rr, 0.1 + 0.2 * k) + Vector2(sin(tt * 6.0 + k) * 2.0, -4 - tt * 14.0)
+			draw_rect(Rect2(sp.round(), Vector2(1, 1)), Color(1, 0.95, 0.7, 1.0 - tt))
+
 	func _window(a: Vector2, b: Vector2, f: float, hgt: float, col: Color) -> void:
 		# Fenster auf einer Wand: a→b ist die Wandkante unten, f = Position (0..1)
 		var p := a.lerp(b, f) + Vector2(0, -hgt)
@@ -357,8 +409,9 @@ class TownScene extends Node2D:
 		var g: Vector2 = Ly["g"]
 		var w: float = Ly["w"]
 		var d: float = Ly["d"]
-		var h: float = Ly["h"]
+		var h: float = bh(id)
 		var wall: Color = Ly["wall"]
+		var st := Defs.building_stage(id, Game.building_level(id))
 		var roof: Color = Ly["roof"]
 		var warm := Color("ffcd75") * (0.85 + 0.15 * sin(t * 7.0 + g.x))
 		match String(Ly["style"]):
@@ -375,6 +428,7 @@ class TownScene extends Node2D:
 				draw_rect(Rect2(top + Vector2(0, -5), Vector2(1, 5)), Color("1a1c2c"))
 				draw_rect(Rect2(top + Vector2(1, -5), Vector2(3, 2)), Color("b13e53"))
 				_window(b["L"], b["B"], 0.5, 1.0, warm)
+				_evolve(b, st, roof, top, top)
 			"crypt":
 				_crypt(g, w, d, h, wall)
 			_:
@@ -383,6 +437,12 @@ class TownScene extends Node2D:
 				if id == "treasury":
 					rh = 7.0
 				_roof(b, roof, rh)
+				var up0: Vector2 = b["up"]
+				_evolve(b, st, roof, (b["T"] + b["L"]) / 2.0 + up0 + Vector2(0, -rh), (b["R"] + b["B"]) / 2.0 + up0 + Vector2(0, -rh))
+				if st >= 3:     # zweite Fensterreihe ab Evolution 3
+					_window(b["L"], b["B"], 0.35, h * 0.82, warm)
+					_window(b["L"], b["B"], 0.65, h * 0.82, warm)
+					_window(b["B"], b["R"], 0.5, h * 0.82, warm)
 				# Tür + Fenster
 				var door := (b["L"] as Vector2).lerp(b["B"], 0.5)
 				draw_rect(Rect2(door + Vector2(-2, -7), Vector2(4, 7)), Color("1a1c2c"))
@@ -587,6 +647,9 @@ class TownGlow extends Node2D:
 				continue
 			var Ly: Dictionary = LAYOUT[id]
 			var c := scene.iso(Ly["g"] + Vector2(Ly["w"], Ly["d"]) / 2.0)
+			# Legendäre Gebäude (Evolution 5) leuchten golden
+			if id != "crypt" and Defs.building_stage(id, Game.building_level(id)) >= 5:
+				_l(c + Vector2(0, -scene.bh(id) * 0.6), 40.0, Color("ffcd75"), 0.28 * (0.85 + 0.15 * sin(t * 2.0)))
 			match id:
 				"crypt":
 					var Lc := scene.iso(Ly["g"] + Vector2(Ly["w"] * 0.5, Ly["d"]))
@@ -595,7 +658,7 @@ class TownGlow extends Node2D:
 						var tp := scene.iso(Ly["g"] + Vector2(Ly["w"] * f, Ly["d"])) + Vector2(0, -11)
 						_l(tp, 16.0, Color("ef7d57"), 0.55 * (0.8 + 0.2 * sin(t * 13.0 + f * 9.0)))
 				"temple":
-					_l(c + Vector2(0, -Ly["h"] - 18), 26.0, Color("41a6f6"), 0.5)
+					_l(c + Vector2(0, -scene.bh(id) - 18), 26.0, Color("41a6f6"), 0.5)
 				"forge":
 					_l(c + Vector2(-6, -2), 24.0, Color("ef7d57"), 0.4 * (0.8 + 0.2 * sin(t * 11.0)))
 				_:

@@ -21,6 +21,14 @@ func build() -> void:
 		if int(params.get("items", 0)) > 0:
 			v.add_child(UIKit.label(tr("END_ITEMS") % [int(params.get("items", 0))], 24, UIKit.GOLD))
 	v.add_child(UIKit.label(tr("END_SOULS") % [Fmt.num(float(params.get("souls", 0.0)))], 26, UIKit.BLUE))
+	var gm: Dictionary = params.get("mats", {})
+	if not gm.is_empty():
+		v.add_child(UIKit.label(tr("END_MATS"), 20, UIKit.BONE))
+		v.add_child(Chrome.mat_gain(gm, 20))
+	var lm: Dictionary = params.get("mats_lost", {})
+	if not lm.is_empty():
+		v.add_child(UIKit.label(tr("END_MATS_LOST"), 20, UIKit.RED))
+		v.add_child(Chrome.mat_gain(lm, 18))
 	root.add_child(UIKit.spacer(30))
 	var row := UIKit.split(16)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER

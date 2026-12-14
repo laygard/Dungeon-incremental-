@@ -2,6 +2,7 @@ extends Screen
 ## Krämerladen: Verbrauchsgüter für Runs (Tränke, Bomben, Riechsalz, Laternen).
 
 func _init() -> void:
+	building_id = "store"
 	nav_tab = "hub"
 	nav_title = TranslationServer.translate("BLD_STORE")
 

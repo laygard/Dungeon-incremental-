@@ -16,6 +16,10 @@ func _fresh() -> void:
 	G.data["party"] = Defs.CLASSIC_PARTY.duplicate()
 	G.sync_recruits()
 
+func _rich_mats() -> void:
+	for k in Defs.MAT_ORDER:
+		G.data["mats"][k] = 999999
+
 func check(cond: bool, msg: String) -> void:
 	if cond:
 		print("  ok   ", msg)
@@ -40,6 +44,7 @@ func _initialize() -> void:
 	_test_pact()
 	_test_commissions()
 	_test_events()
+	_test_mats()
 	_test_town()
 	_test_combat_sim()
 	_test_new_heroes()
@@ -105,12 +110,81 @@ func _test_events() -> void:
 	# Schmiede: alle kombinieren
 	_fresh()
 	G.data["vault"] = 1e9
+	_rich_mats()
 	for k in 9:
 		G.add_weapon({"type": "daggers", "rarity": 0, "level": 1, "plus": 0, "xp": 0.0})
 	var n: int = G.merge_all()
 	check(n >= 4, "Alle kombinieren: 9 gewöhnliche → 3 seltene → 1 epische (%d)" % n)
 	var epic: int = G.data["weapons"].filter(func(w): return w["type"] == "daggers" and int(w["rarity"]) == 2).size()
 	check(epic >= 1, "Epische Dolche entstanden")
+	_fresh()
+
+func _test_mats() -> void:
+	print("\n[Materialien]")
+	_fresh()
+	# Evolutionsstufen: 5 Stück, gleichmäßig verteilt
+	var st5 := []
+	for l in range(0, 6):
+		st5.append(Defs.building_stage("tavern", l))
+	check(st5 == [0, 1, 2, 3, 4, 5], "Taverne (max 5): jede Stufe eine Evolution %s" % [st5])
+	var st10 := []
+	for l in range(0, 11):
+		st10.append(Defs.building_stage("forge", l))
+	check(st10[10] == 5 and st10[1] == 1 and st10.count(5) == 1, "Schmiede (max 10): 5 Evolutionen %s" % [st10])
+	# Ausbau braucht Material
+	G.data["vault"] = 1e12
+	G.data["buildings"]["tavern"] = 1
+	check(not G.upgrade_building("tavern"), "Ausbau ohne Knochen geht nicht")
+	G.data["mats"]["bone"] = 100
+	check(G.upgrade_building("tavern"), "Mit Knochen: Ausbau klappt")
+	check(G.mat("bone") < 100, "Knochen verbraucht")
+	var need5 := Defs.building_mats("tavern", 4)
+	check(need5.has("void") and need5.has("gem") and need5.has("silver"), "Legendäre Evolution braucht Seltenes %s" % [need5])
+	check(Defs.building_mats("forge", 6).has("obsidian"), "Schmiede Lv 7+: Obsidian")
+	# Fundorte
+	var tally := func(dungeon: int, depth: int, tier: int, el: String, kind: String, n: int) -> Dictionary:
+		var sum := {}
+		for i in n:
+			G.start_run(dungeon)
+			G.run.mission = {"tier": tier, "element": el, "floors": 10}
+			G.run.depth = depth
+			var m: Dictionary = G.roll_mats(kind)
+			for k in m.keys():
+				sum[k] = int(sum.get(k, 0)) + int(m[k])
+		return sum
+	var a: Dictionary = tally.call(0, 1, 0, "none", "fight", 200)
+	check(a.has("bone") and not a.has("silver") and not a.has("obsidian") and not a.has("void") and not a.has("scrap"), "Krypta Ebene 1: nur Knochen %s" % [a])
+	var b: Dictionary = tally.call(0, 6, 0, "none", "fight", 200)
+	check(b.has("silver"), "Krypta ab Ebene 5: Grabsilber")
+	var c: Dictionary = tally.call(1, 2, 0, "fire", "fight", 200)
+	check(c.has("scrap") and c.has("ember") and not c.has("bone"), "Kanalisation + Feuer: Schrott & Glutstein %s" % [c])
+	var d: Dictionary = tally.call(0, 4, 2, "none", "fight", 300)
+	check(d.has("obsidian"), "Schwierigkeit: Obsidian")
+	var e: Dictionary = tally.call(0, 3, 0, "none", "boss", 20)
+	check(int(e.get("gem", 0)) >= 20, "Boss: Seelenstein")
+	var f: Dictionary = tally.call(0, 12, 0, "none", "fight", 1000)
+	var v := int(f.get("void", 0))
+	check(v > 0 and v < 60, "Abgrund: Abyss-Splitter ganz selten (%d/1000)" % v)
+	# Sicher erst beim Verlassen
+	_fresh()
+	G.start_run(0)
+	G.run.mats = {"bone": 10}
+	G.end_run(true)
+	check(G.mat("bone") == 0, "Tod: Materialien verloren")
+	G.start_run(0)
+	G.run.mats = {"bone": 10}
+	G.end_run(false)
+	check(G.mat("bone") == 10, "Sicher raus: Materialien im Lager")
+	G.start_run(0)
+	G.run.mats = {"bone": 10}
+	G.flee()
+	check(G.mat("bone") == 15, "Flucht: die Hälfte bleibt liegen (%d)" % G.mat("bone"))
+	# Run-Speicherstand behält Materialien
+	G.start_run(0)
+	G.run.mats = {"gem": 3}
+	var r2 := RunState.from_dict(G.run.to_dict())
+	check(int(r2.mats.get("gem", 0)) == 3, "Run-Speicherstand: Materialien bleiben")
+	G.run = null
 	_fresh()
 
 func _test_i18n() -> void:
@@ -523,6 +597,7 @@ func _test_town() -> void:
 	for i in 3:
 		G.add_weapon({"uid": 0, "type": "sword", "rarity": 0, "level": 2 + i, "plus": i, "xp": 0.0})
 	var before: int = G.data["weapons"].size()
+	_rich_mats()
 	var w: Dictionary = G.merge("sword", 0)
 	check(not w.is_empty() and int(w["rarity"]) == 1 and G.data["weapons"].size() == before - 2, "3 Schwerter → 1 seltenes (%s)" % G.weapon_name(w))
 	check(not G.hero_weapon("brakka").is_empty(), "Brakka hat nach dem Kombinieren eine Waffe")

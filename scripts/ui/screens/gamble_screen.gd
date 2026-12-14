@@ -120,7 +120,7 @@ func _menu() -> void:
 		back.disabled = not Game.party_alive()
 		menu.add_child(back)
 	elif town:
-		menu.add_child(UIKit.button(tr("BACK"), func(): go("tavern"), 18, 60))
+		menu.add_child(UIKit.button(tr("BACK"), func(): go("tavern", {"tab": "dice"}), 18, 60))
 	else:
 		menu.add_child(UIKit.button(tr("BTN_LEAVE_DEN"), func(): go("floor"), 18, 60))
 

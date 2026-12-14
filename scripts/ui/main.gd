@@ -79,7 +79,7 @@ func _back() -> void:
 	if current_name in ["heroes", "talents", "forge", "tavern", "guild", "store", "merchant", "dungeons", "settings", "pact", "run_end"]:
 		go("hub")
 	elif current_name == "gamble" and current and current.params.get("town", false):
-		go("tavern")
+		go("tavern", {"tab": "dice"})
 	elif current_name == "hub":
 		Game.save_game()
 		get_tree().quit()
@@ -100,6 +100,10 @@ func resume_run() -> void:
 		go("floor")
 
 func go(screen: String, p := {}) -> void:
+	var same := screen == current_name and current != null
+	var keep_scroll := 0
+	if same and current is Screen and current.scroller and not p.get("top", false):
+		keep_scroll = current.scroller.scroll_vertical
 	if current:
 		current.queue_free()
 	current = SCREENS[screen].new()
@@ -108,11 +112,14 @@ func go(screen: String, p := {}) -> void:
 	current.params = p
 	add_child(current)
 	# Sanfter Übergang: neuer Bildschirm blendet ein und rutscht leicht nach oben
-	current.modulate.a = 0.0
-	current.position.y = 18.0
-	var tw := current.create_tween().set_parallel()
-	tw.tween_property(current, "modulate:a", 1.0, 0.16)
-	tw.tween_property(current, "position:y", 0.0, 0.22).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	if keep_scroll > 0:
+		current.restore_scroll(keep_scroll)
+	if not same:     # Neuaufbau desselben Bildschirms (nach einem Klick) ohne Übergang
+		current.modulate.a = 0.0
+		current.position.y = 18.0
+		var tw := current.create_tween().set_parallel()
+		tw.tween_property(current, "modulate:a", 1.0, 0.16)
+		tw.tween_property(current, "position:y", 0.0, 0.22).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	if screen in ["heroes", "talents", "forge", "tavern", "guild", "store", "merchant", "gamble", "combat"]:
 		Tutorial.offer(current, [{"id": "scr_" + screen}])
 	if dialog_layer:

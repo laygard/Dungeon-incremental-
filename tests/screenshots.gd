@@ -22,8 +22,9 @@ func _initialize() -> void:
 	G.data["unlocked"] = 2
 	G.data["hired"] = ["finn", "mirabell", "lou", "sera"]
 	G.data["party"] = Defs.CLASSIC_PARTY.duplicate()
-	G.data["buildings"] = {"tavern": 2, "forge": 3, "temple": 1, "store": 1, "merchant": 1, "guild": 1, "treasury": 0}
+	G.data["buildings"] = {"tavern": 5, "forge": 5, "temple": 1, "store": 3, "merchant": 1, "guild": 2, "treasury": 0}
 	G.data["consumables"] = {"potion": 2, "bomb": 1, "lantern": 1}
+	G.data["mats"] = {"bone": 46, "scrap": 12, "silver": 3, "ember": 5, "frost": 1, "gem": 2}
 	G.data["auto_explore"] = false
 	G.data["tut_off"] = true
 	for i in 3:
@@ -34,8 +35,13 @@ func _initialize() -> void:
 	root.add_child(main)
 	await _frames(4)
 	await _shot(main, "01_hub", "hub")
-	await _shot(main, "01b_town_forge", "hub", {"open": "forge"})
+	await _shot(main, "01b_town_forge", "hub", {"open": "treasury"})
 	await _shot(main, "22_settings", "settings")
+	load("res://scripts/ui/chrome.gd").show_mats(main)
+	await _frames(24)
+	_save("24_mats")
+	for c in main.dialog_layer.get_children():
+		c.queue_free()
 	# Pakt mit Vorrax: Schuld 1 getilgt, schon Segen gekauft
 	var bk := {"tier": G.data["debt_tier"], "paid": G.data["pact_paid"], "seals": G.data["seals"], "pact": G.data["pact"].duplicate()}
 	G.data["debt_tier"] = 2

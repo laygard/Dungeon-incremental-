@@ -10,71 +10,132 @@ var _tick := 0.0
 
 
 func _init() -> void:
+	building_id = "tavern"
 	nav_tab = "hub"
 	nav_title = TranslationServer.translate("TAVERN_T")
 
+var tab := "party"
+var pages := {}
+
 func build() -> void:
-	var list := scroll_area()
+	tab = String(params.get("tab", "party"))
+	var exs: Array = Game.data["expeditions"]
+	var ready := 0
+	for e in exs:
+		if Game.expedition_done(e):
+			ready += 1
+	root.add_child(UIKit.tab_bar([
+		["party", tr("TT_PARTY")],
+		["roster", tr("TT_ROSTER")],
+		["expeditions", tr("TT_EXPEDITIONS"), ready],
+		["dice", tr("TT_DICE")],
+	], tab, _pick, UIKit.GOLD))
+	pages["party"] = _page_party()
+	pages["roster"] = _page_roster()
+	pages["expeditions"] = _page_expeditions()
+	pages["dice"] = _page_dice()
+	for id in pages.keys():
+		root.add_child(pages[id])
+		pages[id].visible = id == tab
 
-	# --- Würfeltisch (Goblin in der Ecke) ---
-	var dice := UIKit.accent_button(tr("TAVERN_DICE_T") + "\n" + tr("TAVERN_DICE_D"), func(): go("gamble", {"town": true}), UIKit.GREEN, 20, 84)
-	dice.disabled = float(Game.data["vault"]) < 20.0
-	list.add_child(dice)
-	list.add_child(UIKit.spacer(6))
+func _pick(id: String) -> void:
+	tab = id
+	for k in pages.keys():
+		pages[k].visible = k == id
+	UIKit.fade_in(pages[id])
+	if scroller:
+		scroller.scroll_vertical = 0
 
-	# --- Party ---
-	list.add_child(UIKit.label(tr("PARTY_T"), 30, UIKit.BONE))
-	list.add_child(UIKit.label(tr("PARTY_SUB"), 18, UIKit.GREY))
+func _page_party() -> Control:
+	var list := UIKit.vbox(10)
+	list.add_child(UIKit.label(tr("PARTY_SUB"), 17, UIKit.GREY))
 	var party: Array = Game.data["party"]
 	var pt := UIKit.portrait()
 	var bw := 76 if pt else 96
 	for i in 4:
+		var card := UIKit.panel(UIKit.FACE if i >= party.size() else Defs.hero_def(party[i])["accent"], UIKit.PANEL, 10)
+		list.add_child(card)
 		var row := UIKit.hbox(8)
-		list.add_child(row)
+		card.add_child(row)
 		var slot_name := tr("ROW_FRONT") if i < 2 else tr("ROW_BACK")
 		if i < party.size():
 			var hid: String = party[i]
 			var h := Defs.hero_def(hid)
-			var lbl := UIKit.label("%d · %s  (%s, %s)" % [i + 1, tr(h["name"]), tr(Defs.CLASSES[h["class"]]["name"]), slot_name], 22, h["accent"], HORIZONTAL_ALIGNMENT_LEFT)
-			lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			if pt:
-				lbl.add_theme_font_size_override("font_size", 18)
-				lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			row.add_child(lbl)
-			var up := UIKit.button(tr("BTN_UP"), func(): _move(hid, -1), 18, 56)
-			up.custom_minimum_size.x = bw
+			row.add_child(HeroArt.make(Defs.CLASSES[h["class"]]["shape"], h["accent"], 56))
+			var tv := UIKit.vbox(0)
+			tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(tv)
+			var nm := UIKit.label("%d · %s" % [i + 1, tr(h["name"])], 20, h["accent"], HORIZONTAL_ALIGNMENT_LEFT)
+			nm.autowrap_mode = TextServer.AUTOWRAP_OFF
+			nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			nm.clip_text = true
+			tv.add_child(nm)
+			tv.add_child(UIKit.label("%s · %s" % [tr(Defs.CLASSES[h["class"]]["name"]), slot_name], 15, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT))
+			var up := UIKit.button("▲", func(): _move(hid, -1), 20, 52)
+			up.custom_minimum_size.x = 60
 			up.disabled = i == 0
 			row.add_child(up)
-			var down := UIKit.button(tr("BTN_DOWN"), func(): _move(hid, 1), 18, 56)
-			down.custom_minimum_size.x = bw
+			var down := UIKit.button("▼", func(): _move(hid, 1), 20, 52)
+			down.custom_minimum_size.x = 60
 			down.disabled = i >= party.size() - 1
 			row.add_child(down)
-			var rm := UIKit.button("×", func(): _toggle(hid), 26, 56)
-			rm.custom_minimum_size.x = 64
+			var rm := UIKit.button("×", func(): _toggle(hid), 26, 52)
+			rm.custom_minimum_size.x = 60
 			row.add_child(rm)
 		else:
-			row.add_child(UIKit.label("%d · %s (%s)" % [i + 1, tr("EMPTY_SLOT"), slot_name], 22, UIKit.DIM, HORIZONTAL_ALIGNMENT_LEFT))
+			var el := UIKit.label("%d · %s (%s)" % [i + 1, tr("EMPTY_SLOT"), slot_name], 19, UIKit.DIM, HORIZONTAL_ALIGNMENT_LEFT)
+			el.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(el)
+			var add := UIKit.button(tr("TT_ADD_HERO"), func(): _pick_tab("roster"), 17, 52)
+			row.add_child(add)
+	return list
 
-	# --- Alle Helden ---
-	list.add_child(UIKit.spacer(8))
-	list.add_child(UIKit.label(tr("ROSTER_T"), 30, UIKit.BONE))
+func _pick_tab(id: String) -> void:
+	_pick(id)
+	# Tab-Leiste mitziehen: neu aufbauen ist am einfachsten
+	go_keep()
+
+func _page_roster() -> Control:
 	var grid := GridContainer.new()
 	grid.columns = 2 if UIKit.portrait() else 4
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
-	list.add_child(grid)
-	for h in Defs.all_heroes():
+	var list: Array = Defs.all_heroes().duplicate()
+	var party: Array = Game.data["party"]
+	# Party zuerst, dann verfügbare, dann gesperrte
+	list.sort_custom(func(a, b):
+		var ka := 0 if party.has(a["id"]) else (1 if Game.hero_unlocked(a["id"]) else 2)
+		var kb := 0 if party.has(b["id"]) else (1 if Game.hero_unlocked(b["id"]) else 2)
+		return ka < kb)
+	for h in list:
 		grid.add_child(_roster_card(h))
+	return grid
 
-	# --- Expeditionen ---
-	list.add_child(UIKit.spacer(8))
-	list.add_child(UIKit.label(tr("EXPEDITIONS_T") + "  (%d/%d)" % [Game.data["expeditions"].size(), Game.expedition_slots()], 30, UIKit.BONE))
-	list.add_child(UIKit.label(tr("EXPEDITIONS_SUB"), 18, UIKit.GREY))
+func _page_expeditions() -> Control:
+	var list := UIKit.vbox(10)
+	list.add_child(UIKit.label(tr("EXPEDITIONS_T") + "  (%d/%d)" % [Game.data["expeditions"].size(), Game.expedition_slots()], 24, UIKit.BONE))
+	var sub := UIKit.label(tr("EXPEDITIONS_SUB"), 16, UIKit.GREY)
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	list.add_child(sub)
 	for i in Game.data["expeditions"].size():
 		list.add_child(_expedition_card(i))
 	list.add_child(_planner())
+	return list
 
-	root.add_child(UIKit.button(tr("BACK_TOWN"), func(): go("hub"), 18, 52))
+func _page_dice() -> Control:
+	var p := UIKit.panel(UIKit.GREEN)
+	var v := UIKit.vbox(12)
+	p.add_child(v)
+	var art := HeroArt.make("goblin", UIKit.RED, 120)
+	v.add_child(art)
+	v.add_child(UIKit.title(tr("TAVERN_DICE_T"), UIKit.GREEN, 30))
+	var d := UIKit.label(tr("TAVERN_DICE_SUB"), 18, UIKit.BONE)
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(d)
+	var b := UIKit.accent_button(tr("TT_DICE_GO"), func(): go("gamble", {"town": true}), UIKit.GREEN, 22, 72)
+	b.disabled = float(Game.data["vault"]) < 20.0
+	v.add_child(b)
+	return p
 
 func _roster_card(h: Dictionary) -> Control:
 	var hid: String = h["id"]
@@ -147,7 +208,7 @@ func _expedition_card(i: int) -> Control:
 	timer_labels[-1].append(claim)
 	var cancel := UIKit.button(tr("BTN_RECALL"), func():
 		Game.cancel_expedition(i)
-		go("tavern"), 18, 60)
+		go_keep(), 18, 60)
 	cancel.disabled = Game.expedition_done(e)
 	row.add_child(cancel)
 	_update_timers()
@@ -214,12 +275,12 @@ func _planner() -> Control:
 	v.add_child(UIKit.label(txt, 18, UIKit.BONE))
 	v.add_child(UIKit.accent_button(tr("BTN_SEND"), func():
 		Game.start_expedition(plan_hero, plan_type, plan_risky)
-		go("tavern"), UIKit.GREEN, 24, 70))
+		go_keep(), UIKit.GREEN, 24, 70))
 	return p
 
 ## Bildschirm neu aufbauen, Auswahl im Planer beibehalten.
 func go_keep() -> void:
-	main.go("tavern", {"hero": plan_hero, "type": plan_type, "risky": plan_risky})
+	main.go("tavern", {"hero": plan_hero, "type": plan_type, "risky": plan_risky, "tab": tab})
 
 func _ready() -> void:
 	plan_hero = String(params.get("hero", ""))

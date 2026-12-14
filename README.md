@@ -14,7 +14,7 @@ Das vollständige Spielkonzept steht in [`KONZEPT.md`](KONZEPT.md).
 | **Helden & Prestige** | **Krämerladen** | **Kampf (manuell)** |
 | ![](docs/screenshots/03_heroes.png) | ![](docs/screenshots/13_store.png) | ![](docs/screenshots/06_combat_hit.png) |
 
-## Was der Prototyp kann (v0.12)
+## Was der Prototyp kann (v0.13)
 
 - **Auftragsbrett der Abenteurergilde:** Zettel an der Wand. Hauptaufträge führen durch ganze Dungeons, Gildenaufträge (alle 6 h neu) bringen **Feuer, Eis oder Gift** und Schwierigkeitsgrade von Normal bis Verdammnis – mit Anforderungen, empfohlener Kampfkraft und Belohnung.
 - **Tagesaufgaben:** Jeden Tag drei neue Aufgaben am Gildenbrett (Gegner besiegen, Level erreichen, Würfelspiele gewinnen …) mit Belohnung und Tagesbonus.
@@ -26,6 +26,15 @@ Das vollständige Spielkonzept steht in [`KONZEPT.md`](KONZEPT.md).
 - **Auto-Kampf im Raum:** Kämpfe laufen direkt im Raum ab (Tempo ×1–3), mit Schadenszahlen und Geschossen. Du wirkst dazu **Zauber** mit Mana (Meteor, Heilwelle, Schutzschild, Frost) und nutzt Verbrauchsgüter (Trank, Riechsalz, Bombe, Laterne). Wer lieber selbst kämpft, schaltet Auto-Kampf ab und bekommt den taktischen Kampf in Seitenansicht.
 - **Allein starten, Gruppe aufbauen:** Du beginnst nur mit Brakka. Weitere Helden heuerst du in der Taverne an, Rekruten mit Eigenschaften (zäh, brutal, gierig, gelehrig, gesegnet, Schmied) und Seltenheit gibt es im Gildenhaus. Mehr Helden bedeuten mehr Gegner, aber auch mehr Energie.
 - **Push-your-Luck:** Nach jedem Level geht es **tiefer**, aussteigen kannst du nur beim Schlepper, am Ausgang (nach dem Boss) oder per teurer Flucht. Der Gierzähler erhöht die Beute pro Level. Gewürfelt wird vor allem im Dorf: am **Würfeltisch in der Taverne** (Einsatz aus dem Tresor, max. 25 %). In der Gruft ist die Goblin-Höhle selten.
+- **Materialien (ab v0.13):** Gebäude und Waffen kosten neben Gold auch Materialien. Jede Gruft und jedes Element liefert etwas anderes:
+  - Knochen und Rostschrott gibt es überall.
+  - Grabsilber und Ätzschleim gibt es erst ab Ebene 5.
+  - Glutstein, Frostkristall und Giftdrüse kommen aus Element-Aufträgen.
+  - Obsidian gibt es ab höherer Schwierigkeit, Seelensteine von Bossen.
+  - Abyss-Splitter gibt es nur ganz selten im Abgrund.
+
+  Wie Gold sind die Materialien erst sicher, wenn du die Gruft verlässt.
+- **Gebäude-Evolution (ab v0.13):** Jedes Haus hat 5 Evolutionsstufen: Hütte, Haus, Ausgebaut, Prachtbau, Legendär. Mit jeder Stufe wächst es sichtbar (Sockel, Laternen, zweites Stockwerk, goldener First und Banner, goldener Schein). Ausgebaut wird im Gebäude selbst, oben in der Ausbau-Leiste.
 - **Ereignisräume (ab v0.12):** Blutaltar, Mondquelle, gefangener Wicht, goldener Götze, gefallener Abenteurer. Jedes Ereignis bietet eine Entscheidung mit Risiko und Lohn.
 - **Stadt mit Gebäuden:** Taverne, Schmiede, Krämerladen, Händler, Gildenhaus, Tempel und Schatzkammer lassen sich ausbauen.
   - **Schmiede:** 3 gleiche Waffen zu einer seltenere verschmelzen, Waffen leveln und verbessern. Waffen sammeln im Kampf **EP**.

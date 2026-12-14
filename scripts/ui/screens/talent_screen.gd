@@ -16,6 +16,7 @@ var detail: VBoxContainer
 var rows := 5
 
 func _init() -> void:
+	building_id = "temple"
 	nav_tab = "talents"
 	nav_title = TranslationServer.translate("BLD_TEMPLE")
 	scrollable = false

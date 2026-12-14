@@ -18,6 +18,9 @@ static func fill(rv: VBoxContainer, rw: Dictionary, empty_key := "ROOM_DONE", fs
 		rv.add_child(UIKit.label(t.call("LOOT_GOLD") % [Fmt.num(float(rw["gold"]))], fs + 2, UIKit.GOLD))
 	else:
 		rv.add_child(UIKit.label(t.call(empty_key), fs, UIKit.GREY))
+	var gm: Dictionary = rw.get("mats", {})
+	if not gm.is_empty():
+		rv.add_child(Chrome.mat_gain(gm, fs - 6))
 	var w: Dictionary = rw.get("weapon", {})
 	if not w.is_empty():
 		rv.add_child(UIKit.label(t.call("LOOT_WEAPON") % [Game.weapon_name(w)], fs - 2, Defs.RARITY_COLORS[int(w["rarity"])]))

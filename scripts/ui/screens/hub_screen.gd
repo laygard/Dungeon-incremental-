@@ -22,7 +22,7 @@ func build() -> void:
 	# Namensschilder
 	for id in Defs.BUILDING_ORDER:
 		var lvl := Game.building_level(id)
-		var txt := tr(Defs.BUILDINGS[id]["name"]) + ("  " + str(lvl) if lvl > 0 else "  · " + tr("LOCKED"))
+		var txt := tr(Defs.BUILDINGS[id]["name"]) + ("" if lvl > 0 else "  · " + tr("LOCKED"))
 		var col := UIKit.BONE if lvl > 0 else UIKit.GREY
 		if id == "tavern" and Game.expeditions_ready() > 0:
 			txt += "  !"
@@ -86,6 +86,10 @@ func _descend() -> void:
 ## die Kamera fährt zum Gebäude, damit klar ist, worum es geht.
 func _on_tapped(id: String) -> void:
 	_close_sheet()
+	# Gebäude mit eigenem Bildschirm: direkt hinein (Ausbau steht dort oben)
+	if id != "crypt" and Game.building_level(id) > 0 and String(Defs.BUILDINGS[id]["screen"]) != "":
+		go(Defs.BUILDINGS[id]["screen"])
+		return
 	town.selected = id
 	# Gebäudekarte als Blatt unten über der Stadt
 	var shade := Control.new()
@@ -194,8 +198,8 @@ func _building_card(id: String) -> Control:
 	var nm := UIKit.label(tr(b["name"]), 22, UIKit.BONE if not locked else UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT)
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(nm)
-	head.add_child(UIKit.label(tr("LVL_OF") % [lvl, int(b["max"])] if not locked else tr("LOCKED"), 17, UIKit.GOLD if not locked else UIKit.DIM, HORIZONTAL_ALIGNMENT_RIGHT))
-	var eff := UIKit.label(_effect_text(id, lvl), 16, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT)
+	head.add_child(UIKit.label(tr("STAGE_%d" % Defs.building_stage(id, lvl)) if not locked else tr("LOCKED"), 17, UIKit.GOLD if not locked else UIKit.DIM, HORIZONTAL_ALIGNMENT_RIGHT))
+	var eff := UIKit.label(BuildingBanner.effect_text(id, lvl), 16, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT)
 	eff.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(eff)
 	var row := UIKit.hbox(8)
@@ -226,25 +230,6 @@ func _building_card(id: String) -> Control:
 		nm.text += "  " + tr("EX_READY_BADGE") % [Game.expeditions_ready()]
 		nm.add_theme_color_override("font_color", UIKit.GOLD)
 	return p
-
-func _effect_text(id: String, lvl: int) -> String:
-	var l := maxi(1, lvl)
-	match id:
-		"tavern":
-			return tr("BLD_TAVERN_D") % [Game.expedition_slots()]
-		"forge":
-			return tr("BLD_FORGE_D") % [mini(50, 5 * (l - 1)), 3 * (l - 1)]
-		"store":
-			return tr("BLD_STORE_D") % [2 + lvl]
-		"merchant":
-			return tr("BLD_MERCHANT_D") % [3 + l / 2]
-		"guild":
-			return tr("BLD_GUILD_D") % [2 * (l - 1)]
-		"temple":
-			return tr("BLD_TEMPLE_D") % [10 * (l - 1)]
-		"treasury":
-			return tr("BLD_TREASURY_D") % [Fmt.num(Defs.treasury_rate(l) * Game.gold_mult())]
-	return ""
 
 func _pay() -> void:
 	var msgs := Game.pay_debt()

@@ -17,6 +17,17 @@ const MENU_W := 1120.0
 ## oben die Währungsleiste und unten die Icon-Leiste.
 var nav_tab := ""
 var nav_title := ""
+var scroller: ScrollContainer = null
+var building_id := ""          # Gebäude-Bildschirm: oben erscheint die Ausbau-Leiste
+
+## Nach Neuaufbau desselben Bildschirms die Scrollposition wiederherstellen.
+func restore_scroll(v: int) -> void:
+	if scroller == null or v <= 0:
+		return
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(scroller):
+		scroller.scroll_vertical = v
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -35,6 +46,7 @@ func _ready() -> void:
 	root = UIKit.vbox(10)
 	if scrollable:
 		var sc := ScrollContainer.new()
+		scroller = sc
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		m.add_child(sc)
 		var center := HBoxContainer.new()
@@ -45,6 +57,10 @@ func _ready() -> void:
 		center.add_child(root)
 	else:
 		m.add_child(root)
+	if building_id != "":
+		root.add_child(BuildingBanner.make(building_id, self))
+		if params.has("info") and not params.get("info_done", false):
+			main.toast.call_deferred(String(params["info"]), params.get("col", UIKit.GOLD))
 	build()
 	if nav_tab != "":
 		outer.add_child(Chrome.nav_bar(nav_tab, self))

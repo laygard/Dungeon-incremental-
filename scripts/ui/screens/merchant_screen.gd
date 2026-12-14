@@ -4,6 +4,7 @@ extends Screen
 var timer: Label
 
 func _init() -> void:
+	building_id = "merchant"
 	nav_tab = "hub"
 	nav_title = TranslationServer.translate("BLD_MERCHANT")
 

@@ -219,6 +219,51 @@ static func juice(b: Control) -> void:
 		tw.tween_property(b, "scale", Vector2(1.03, 1.03), 0.07)
 		tw.tween_property(b, "scale", Vector2.ONE, 0.08))
 
+## Tab-Leiste (Segment-Umschalter). items: [[id, Text, Badge-Zahl], …]. on_pick(id) beim Wechsel.
+static func tab_bar(items: Array, active: String, on_pick: Callable, accent := GOLD) -> Control:
+	var bar := PanelContainer.new()
+	bar.add_theme_stylebox_override("panel", box(Color(0, 0, 0, 0.35), Color(1, 1, 1, 0.08), 2, 0, 6))
+	var h := hbox(6)
+	bar.add_child(h)
+	var btns := {}
+	var restyle := func(cur: String) -> void:
+		for id in btns.keys():
+			var b: Button = btns[id]
+			var on: bool = id == cur
+			var face := accent if on else Color(0, 0, 0, 0)
+			b.add_theme_stylebox_override("normal", box(face, face, 0, 0, 10))
+			b.add_theme_stylebox_override("hover", box(face.lightened(0.08) if on else Color(1, 1, 1, 0.05), face, 0, 0, 10))
+			b.add_theme_stylebox_override("pressed", box(face.darkened(0.1) if on else Color(1, 1, 1, 0.08), face, 0, 0, 10))
+			b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+			var fc := Color("1a1c2c") if on else BONE
+			b.add_theme_color_override("font_color", fc)
+			b.add_theme_color_override("font_hover_color", fc)
+			b.add_theme_color_override("font_pressed_color", fc)
+	for it in items:
+		var id := String(it[0])
+		var t := String(it[1])
+		var badge := int(it[2]) if it.size() > 2 else 0
+		var b := Button.new()
+		b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		b.text = t + ("  •%d" % badge if badge > 0 else "")
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 52)
+		b.add_theme_font_size_override("font_size", 19)
+		b.clip_text = true
+		b.pressed.connect(func():
+			restyle.call(id)
+			on_pick.call(id))
+		juice(b)
+		btns[id] = b
+		h.add_child(b)
+	restyle.call(active)
+	return bar
+
+## Inhalt eines Tabs weich einblenden.
+static func fade_in(c: Control) -> void:
+	c.modulate.a = 0.0
+	c.create_tween().tween_property(c, "modulate:a", 1.0, 0.15)
+
 static func accent_button(text: String, cb: Callable, accent: Color, size := 28, min_h := 84) -> Button:
 	var b := button(text, cb, size, min_h)
 	paint_button(b, accent)

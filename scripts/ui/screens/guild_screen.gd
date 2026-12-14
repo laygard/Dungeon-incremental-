@@ -3,6 +3,7 @@ extends Screen
 ## mit Grad von Gewöhnlich bis Heroisch. Darunter die bisher angeworbenen Helden.
 
 func _init() -> void:
+	building_id = "guild"
 	nav_tab = "hub"
 	nav_title = TranslationServer.translate("BLD_GUILD")
 

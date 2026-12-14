@@ -7,6 +7,7 @@ var dungeon := 0
 var depth := 1
 var bag := 0.0
 var items: Array = []          # gefundene Waffen – erst sicher, wenn gesichert/geteilt
+var mats := {}                 # gefundene Materialien – wie der Beutel erst sicher beim Verlassen
 var greed := 0
 var party: Array = []          # Helden-IDs dieses Runs
 var hp := {}                   # hero_id -> aktuelle HP
@@ -61,7 +62,7 @@ func is_boss_floor() -> bool:
 
 func to_dict() -> Dictionary:
 	return {
-		"dungeon": dungeon, "depth": depth, "bag": bag, "items": items, "greed": greed,
+		"dungeon": dungeon, "depth": depth, "bag": bag, "items": items, "greed": greed, "mats": mats,
 		"party": party, "hp": hp, "slots": slots, "chest_used": chest_used, "boss_done": boss_done,
 		"doors": doors, "map": map, "resolved": resolved, "last_reward": last_reward,
 		"in_combat": in_combat, "room_rng_state": room_rng_state, "mission": mission, "rooms_done": rooms_done, "kills": kills,
@@ -74,6 +75,9 @@ static func from_dict(d: Dictionary) -> RunState:
 	r.depth = int(d.get("depth", 1))
 	r.bag = float(d.get("bag", 0.0))
 	r.items = d.get("items", [])
+	var md: Dictionary = d.get("mats", {})
+	for k in md.keys():
+		r.mats[k] = int(md[k])
 	for w in r.items:
 		for k in ["rarity", "level", "plus", "uid"]:
 			w[k] = int(w.get(k, 0))

@@ -339,6 +339,7 @@ func _show_detail() -> void:
 	for r in rows:
 		grid.add_child(UIKit.label(r[0], 17, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT))
 		grid.add_child(UIKit.label(r[1], 18, r[2], HORIZONTAL_ALIGNMENT_LEFT))
+	detail.add_child(_mat_info(m))
 	if float(Defs.element(m["element"])["gold"]) > 1.0 or int(m["tier"]) > 0:
 		detail.add_child(UIKit.label(tr("MS_LOOT_BONUS") % [int(round((float(Defs.tier(int(m["tier"]))["reward"]) * float(el["gold"]) - 1.0) * 100.0))], 16, UIKit.GOLD))
 	var sp := Control.new()
@@ -357,3 +358,32 @@ func _show_detail() -> void:
 		Game.start_mission(m)
 		go("floor"), UIKit.RED, 24, 72)
 	detail.add_child(acc)
+
+## Welche Materialien es in diesem Auftrag gibt (mit Hinweis, wo genau).
+func _mat_info(m: Dictionary) -> Control:
+	var v := UIKit.vbox(2)
+	v.add_child(UIKit.label(tr("MS_MATS"), 16, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT))
+	var list := []
+	var d := int(m["dungeon"])
+	list.append([Defs.dungeon_mat(d), ""])
+	if int(m["floors"]) >= Defs.DEEP_DEPTH:
+		list.append([Defs.deep_mat(d), tr("MTAG_DEEP") % Defs.DEEP_DEPTH])
+	if Defs.ELEMENT_MAT.has(String(m["element"])):
+		list.append([Defs.ELEMENT_MAT[m["element"]], ""])
+	if int(m["tier"]) >= Defs.OBSIDIAN_TIER:
+		list.append(["obsidian", tr("MTAG_TIER")])
+	list.append(["gem", tr("MTAG_BOSS")])
+	list.append(["void", tr("MTAG_ABYSS")])
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 12)
+	flow.add_theme_constant_override("v_separation", 4)
+	v.add_child(flow)
+	for e in list:
+		var md: Dictionary = Defs.MATS[e[0]]
+		var c := UIKit.hbox(3)
+		c.add_child(Chrome.icon(md["icon"], 26))
+		var ml := UIKit.label(tr(md["name"]) + ("" if e[1] == "" else " (" + e[1] + ")"), 14, md["col"])
+		ml.autowrap_mode = TextServer.AUTOWRAP_OFF
+		c.add_child(ml)
+		flow.add_child(c)
+	return v

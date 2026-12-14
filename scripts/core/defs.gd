@@ -287,10 +287,10 @@ static func weapon_mult(w: Dictionary) -> float:
 	return RARITY_MULT[r] * pow(1.08, lvl - 1) * (1.0 + 0.10 * plus)
 
 static func weapon_level_cost(w: Dictionary) -> float:
-	return 25.0 * pow(1.12, int(w.get("level", 1)) - 1) * (1.0 + 0.5 * int(w.get("rarity", 0)))
+	return 40.0 * pow(1.12, int(w.get("level", 1)) - 1) * (1.0 + 0.5 * int(w.get("rarity", 0)))
 
 static func upgrade_cost(w: Dictionary) -> float:
-	return 60.0 * pow(1.9, int(w.get("plus", 0))) * (1.0 + 0.5 * int(w.get("rarity", 0)))
+	return 90.0 * pow(1.9, int(w.get("plus", 0))) * (1.0 + 0.5 * int(w.get("rarity", 0)))
 
 static func upgrade_chance(plus: int) -> float:
 	# 100 % bis +6, danach je Stufe −8 %
@@ -483,11 +483,119 @@ const BUILDINGS := {
 }
 const BUILDING_ORDER := ["tavern", "forge", "store", "merchant", "guild", "temple", "treasury"]
 
+## Evolutionsstufe eines Gebäudes (0 = Ruine, 1 = Grundbau, 2 = ausgebaut, 3 = Prachtbau).
+## Evolutionsstufe eines Gebäudes: 0 = Ruine, 1 … 5 (Hütte, Haus, Ausgebaut, Prachtbau, Legendär).
+## Stufen sind gleichmäßig über die Ausbaustufen verteilt (max 5: jede Stufe; max 10: 1, 3, 6, 8, 10).
+static func building_stage(id: String, level: int) -> int:
+	if level <= 0:
+		return 0
+	var mx := int(BUILDINGS[id]["max"])
+	var st := 0
+	for k in 5:
+		if level >= int(round(1.0 + (mx - 1) * k / 4.0)):
+			st = k + 1
+	return st
+
 static func building_cost(id: String, level: int) -> float:
 	var b: Dictionary = BUILDINGS[id]
 	if level <= 0:
 		return float(b["unlock"])
-	return ceil(float(b["cost"]) * pow(float(b["growth"]), level - 1))
+	return ceil(float(b["cost"]) * 1.8 * pow(float(b["growth"]), level - 1))
+
+## --- Materialien ---------------------------------------------------------------------
+## Wo was fällt (siehe Game.roll_mats):
+##  - Grundmaterial der Gruft (überall):            Knochen (Aschekrypta), Rostschrott (Kanalisation)
+##  - Tiefenmaterial (erst ab Ebene 5):             Grabsilber (Krypta), Ätzschleim (Kanalisation)
+##  - Element des Auftrags:                         Glutstein (Feuer), Frostkristall (Eis), Giftdrüse (Gift)
+##  - Schwierigkeit ab „Gefährlich“ (Ebene ≥ 3):     Obsidian
+##  - Bosse (selten auch Elite):                    Seelenstein
+##  - Nur im Abgrund, ganz selten:                  Abyss-Splitter
+const MATS := {
+	"bone": {"name": "MAT_BONE", "icon": "m_bone", "col": Color("f4f4f4"), "src": "MSRC_BONE"},
+	"scrap": {"name": "MAT_SCRAP", "icon": "m_scrap", "col": Color("c28a5a"), "src": "MSRC_SCRAP"},
+	"silver": {"name": "MAT_SILVER", "icon": "m_silver", "col": Color("94b0c2"), "src": "MSRC_SILVER"},
+	"slime": {"name": "MAT_SLIME", "icon": "m_slime", "col": Color("38b764"), "src": "MSRC_SLIME"},
+	"ember": {"name": "MAT_EMBER", "icon": "m_ember", "col": Color("ef7d57"), "src": "MSRC_EMBER"},
+	"frost": {"name": "MAT_FROST", "icon": "m_frost", "col": Color("73eff7"), "src": "MSRC_FROST"},
+	"venom": {"name": "MAT_VENOM", "icon": "m_venom", "col": Color("a7f070"), "src": "MSRC_VENOM"},
+	"obsidian": {"name": "MAT_OBSIDIAN", "icon": "m_obsidian", "col": Color("8a7bd6"), "src": "MSRC_OBSIDIAN"},
+	"gem": {"name": "MAT_GEM", "icon": "m_gem", "col": Color("b06cd6"), "src": "MSRC_GEM"},
+	"void": {"name": "MAT_VOID", "icon": "m_void", "col": Color("41a6f6"), "src": "MSRC_VOID"},
+}
+const MAT_ORDER := ["bone", "scrap", "silver", "slime", "ember", "frost", "venom", "obsidian", "gem", "void"]
+const DUNGEON_MAT := ["bone", "scrap", "bone", "scrap", "bone", "scrap", "bone"]
+const DEEP_MAT := ["silver", "slime", "silver", "slime", "silver", "slime", "silver"]
+const DEEP_DEPTH := 5
+const OBSIDIAN_TIER := 1
+const ELEMENT_MAT := {"fire": "ember", "ice": "frost", "venom": "venom"}
+## Welches Element-Material ein Gebäude ab dem 4. Ausbau braucht – und welches Tiefenmaterial ab dem 5.
+const BUILDING_ELEM := {"tavern": "frost", "forge": "ember", "store": "venom", "merchant": "ember", "guild": "venom", "temple": "frost", "treasury": "ember"}
+const BUILDING_DEEP := {"tavern": "silver", "forge": "slime", "store": "slime", "merchant": "silver", "guild": "silver", "temple": "silver", "treasury": "slime"}
+
+static func dungeon_mat(i: int) -> String:
+	return DUNGEON_MAT[clampi(i, 0, DUNGEON_MAT.size() - 1)]
+
+static func deep_mat(i: int) -> String:
+	return DEEP_MAT[clampi(i, 0, DEEP_MAT.size() - 1)]
+
+## Material-Kosten, um ein Gebäude von Stufe level auf level+1 zu bringen.
+## Je höher, desto seltener die Zutaten: Knochen → Schrott → Element → Tiefe → Obsidian → Seelenstein → Abyss.
+static func building_mats(id: String, level: int) -> Dictionary:
+	var out := {}
+	if level <= 0:
+		return out
+	var L := level + 1
+	out["bone"] = int(ceil(3.0 * pow(1.5, L - 2)))
+	if L >= 3:
+		out["scrap"] = int(ceil(2.0 * pow(1.45, L - 3)))
+	if L >= 4:
+		out[BUILDING_ELEM.get(id, "ember")] = int(ceil(2.0 * pow(1.4, L - 4)))
+	if L >= 5:
+		out[BUILDING_DEEP.get(id, "silver")] = int(ceil(2.0 * pow(1.35, L - 5)))
+	if L >= 7:
+		out["obsidian"] = int(ceil(1.0 * pow(1.35, L - 7)))
+	var st := building_stage(id, L)
+	if st > building_stage(id, level):
+		if st >= 3:
+			out["gem"] = st - 2
+		if st >= 5:
+			out["void"] = 1
+	return out
+
+## Waffe eine Stufe hochsetzen: ab Lv 5 Knochen, ab Lv 15 Schrott, ab Lv 25 Grabsilber.
+static func weapon_level_mats(w: Dictionary) -> Dictionary:
+	var lv := int(w.get("level", 1))
+	var out := {}
+	if lv >= 5:
+		out["bone"] = int(ceil(lv / 5.0))
+	if lv >= 15:
+		out["scrap"] = int(ceil((lv - 10) / 5.0))
+	if lv >= 25:
+		out["silver"] = int(ceil((lv - 20) / 5.0))
+	return out
+
+## +n schmieden: Schrott, ab +3 Seelenstein, ab +6 Obsidian, ab +9 Abyss-Splitter.
+static func upgrade_mats(w: Dictionary) -> Dictionary:
+	var pl := int(w.get("plus", 0))
+	var out := {"scrap": int(ceil(2.0 * pow(1.4, pl)))}
+	if pl >= 3:
+		out["gem"] = pl - 2
+	if pl >= 6:
+		out["obsidian"] = pl - 4
+	if pl >= 9:
+		out["void"] = 1
+	return out
+
+## Kombinieren: Knochen; ab Selten Seelensteine, Episch → Legendär Obsidian, darüber Abyss.
+static func merge_mats(rarity: int) -> Dictionary:
+	var out := {"bone": 3 * (rarity + 1)}
+	if rarity >= 1:
+		out["gem"] = rarity
+	if rarity >= 2:
+		out["obsidian"] = 2 * (rarity - 1)
+	if rarity >= 3:
+		out["void"] = 1
+	return out
 
 ## Schatzkammer: Gold pro Stunde (Idle), Lager max. 8 h.
 static func treasury_rate(level: int) -> float:
