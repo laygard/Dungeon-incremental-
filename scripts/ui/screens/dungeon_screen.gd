@@ -17,6 +17,11 @@ func _init() -> void:
 
 func build() -> void:
 	missions = Game.mission_board()
+	missions.insert(0, {"daily": true})
+	if params.has("sel"):
+		pass
+	elif Game.daily_claimable() == 0:
+		params["sel"] = 1
 	sel = clampi(int(params.get("sel", 0)), 0, maxi(0, missions.size() - 1))
 	var h := UIKit.hbox(16)
 	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -42,7 +47,7 @@ func build() -> void:
 	detail = UIKit.vbox(8)
 	dp.add_child(detail)
 	_show_detail()
-	Tutorial.offer(self, [{"id": "board", "target": frame}, {"id": "dungeon", "target": dp}])
+	Tutorial.offer(self, [{"id": "board", "target": frame}, {"id": "daily", "target": notes[0]}, {"id": "dungeon", "target": dp}])
 
 func _process(_d: float) -> void:
 	var t := Time.get_ticks_msec() / 1000.0
@@ -57,12 +62,12 @@ func _process(_d: float) -> void:
 func _layout() -> void:
 	var cols := 3
 	var cw := board.size.x / cols
-	var rh := 196.0
+	var rh := 172.0
 	for i in notes.size():
 		var n: Control = notes[i]
 		var c := i % cols
 		var r := i / cols
-		n.position = Vector2(c * cw + (cw - n.size.x) / 2.0, 26 + r * rh + (8 if c % 2 else 0))
+		n.position = Vector2(c * cw + (cw - n.size.x) / 2.0, 22 + r * rh + (8 if c % 2 else 0))
 		n.pivot_offset = Vector2(n.size.x / 2.0, 6)
 	timer_lbl.position = Vector2(14, board.size.y - 30)
 	timer_lbl.size = Vector2(board.size.x - 28, 24)
@@ -88,11 +93,13 @@ func _title(m: Dictionary) -> String:
 
 func _note(i: int) -> Control:
 	var m: Dictionary = missions[i]
+	if m.has("daily"):
+		return _daily_note(i)
 	var story: bool = m["story"]
 	var el := Defs.element(m["element"])
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(216, 172)
-	b.size = Vector2(216, 172)
+	b.custom_minimum_size = Vector2(216, 152)
+	b.size = Vector2(216, 152)
 	b.focus_mode = Control.FOCUS_NONE
 	var paper := Color("f4e4c1") if not story else Color("ffe9b0")
 	for st in ["normal", "hover", "pressed"]:
@@ -117,8 +124,10 @@ func _note(i: int) -> Control:
 	var ink := Color("3e281c")
 	var kind := UIKit.label(tr("MS_STORY") if story else tr("MS_CONTRACT"), 16, Color("b13e53") if story else Color("566c86"))
 	v.add_child(kind)
-	var t := UIKit.label(_title(m), 19, ink)
+	var t := UIKit.label(_title(m), 18, ink)
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.max_lines_visible = 2
+	t.custom_minimum_size = Vector2(190, 0)
 	t.add_theme_font_override("font", UIKit.font_black())
 	v.add_child(t)
 	var sp := Control.new()
@@ -161,6 +170,110 @@ func _no_outline(n: Node) -> void:
 			c.add_theme_constant_override("outline_size", 0)
 		_no_outline(c)
 
+## Roter Zettel „Tagesaufgaben“ mit Häkchen-Zähler und Hinweis-Punkt.
+func _daily_note(i: int) -> Control:
+	var d := Game.daily()
+	var done := 0
+	for q in d["quests"]:
+		if Game.daily_done(q):
+			done += 1
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(216, 152)
+	b.size = Vector2(216, 152)
+	b.focus_mode = Control.FOCUS_NONE
+	var paper := Color("e8b4a0")
+	for st in ["normal", "hover", "pressed"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = paper if st != "pressed" else paper.darkened(0.08)
+		sb.set_corner_radius_all(3)
+		sb.shadow_color = Color(0, 0, 0, 0.45)
+		sb.shadow_size = 6
+		sb.shadow_offset = Vector2(3, 5)
+		sb.border_color = UIKit.GOLD if i == sel else Color(0, 0, 0, 0.15)
+		sb.set_border_width_all(4 if i == sel else 1)
+		b.add_theme_stylebox_override(st, sb)
+	var v := VBoxContainer.new()
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	v.offset_left = 12
+	v.offset_right = -12
+	v.offset_top = 18
+	v.offset_bottom = -8
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(v)
+	v.add_child(UIKit.label(tr("DQ_NOTE"), 16, Color("5d275d")))
+	var t := UIKit.label(tr("DQ_T"), 22, Color("3e281c"))
+	t.add_theme_font_override("font", UIKit.font_black())
+	v.add_child(t)
+	var sp := Control.new()
+	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(sp)
+	v.add_child(UIKit.label("%d / %d" % [done, d["quests"].size()], 22, Color("3e281c")))
+	var pin := Control.new()
+	pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pin.position = Vector2(108, 8)
+	var ready := Game.daily_claimable() > 0
+	pin.draw.connect(func():
+		pin.draw_circle(Vector2(2, 3), 9, Color(0, 0, 0, 0.35))
+		pin.draw_circle(Vector2.ZERO, 9, UIKit.GOLD)
+		if ready:
+			var a := 0.6 + 0.4 * sin(Time.get_ticks_msec() / 200.0)
+			pin.draw_circle(Vector2(96, 4), 11, Color(UIKit.RED, a))
+			pin.draw_string(UIKit.font_black(), Vector2(91, 11), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE))
+	if ready:
+		pin.set_process(true)
+		var tw := pin.create_tween().set_loops()
+		tw.tween_callback(pin.queue_redraw).set_delay(0.05)
+	b.add_child(pin)
+	b.set_meta("rot", randf_range(-0.05, 0.05))
+	b.rotation = b.get_meta("rot")
+	if i == sel:
+		b.scale = Vector2(1.06, 1.06)
+		b.z_index = 5
+	_no_outline(b)
+	b.pressed.connect(func(): _select(i))
+	return b
+
+func _show_daily() -> void:
+	var d := Game.daily()
+	detail.add_child(UIKit.label(tr("DQ_NOTE"), 16, UIKit.RED))
+	detail.add_child(UIKit.title(tr("DQ_T"), UIKit.GOLD, 28))
+	for i in d["quests"].size():
+		var q: Dictionary = d["quests"][i]
+		var p := UIKit.panel(UIKit.GREEN if q["claimed"] else (UIKit.GOLD if Game.daily_done(q) else UIKit.DIM), Color(0.05, 0.05, 0.09, 0.9), 8)
+		detail.add_child(p)
+		var h := UIKit.hbox(10)
+		p.add_child(h)
+		var ic := Chrome.icon(Defs.DAILY_POOL[q["k"]]["icon"], 40)
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(ic)
+		var v := UIKit.vbox(2)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(v)
+		v.add_child(UIKit.label(tr("DQ_" + String(q["k"]).to_upper()) % [Fmt.num(float(q["goal"]))], 17, UIKit.BONE, HORIZONTAL_ALIGNMENT_LEFT))
+		v.add_child(UIKit.bar(float(q["prog"]), float(q["goal"]), UIKit.GOLD, 10))
+		v.add_child(UIKit.label("%s / %s   ·   %s" % [Fmt.num(float(q["prog"])), Fmt.num(float(q["goal"])), tr("MS_REWARD_V") % [Fmt.num(float(q["gold"])), Fmt.num(float(q["souls"]))]], 16, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT))
+		if q["claimed"]:
+			h.add_child(UIKit.label(tr("DQ_CLAIMED"), 17, UIKit.GREEN))
+		elif Game.daily_done(q):
+			var idx: int = i
+			var cb := UIKit.accent_button(tr("DQ_CLAIM"), func():
+				Game.claim_daily(idx)
+				go("dungeons", {"sel": sel}), UIKit.GOLD, 17, 54)
+			cb.custom_minimum_size.x = 120
+			h.add_child(cb)
+	var sp := Control.new()
+	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	detail.add_child(sp)
+	var bonus := UIKit.accent_button(tr("DQ_BONUS"), func():
+		Game.claim_daily_bonus()
+		go("dungeons", {"sel": sel}), UIKit.RED, 18, 60)
+	bonus.disabled = not Game.daily_bonus_ready()
+	if d["bonus"]:
+		bonus.text = tr("DQ_BONUS_DONE")
+	detail.add_child(bonus)
+	var left := 86400 - int(fposmod(Game.now() + float(Time.get_time_zone_from_system().get("bias", 0)) * 60.0, 86400.0))
+	detail.add_child(UIKit.label(tr("DQ_RESET") % ["%d:%02d" % [left / 3600, (left % 3600) / 60]], 15, UIKit.DIM))
+
 func _skulls(t: int) -> String:
 	return "%s %d" % [tr("MS_LVL"), t + 1]
 
@@ -197,6 +310,9 @@ func _show_detail() -> void:
 		detail.add_child(UIKit.label(tr("MS_EMPTY"), 20, UIKit.GREY))
 		return
 	var m: Dictionary = missions[sel]
+	if m.has("daily"):
+		_show_daily()
+		return
 	var el := Defs.element(m["element"])
 	var dg: Dictionary = Defs.DUNGEONS[int(m["dungeon"])]
 	detail.add_child(UIKit.label(tr("MS_STORY") if m["story"] else tr("MS_CONTRACT"), 16, UIKit.RED if m["story"] else UIKit.GREY))

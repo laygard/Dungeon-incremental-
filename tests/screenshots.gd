@@ -35,7 +35,11 @@ func _initialize() -> void:
 	await _frames(4)
 	await _shot(main, "01_hub", "hub")
 	await _shot(main, "02_dungeons", "dungeons")
-	await _shot(main, "02b_contract", "dungeons", {"sel": 3})
+	await _shot(main, "02b_contract", "dungeons", {"sel": 4})
+	var dq: Dictionary = G.daily()
+	G.track(dq["quests"][0]["k"], 9999)
+	dq["quests"][1]["prog"] = int(dq["quests"][1]["goal"]) / 2
+	await _shot(main, "02c_daily", "dungeons", {"sel": 0})
 	await _shot(main, "03_heroes", "heroes")
 	await _shot(main, "12_forge", "forge")
 	await _shot(main, "13_store", "store")

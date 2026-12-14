@@ -96,6 +96,15 @@ static func nav_bar(active: String, screen: Screen) -> Control:
 		v.add_child(ic)
 		var l := UIKit.label(TranslationServer.translate(tab[2]), 15, UIKit.GOLD if on else UIKit.GREY)
 		v.add_child(l)
+		# Roter Punkt: abholbereite Tagesaufgaben
+		if id == "dungeons" and Game.daily_claimable() > 0:
+			var dot := Control.new()
+			dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			dot.position = Vector2(112, 8)
+			dot.draw.connect(func():
+				dot.draw_circle(Vector2.ZERO, 9, UIKit.RED)
+				dot.draw_circle(Vector2.ZERO, 9, Color("1a1c2c"), false, 2.0))
+			b.add_child(dot)
 		if on:
 			# leuchtender Punkt unter dem aktiven Tab
 			var glow := ColorRect.new()

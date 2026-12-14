@@ -28,7 +28,7 @@ func default_data() -> Dictionary:
 		"heroes": {}, "weapons": [],
 		"talents": {"hp": 0, "atk": 0, "gold": 0, "dice": 0, "energy": 0, "xp": 0, "loot": 0, "mana": 0, "spell": 0, "pouch": 0, "vaultx": 0},
 		"unlocked": 1, "best": {},
-		"locale": "", "intro_seen": false, "tut": {}, "tut_off": false, "missions_done": [], "max_tier": 0, "next_uid": 1, "runs": 0,
+		"locale": "", "intro_seen": false, "tut": {}, "tut_off": false, "missions_done": [], "max_tier": 0, "daily": {}, "next_uid": 1, "runs": 0,
 		"party": Defs.START_PARTY.duplicate(), "bosses": [],
 		"expeditions": [], "wounded": {}, "run": null,
 		"hired": [], "recruits": [], "buildings": {"tavern": 1, "forge": 1, "temple": 1},
@@ -760,6 +760,9 @@ func on_combat_won(kind: String, c: Combat) -> Dictionary:
 	for u in c.heroes:
 		run.hp[u.id] = u.hp
 		run.slots[u.id] = u.slot
+	track("kill", c.enemies.size())
+	if kind != "fight":
+		track("elite")
 	var mult := {"fight": 1.0, "elite": 2.2, "boss": 5.0}.get(kind, 1.0) as float
 	var gold := Defs.floor_gold(run.dungeon, run.depth) * mult * run.greed_mult() * gold_mult() * run.reward_mult() + c.stolen
 	run.bag += gold
@@ -808,6 +811,7 @@ func on_combat_won(kind: String, c: Combat) -> Dictionary:
 	return reward
 
 func open_treasure() -> Dictionary:
+	track("treasure")
 	var gold := Defs.floor_gold(run.dungeon, run.depth) * 1.6 * run.greed_mult() * gold_mult() * run.reward_mult()
 	run.bag += gold
 	var reward := {"gold": gold, "levels": [], "weapon": {}}
@@ -834,6 +838,7 @@ func use_shrine() -> Dictionary:
 func go_deeper() -> void:
 	run.greed += 2 if run.in_abyss() else 1
 	run.depth += 1
+	track("floor", run.depth)
 	for hid in run.party:
 		if float(run.hp[hid]) > 0.0:
 			var mx: float = hero_stats(hid)["max_hp"]
@@ -845,6 +850,7 @@ func go_deeper() -> void:
 ## Teilen: Anteil p (0..1) des Gold-Beutels + alle Waffen sichern.
 func share(p: float) -> float:
 	var amount := run.bag * p
+	track("gold", amount)
 	run.bag -= amount
 	data["vault"] = float(data["vault"]) + amount
 	for w in run.items:
@@ -871,6 +877,7 @@ func end_run(died: bool) -> Dictionary:
 		summary["lost"] = run.bag
 	else:
 		summary["gold"] = run.bag
+		track("gold", run.bag)
 		data["vault"] = float(data["vault"]) + run.bag
 		for w in run.items:
 			add_weapon(w)
@@ -1073,6 +1080,85 @@ func _period() -> int:
 func offer_time_left() -> float:
 	return OFFER_PERIOD - fmod(now(), OFFER_PERIOD)
 
+# --- Tägliche Aufgaben ----------------------------------------------------------------
+## Kalendertag in Ortszeit des Geräts.
+func today() -> int:
+	var bias := float(Time.get_time_zone_from_system().get("bias", 0)) * 60.0
+	return int(floor((now() + bias) / 86400.0))
+
+func daily() -> Dictionary:
+	var d: Dictionary = data.get("daily", {})
+	if int(d.get("day", -1)) != today():
+		var r := RandomNumberGenerator.new()
+		r.seed = hash("daily" + str(today()))
+		var kinds: Array = Defs.DAILY_POOL.keys()
+		if int(data["unlocked"]) < 1 or int(data["runs"]) < 1:
+			kinds.erase("contract")
+		var qs: Array = []
+		var scale := pow(3.5, maxi(0, int(data["unlocked"]) - 1))
+		while qs.size() < Defs.DAILY_COUNT and not kinds.is_empty():
+			var k: String = kinds[r.randi_range(0, kinds.size() - 1)]
+			kinds.erase(k)
+			var goal := int(Defs.DAILY_POOL[k]["goal"])
+			if k == "gold":
+				goal = int(goal * scale)
+			qs.append({"k": k, "goal": goal, "prog": 0, "claimed": false,
+				"gold": floor(120.0 * scale), "souls": 2.0})
+		d = {"day": today(), "quests": qs, "bonus": false}
+		data["daily"] = d
+	return d
+
+## Fortschritt melden (n addieren); "floor" zählt die größte erreichte Tiefe.
+func track(kind: String, n: float = 1.0) -> void:
+	var d := daily()
+	for q in d["quests"]:
+		if q["k"] != kind:
+			continue
+		if kind == "floor":
+			q["prog"] = maxi(int(q["prog"]), int(n))
+		else:
+			q["prog"] = mini(int(q["goal"]), int(q["prog"]) + int(n))
+
+func daily_done(q: Dictionary) -> bool:
+	return int(q["prog"]) >= int(q["goal"])
+
+func claim_daily(i: int) -> bool:
+	var q: Dictionary = daily()["quests"][i]
+	if q["claimed"] or not daily_done(q):
+		return false
+	q["claimed"] = true
+	data["vault"] = float(data["vault"]) + float(q["gold"])
+	data["souls"] = float(data["souls"]) + float(q["souls"])
+	save_game()
+	return true
+
+func daily_bonus_ready() -> bool:
+	var d := daily()
+	if d["bonus"]:
+		return false
+	for q in d["quests"]:
+		if not q["claimed"]:
+			return false
+	return true
+
+## Bonus für alle drei: Seelen + ein Heiltrank + eine Bombe.
+func claim_daily_bonus() -> bool:
+	if not daily_bonus_ready():
+		return false
+	daily()["bonus"] = true
+	data["souls"] = float(data["souls"]) + 10.0
+	for it in ["potion", "bomb"]:
+		data["consumables"][it] = mini(item_cap(), item_count(it) + 1)
+	save_game()
+	return true
+
+func daily_claimable() -> int:
+	var n := 0
+	for q in daily()["quests"]:
+		if daily_done(q) and not q["claimed"]:
+			n += 1
+	return n + (1 if daily_bonus_ready() else 0)
+
 # --- Auftragsbrett der Abenteurergilde ---------------------------------------------
 func mission_period() -> int:
 	return int(now() / float(Defs.MISSION_PERIOD))
@@ -1143,6 +1229,7 @@ func _complete_mission(reward: Dictionary) -> void:
 	data["souls"] = float(data["souls"]) + float(m["souls"])
 	if not bool(m.get("story", false)):
 		data["missions_done"].append(String(m["id"]))
+		track("contract")
 	if int(m["tier"]) >= int(data.get("max_tier", 0)) and int(m["tier"]) < Defs.TIERS.size() - 1:
 		data["max_tier"] = int(m["tier"]) + 1
 		reward["tier_up"] = int(data["max_tier"])

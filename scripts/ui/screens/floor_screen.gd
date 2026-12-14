@@ -397,6 +397,7 @@ func _auto_battle(kind: String) -> void:
 func _cast(spell: String) -> void:
 	if combat == null or not combat.cast(spell):
 		return
+	Game.track("spell")
 	map_view.play_events(combat.take_events())
 	_pop_center(tr(Defs.SPELLS[spell]["name"]), UIKit.BLUE)
 

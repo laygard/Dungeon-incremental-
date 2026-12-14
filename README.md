@@ -17,6 +17,7 @@ Das vollständige Spielkonzept steht in [`KONZEPT.md`](KONZEPT.md).
 ## Was der Prototyp kann (v0.6)
 
 - **Auftragsbrett der Abenteurergilde:** Zettel an der Wand. Hauptaufträge führen durch ganze Dungeons, Gildenaufträge (alle 6 h neu) bringen **Feuer, Eis oder Gift** und Schwierigkeitsgrade von Normal bis Verdammnis – mit Anforderungen, empfohlener Kampfkraft und Belohnung.
+- **Tagesaufgaben:** Jeden Tag drei neue Aufgaben am Gildenbrett (Gegner besiegen, Etage erreichen, Würfelspiele gewinnen …) mit Belohnung und Tagesbonus.
 - **Tutorial:** Mortis, der Gruftwächter, erklärt alles Schritt für Schritt mit Spotlight auf dem jeweiligen Element (überspringbar, in der Stadt neu startbar).
 - **Würfeltisch:** Würfelbecher schütteln, aufknallen, Würfel kullern lassen. Wer die Gruft verlässt, trifft am Ausgang auf Mortis und kann ein letztes Mal zocken.
 - **Begehbare Dungeons:** Jede Etage ist eine Karte aus Räumen und Gängen in Draufsicht. Die Party läuft als Kette, Nebel verdeckt Unentdecktes. Nach jedem Raum wählst du, wohin es weitergeht. Vor der Treppe steht immer eine Wache. Auf Wunsch erkundet die Party selbst (**Auto-Erkunden**).

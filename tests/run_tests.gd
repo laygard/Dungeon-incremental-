@@ -35,6 +35,7 @@ func _initialize() -> void:
 	_test_map()
 	_test_tree()
 	_test_missions()
+	_test_daily()
 	_test_town()
 	_test_combat_sim()
 	_test_new_heroes()
@@ -222,6 +223,40 @@ func _test_missions() -> void:
 	var rw: Dictionary = G.on_combat_won("boss", cb)
 	check(rw.has("mission") and float(G.data["vault"]) >= v0 + 500.0, "Boss besiegt → Auftragsbelohnung sicher im Tresor")
 	check(G.data["missions_done"].has("test") and int(G.data["max_tier"]) == 2, "Auftrag erledigt, nächste Schwierigkeit frei (Stufe %d)" % int(G.data["max_tier"]))
+	G.end_run(false)
+	_fresh()
+
+func _test_daily() -> void:
+	print("[Tagesaufgaben]")
+	_fresh()
+	G.data["runs"] = 1
+	var d: Dictionary = G.daily()
+	check(d["quests"].size() == Defs.DAILY_COUNT, "%d Tagesaufgaben" % d["quests"].size())
+	check(G.daily() == d, "Gleicher Tag → gleiche Aufgaben")
+	var q: Dictionary = d["quests"][0]
+	G.track(q["k"], float(q["goal"]) * 2.0)
+	check(G.daily_done(q) and int(q["prog"]) >= int(q["goal"]), "Fortschritt gezählt (%s: %d/%d)" % [q["k"], int(q["prog"]), int(q["goal"])])
+	var v0: float = G.data["vault"]
+	check(G.claim_daily(0) and float(G.data["vault"]) > v0 and not G.claim_daily(0), "Belohnung einmal abholbar")
+	check(not G.daily_bonus_ready(), "Bonus erst nach allen Aufgaben")
+	for i in range(1, d["quests"].size()):
+		var qq: Dictionary = d["quests"][i]
+		G.track(qq["k"], float(qq["goal"]) * 2.0)
+		G.claim_daily(i)
+	var s0: float = G.data["souls"]
+	check(G.claim_daily_bonus() and float(G.data["souls"]) >= s0 + 10.0, "Tagesbonus abgeholt")
+	G.time_offset += 86400.0
+	check(G.daily()["day"] != d["day"] and not G.daily()["bonus"], "Am nächsten Tag neue Aufgaben")
+	G.time_offset = 0.0
+	# Haken im Spiel: Gegner besiegen zählt
+	G.data["daily"] = {"day": G.today(), "quests": [{"k": "kill", "goal": 99, "prog": 0, "claimed": false, "gold": 1.0, "souls": 1.0}], "bonus": false}
+	G.start_run(0)
+	var c: Combat = G.create_combat("fight")
+	for u in c.enemies:
+		u.hp = 0.0
+	c.result = "win"
+	G.on_combat_won("fight", c)
+	check(int(G.daily()["quests"][0]["prog"]) == c.enemies.size(), "Besiegte Gegner zählen für die Tagesaufgabe")
 	G.end_run(false)
 	_fresh()
 

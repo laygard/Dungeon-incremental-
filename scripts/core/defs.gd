@@ -262,6 +262,19 @@ const TIERS := [
 	{"name": "DIFF_3", "mult": 4.8, "reward": 7.0},
 	{"name": "DIFF_4", "mult": 8.0, "reward": 13.0},
 ]
+## Tägliche Aufgaben: Art → Zielwert (Gold wird mit dem Fortschritt skaliert).
+const DAILY_POOL := {
+	"kill": {"goal": 25, "icon": "skull"},
+	"elite": {"goal": 3, "icon": "w_greataxe"},
+	"floor": {"goal": 5, "icon": "stairs"},
+	"dice": {"goal": 2, "icon": "dice"},
+	"gold": {"goal": 300, "icon": "coins"},
+	"contract": {"goal": 1, "icon": "chest"},
+	"spell": {"goal": 6, "icon": "sp_fire"},
+	"treasure": {"goal": 3, "icon": "chest"},
+}
+const DAILY_COUNT := 3
+
 const MISSION_PERIOD := 6 * 3600       # neue Gilden-Aufträge alle 6 Stunden
 const MISSION_COUNT := 4
 

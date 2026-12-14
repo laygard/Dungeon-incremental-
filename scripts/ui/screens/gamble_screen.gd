@@ -130,6 +130,7 @@ func _play_dice() -> void:
 		return
 	var win: bool = int(p[0]) + int(p[1]) > int(o[0]) + int(o[1])
 	if win:
+		Game.track("dice")
 		Game.run.bag += bet
 		_result(tr("WIN_X") % [Fmt.num(bet)], UIKit.GOLD)
 	else:
