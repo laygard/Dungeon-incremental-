@@ -24,6 +24,7 @@ func _initialize() -> void:
 	G.data["intro_seen"] = true
 	_test_i18n()
 	_test_gamble()
+	_test_map()
 	_test_combat_sim()
 	_test_new_heroes()
 	_test_expeditions()
@@ -149,35 +150,102 @@ func _sim_fight(c: Combat) -> int:
 		turns += 1
 	return turns
 
-func _sim_run(dungeon: int, take_doors := "fight") -> Dictionary:
+## Simulierter Run über die begehbare Karte: erst Schatz/Schrein/Münzen mitnehmen,
+## dann den Weg zur Treppe freikämpfen (Kampf, ggf. Elite).
+func _sim_run(dungeon: int, _take := "fight") -> Dictionary:
 	G.start_run(dungeon)
 	var turns_total := 0
 	var fights := 0
+	var guard := 0
 	while true:
-		var door: String = G.run.doors[0]
-		if G.run.doors.has(take_doors):
-			door = take_doors
-		if door in ["fight", "elite", "boss"]:
-			var c: Combat = G.create_combat(door)
+		guard += 1
+		if guard > 2000:
+			return {}
+		var m: Dictionary = G.run.map
+		var pos: int = m["pos"]
+		var target := -1
+		var stairs := -1
+		var blockers: Array = []
+		for i in m["rooms"].size():
+			var r: Dictionary = m["rooms"][i]
+			if r["t"] == "stairs":
+				stairs = i
+			if not r["seen"] or r["done"] or i == pos:
+				continue
+			if FloorMap.find_path(m, pos, i).is_empty():
+				continue
+			if r["t"] in ["treasure", "shrine", "coins"] and target < 0:
+				target = i
+			elif r["t"] in ["fight", "elite", "boss"]:
+				blockers.append(i)
+		if target < 0 and stairs >= 0 and m["rooms"][stairs]["seen"] and not FloorMap.find_path(m, pos, stairs).is_empty():
+			target = stairs
+		if target < 0:
+			blockers.sort_custom(func(x, y): return m["rooms"][x]["t"] == "fight" and m["rooms"][y]["t"] != "fight")
+			if blockers.is_empty():
+				# nichts erreichbar außer leeren Räumen → den nächsten unbesuchten Raum ansteuern
+				for i in m["rooms"].size():
+					if m["rooms"][i]["seen"] and i != pos and not FloorMap.find_path(m, pos, i).is_empty() and m["rooms"][i]["t"] in ["empty", "gamble"] and not m["rooms"][i]["done"]:
+						target = i
+						break
+				if target < 0:
+					return {"error": "stuck"}
+			else:
+				target = blockers[0]
+		var path := FloorMap.find_path(m, pos, target)
+		for k in range(1, path.size() - 1):
+			FloorMap.enter(m, int(path[k]))
+		var res: String = G.enter_room(target)
+		if res.begins_with("combat:"):
+			var kind := res.substr(7)
+			var c: Combat = G.create_combat(kind)
 			turns_total += _sim_fight(c)
 			fights += 1
 			if c.result != "win":
 				var depth: int = G.run.depth
 				G.end_run(true)
 				return {"depth": depth, "died": true, "turns": float(turns_total) / fights}
-			G.on_combat_won(door, c)
-		elif door == "treasure":
-			G.open_treasure()
-		elif door == "shrine":
-			G.use_shrine()
-		else:
-			G.run.resolved = true
-		if G.run.boss_done or G.run.depth >= 40:
-			var d2: int = G.run.depth
-			G.end_run(false)
-			return {"depth": d2, "died": false, "turns": float(turns_total) / maxi(1, fights)}
-		G.go_deeper()
+			G.on_combat_won(kind, c)
+		elif res == "decision":
+			if G.run.boss_done or G.run.depth >= 40:
+				var d2: int = G.run.depth
+				G.end_run(false)
+				return {"depth": d2, "died": false, "turns": float(turns_total) / maxi(1, fights)}
+			G.go_deeper()
 	return {}
+
+func _test_map() -> void:
+	print("[Begehbare Karte]")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var bad := 0
+	var guarded := 0
+	for n in 300:
+		var boss := n % 10 == 0
+		var m := FloorMap.generate(rng, boss, {"fight": 3.0, "elite": 2.0, "treasure": 2.0, "gamble": 1.6, "shrine": 1.2})
+		for r in m["rooms"]:
+			r["seen"] = true
+		var stairs := -1
+		for i in m["rooms"].size():
+			if m["rooms"][i]["t"] == "stairs":
+				stairs = i
+		if stairs < 0 or not FloorMap.find_path(m, 0, stairs).is_empty():
+			bad += 1
+			continue
+		guarded += 1
+		for r in m["rooms"]:
+			r["done"] = true
+		for i in m["rooms"].size():
+			if FloorMap.find_path(m, 0, i).is_empty():
+				bad += 1
+				break
+	check(bad == 0, "300 Karten: Treppe immer bewacht, alles erreichbar (%d ok)" % guarded)
+	var js: Dictionary = JSON.parse_string(JSON.stringify({"map": G.run.map if G.run else {}}))
+	G.start_run(0)
+	var m2: Dictionary = FloorMap.normalize(JSON.parse_string(JSON.stringify(G.run.map)))
+	check(m2["rooms"].size() == G.run.map["rooms"].size() and typeof(m2["pos"]) == TYPE_INT, "Karte überlebt JSON")
+	G.end_run(false)
+	js.clear()
 
 func _test_combat_sim() -> void:
 	print("\n[Kampf-Simulation]")

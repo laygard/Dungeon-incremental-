@@ -70,6 +70,9 @@ func load_game() -> void:
 				w[k] = int(w[k])
 		if data.get("run") is Dictionary:
 			run = RunState.from_dict(data["run"])
+			# alter Spielstand ohne Karte → Etage neu erzeugen
+			if run.map.is_empty() and not run.resolved and run.in_combat == "":
+				gen_doors()
 
 func save_game() -> void:
 	if not persist:
@@ -437,30 +440,62 @@ func start_run(dungeon: int) -> void:
 	gen_doors()
 	save_game()
 
+## Neue Etage erzeugen: begehbare Karte mit Räumen (Kampf, Elite, Schatz, Goblin, Schrein, Treppe).
 func gen_doors() -> void:
 	run.resolved = false
-	if run.is_boss_floor():
-		run.doors = ["boss"]
-		return
-	var weights := {"fight": 5.0, "elite": 2.0 if run.depth >= 3 else 0.0, "treasure": 1.5, "gamble": 1.3, "shrine": 1.0}
-	var count := 3 if run.rng.randf() < 0.5 else 2
+	var weights := {"fight": 3.0, "elite": 2.0 if run.depth >= 3 else 0.0, "treasure": 2.0, "gamble": 1.6, "shrine": 1.2}
+	run.map = FloorMap.generate(run.rng, run.is_boss_floor(), weights)
+	FloorMap.enter(run.map, 0)
 	var doors: Array = []
-	while doors.size() < count:
-		var total := 0.0
-		for k in weights.keys():
-			if not doors.has(k):
-				total += float(weights[k])
-		var r := run.rng.randf() * total
-		for k in weights.keys():
-			if doors.has(k):
-				continue
-			r -= float(weights[k])
-			if r <= 0.0:
-				doors.append(k)
-				break
-	if not doors.has("fight") and not doors.has("elite"):
-		doors[0] = "fight"
+	for r in run.map["rooms"]:
+		if not ["start", "empty", "stairs"].has(r["t"]):
+			doors.append(r["t"])
 	run.doors = doors
+
+func current_room() -> Dictionary:
+	if run == null or run.map.is_empty():
+		return {}
+	return run.map["rooms"][int(run.map["pos"])]
+
+func _room_done() -> void:
+	var r := current_room()
+	if not r.is_empty():
+		r["done"] = true
+
+## Party betritt Raum i (Weg wurde vorher geprüft). Gibt zurück, was passieren soll:
+## "combat:<art>", "gamble", "decision", "reward" oder "" (nichts).
+func enter_room(i: int) -> String:
+	FloorMap.enter(run.map, i)
+	var r := current_room()
+	var res := ""
+	if not r["done"]:
+		match String(r["t"]):
+			"fight", "elite", "boss":
+				res = "combat:" + String(r["t"])
+			"treasure":
+				open_treasure()
+				res = "reward"
+			"shrine":
+				use_shrine()
+				res = "reward"
+			"coins":
+				var g := Defs.floor_gold(run.dungeon, run.depth) * 0.4 * run.greed_mult() * gold_mult()
+				run.bag += g
+				run.last_reward = {"gold": g, "levels": [], "weapon": {}}
+				_room_done()
+				res = "reward"
+			"gamble":
+				_room_done()
+				run.last_reward = {}
+				res = "gamble"
+			_:
+				_room_done()
+	if String(r["t"]) == "stairs":
+		run.resolved = true
+		run.last_reward = {}
+		res = "decision"
+	save_game()
+	return res
 
 func party_alive() -> bool:
 	for hid in run.hp.keys():
@@ -589,7 +624,7 @@ func on_combat_won(kind: String, c: Combat) -> Dictionary:
 		if nxt > int(data["unlocked"]) and nxt <= Defs.playable_dungeons():
 			data["unlocked"] = nxt
 			reward["unlocked"] = true
-	run.resolved = true
+	_room_done()
 	run.last_reward = reward
 	save_game()
 	return reward
@@ -602,7 +637,7 @@ func open_treasure() -> Dictionary:
 		var w := roll_weapon()
 		run.items.append(w)
 		reward["weapon"] = w
-	run.resolved = true
+	_room_done()
 	run.last_reward = reward
 	save_game()
 	return reward
@@ -612,7 +647,7 @@ func use_shrine() -> Dictionary:
 		var mx: float = hero_stats(hid)["max_hp"]
 		var cur := float(run.hp[hid])
 		run.hp[hid] = maxf(mx * 0.3, minf(mx, cur + mx * 0.35))
-	run.resolved = true
+	_room_done()
 	run.last_reward = {"shrine": true}
 	save_game()
 	return run.last_reward

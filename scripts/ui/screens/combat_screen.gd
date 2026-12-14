@@ -4,8 +4,7 @@ extends Screen
 var combat: Combat
 var kind := "fight"
 var views := {}            # Combat.Unit -> UnitView
-var enemy_slots: Array = []   # 4 Platzhalter (0/1 vorne, 2/3 hinten)
-var hero_slots: Array = []
+var stage: Stage
 var selected: Combat.Unit = null
 var pending := ""
 var busy := false
@@ -18,6 +17,9 @@ var fx_layer: Control
 var sfx_words: PackedStringArray
 
 
+func _init() -> void:
+	scrollable = false
+
 func build() -> void:
 	kind = String(params.get("kind", "fight"))
 	combat = Game.create_combat(kind)
@@ -26,52 +28,37 @@ func build() -> void:
 	root.add_theme_constant_override("separation", 6)
 	root.add_child(RunHeader.new())
 
-	# Gegner: hintere Reihe oben, vordere Reihe unten
-	var erows := UIKit.vbox(6)
-	root.add_child(erows)
-	var eback := _row()
-	var efront := _row()
-	erows.add_child(eback)
-	erows.add_child(efront)
-	enemy_slots = [efront.get_child(0), efront.get_child(1), eback.get_child(0), eback.get_child(1)]
-
-	var vs := UIKit.label(tr("VS_LINE"), 16, accent)
-	root.add_child(vs)
-
-	# Helden: vordere Reihe oben (nah am Feind), hintere unten
-	var hrows := UIKit.vbox(6)
-	root.add_child(hrows)
-	var hfront := _row()
-	var hback := _row()
-	hrows.add_child(hfront)
-	hrows.add_child(hback)
-	hero_slots = [hfront.get_child(0), hfront.get_child(1), hback.get_child(0), hback.get_child(1)]
-
+	# Kampfbühne in Seitenansicht: Helden links, Gegner rechts
+	stage = Stage.new(accent)
+	stage.custom_minimum_size = Vector2(0, 380)
+	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(stage)
 	for u in combat.enemies:
-		_add_view(u, enemy_slots[u.slot])
+		_add_view(u)
 	for u in combat.heroes:
-		_add_view(u, hero_slots[u.slot])
+		_add_view(u)
+	stage.resized.connect(_layout_units)
 
-	info = UIKit.label("", 19, UIKit.BONE)
-	info.custom_minimum_size = Vector2(0, 46)
+	info = UIKit.label("", 17, UIKit.BONE)
+	info.custom_minimum_size = Vector2(0, 24)
 	root.add_child(info)
 
-	ability_grid = GridContainer.new()
-	ability_grid.columns = 2
-	ability_grid.add_theme_constant_override("h_separation", 8)
-	ability_grid.add_theme_constant_override("v_separation", 8)
-	root.add_child(ability_grid)
-
+	# Aktionsleiste (Querformat): Energie | 4 Fähigkeiten | Tauschen | Zug beenden
 	var bottom := UIKit.hbox(8)
 	root.add_child(bottom)
-	energy_lbl = UIKit.label("", 28, UIKit.GOLD)
-	energy_lbl.custom_minimum_size = Vector2(150, 0)
+	energy_lbl = UIKit.label("", 24, UIKit.GOLD)
+	energy_lbl.custom_minimum_size = Vector2(130, 0)
 	bottom.add_child(energy_lbl)
-	swap_btn = UIKit.button(tr("BTN_SWAP"), _on_swap, 20, 64)
-	swap_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ability_grid = GridContainer.new()
+	ability_grid.columns = 4
+	ability_grid.add_theme_constant_override("h_separation", 8)
+	ability_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bottom.add_child(ability_grid)
+	swap_btn = UIKit.button(tr("BTN_SWAP"), _on_swap, 17, 60)
+	swap_btn.custom_minimum_size.x = 150
 	bottom.add_child(swap_btn)
-	end_btn = UIKit.accent_button(tr("BTN_END_TURN"), _on_end_turn, accent, 22, 64)
-	end_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	end_btn = UIKit.accent_button(tr("BTN_END_TURN"), _on_end_turn, accent, 19, 60)
+	end_btn.custom_minimum_size.x = 170
 	bottom.add_child(end_btn)
 
 	fx_layer = Control.new()
@@ -84,22 +71,34 @@ func build() -> void:
 	if kind == "boss":
 		_banner(tr("BOSS_BANNER"), UIKit.RED)
 
-func _row() -> HBoxContainer:
-	var h := UIKit.hbox(10)
-	h.alignment = BoxContainer.ALIGNMENT_CENTER
-	for i in 2:
-		var holder := CenterContainer.new()
-		holder.custom_minimum_size = Vector2(300, 0)
-		h.add_child(holder)
-	return h
-
-func _add_view(u: Combat.Unit, holder: Control) -> void:
+func _add_view(u: Combat.Unit) -> void:
 	var v := UnitView.new(u)
-	v.custom_minimum_size = Vector2(290, 0)
 	v.tapped.connect(_on_unit_tapped)
-	holder.add_child(v)
+	stage.add_child(v)
 	views[u] = v
 
+## Position einer Einheit im Raum. Slots 0/1 = vorne (zur Mitte), 2/3 = hinten (zum Rand).
+## Spur 0 steht weiter hinten im Raum (höher), Spur 1 vorne (tiefer, etwas zur Mitte versetzt).
+func _slot_pos(u: Combat.Unit) -> Vector2:
+	var w := stage.size.x
+	var h := stage.size.y
+	var front := u.slot < 2
+	var lane := u.slot % 2
+	var fx := 0.31 if front else 0.13
+	fx += 0.04 * lane
+	if not u.is_hero:
+		fx = 1.0 - fx
+	var feet_y := h * (0.50 if lane == 0 else 0.86)
+	return Vector2(floor(w * fx - UnitView.W / 2.0), floor(feet_y - UnitView.FEET))
+
+func _layout_units(animated := false) -> void:
+	for u in views.keys():
+		var v: UnitView = views[u]
+		var p := _slot_pos(u)
+		if animated:
+			create_tween().tween_property(v, "position", p, 0.2)
+		else:
+			v.position = p
 
 # --- Anzeige ------------------------------------------------------------------------
 func refresh() -> void:
@@ -115,11 +114,11 @@ func refresh() -> void:
 		for ab_id in selected.abilities:
 			var ab: Dictionary = Defs.ABILITIES[ab_id]
 			var reason := combat.can_use(selected, ab_id)
-			var txt := "%s  [%d]" % [tr(ab["name"]), int(ab["cost"])]
+			var txt := "%s [%d]" % [tr(ab["name"]), int(ab["cost"])]
 			var cd := int(selected.cooldowns.get(ab_id, 0))
 			if cd > 0:
 				txt += "  (" + str(cd) + ")"
-			var b := UIKit.button(txt, func(): _on_ability(ab_id), 20, 62)
+			var b := UIKit.button(txt, func(): _on_ability(ab_id), 16, 60)
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.disabled = reason != "" or busy
 			if pending == ab_id:
@@ -131,12 +130,7 @@ func refresh() -> void:
 		info.text = tr("HINT_PICK_ABILITY") % [tr(selected.name_key)]
 
 func _reposition_heroes() -> void:
-	for u in combat.heroes:
-		var v: UnitView = views[u]
-		var holder: Control = hero_slots[u.slot]
-		if v.get_parent() != holder:
-			v.get_parent().remove_child(v)
-			holder.add_child(v)
+	_layout_units(true)
 
 func _auto_select() -> void:
 	if selected and selected.alive() and selected.st["stun"] == 0:
@@ -227,16 +221,29 @@ func _on_end_turn() -> void:
 
 
 # --- Effekte ----------------------------------------------------------------------------
+const RANGED := {"mage": Color("ef7d57"), "ranger": Color("f4f4f4"), "cleric": Color("ffcd75"), "gambler": Color("ffcd75"), "cultist": Color("b13e53"), "plague": Color("a7f070"), "boss_crown": Color("b13e53")}
+
 func _play(evs: Array) -> void:
 	var big_hit := false
+	var shooter: Combat.Unit = null
+	var shots := 0
 	for e in evs:
 		var u: Combat.Unit = e["unit"]
 		if u == null or not views.has(u):
 			continue
 		var v: UnitView = views[u]
 		match e["kind"]:
+			"ability":
+				shooter = u
+				shots = 0
+				if not RANGED.has(u.shape):
+					v.fig.lunge()
 			"dmg":
-				v.fig.hit()
+				if shooter and shooter != u and shooter.is_hero != u.is_hero and RANGED.has(shooter.shape) and views.has(shooter) and shots < 4:
+					_projectile(views[shooter], v, shooter.shape, shots * 0.06)
+					shots += 1
+				else:
+					v.fig.hit()
 				var crit: bool = e.get("crit", false)
 				_pop(v, "-" + Fmt.num(e["amount"]), UIKit.RED, 34 if crit else 28)
 				if crit or (u.is_hero and e["amount"] > u.max_hp * 0.25):
@@ -263,12 +270,68 @@ func _play(evs: Array) -> void:
 			"death":
 				_pop(v, tr("TXT_DEATH"), UIKit.RED, 34, Vector2(0, -30))
 			"enemy_act":
-				_pop(v, tr(e["text"]), u.accent, 24, Vector2(0, -60))
+				shooter = u
+				shots = 0
+				if not RANGED.has(u.shape):
+					v.fig.lunge()
+				_pop(v, tr(e["text"]), UIKit.ORANGE, 22, Vector2(0, -70))
 	if big_hit:
 		_shake()
 
+## Pixel-Geschoss vom Schützen zum Ziel; Treffer-Blitz beim Einschlag.
+func _projectile(from: UnitView, to: UnitView, shape: String, delay: float) -> void:
+	var col: Color = RANGED[shape]
+	var b := Bolt.new()
+	b.col = col
+	b.arrow = shape == "ranger"
+	b.dir = 1.0 if from.unit.is_hero else -1.0
+	fx_layer.add_child(b)
+	var off := fx_layer.global_position
+	var a := from.global_position - off + Vector2(UnitView.W / 2.0 + 30.0 * b.dir, UnitView.FEET - 56)
+	var z := to.global_position - off + Vector2(UnitView.W / 2.0, UnitView.FEET - 50)
+	b.position = a
+	b.modulate.a = 0.0
+	var tw := b.create_tween()
+	tw.tween_interval(delay)
+	tw.tween_property(b, "modulate:a", 1.0, 0.01)
+	tw.tween_property(b, "position", z, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func():
+		if is_instance_valid(to):
+			to.fig.hit()
+		b.burst())
+	tw.tween_interval(0.18)
+	tw.tween_callback(b.queue_free)
+
+class Bolt extends Control:
+	var col := Color.WHITE
+	var arrow := false
+	var dir := 1.0
+	var boom := false
+	func burst() -> void:
+		boom = true
+		queue_redraw()
+	func _draw() -> void:
+		var p := 4.0
+		if boom:
+			for o in [Vector2(-3, -1), Vector2(2, -2), Vector2(-1, 2), Vector2(3, 1), Vector2(0, 0)]:
+				draw_rect(Rect2(o * p * 2.0 - Vector2(p, p), Vector2(p * 2, p * 2)), col)
+			draw_rect(Rect2(-p, -p, p * 2, p * 2), Color.WHITE)
+			return
+		if arrow:
+			draw_rect(Rect2(-6 * p * dir if dir > 0 else 0, -p * 0.5, 6 * p, p), Color("8a5a3c"))
+			draw_rect(Rect2(0 if dir > 0 else -2 * p, -p, 2 * p, 2 * p), Color("f4f4f4"))
+			draw_rect(Rect2((-7 * p) * dir - (p if dir < 0 else 0), -p * 1.5, p, 3 * p), Color("94b0c2"))
+			return
+		# Feuerball mit Schweif
+		for i in 3:
+			var s := (3 - i) * p * 0.8
+			draw_rect(Rect2(Vector2(-dir * (i + 1) * p * 2.5 - s / 2.0, -s / 2.0), Vector2(s, s)), Color(col.r, col.g, col.b, 0.6 - i * 0.18))
+		draw_rect(Rect2(-p * 2, -p * 2, p * 4, p * 4), col)
+		draw_rect(Rect2(-p, -p, p * 2, p * 2), Color("ffcd75") if col != Color("ffcd75") else Color.WHITE)
+
 func _pop(v: Control, text: String, col: Color, size := 26, offset := Vector2.ZERO) -> void:
 	var l := UIKit.label(text, size, col)
+	l.add_theme_font_override("font", UIKit.pixel_font())
 	l.add_theme_constant_override("outline_size", 10)
 	l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	fx_layer.add_child(l)
@@ -289,8 +352,8 @@ func _banner(text: String, col: Color) -> void:
 	l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	fx_layer.add_child(l)
 	l.set_anchors_preset(Control.PRESET_CENTER)
-	l.position = Vector2(0, 520)
-	l.size = Vector2(720, 100)
+	l.position = Vector2(0, size.y * 0.35)
+	l.size = Vector2(size.x, 100)
 	l.rotation = -0.06
 	var tw := l.create_tween()
 	tw.tween_interval(1.0)
@@ -319,7 +382,7 @@ func _check_result() -> void:
 	await get_tree().create_timer(1.3).timeout
 	if won:
 		Game.on_combat_won(kind, combat)
-		go("decision")
+		go("floor")
 	else:
 		var s := Game.end_run(true)
 		go("run_end", s)

@@ -1,0 +1,21 @@
+class_name RewardBox
+extends RefCounted
+## Ergebnis eines Raums (Beute, Waffe, Level-Ups, neue Helden) als Zeilen in einer vbox.
+
+static func fill(rv: VBoxContainer, rw: Dictionary, empty_key := "ROOM_DONE", fs := 24) -> void:
+	var t := func(k: String) -> String: return TranslationServer.translate(k)
+	if rw.get("shrine", false):
+		rv.add_child(UIKit.label(t.call("SHRINE_DONE"), fs, UIKit.BLUE))
+	elif rw.has("gold"):
+		rv.add_child(UIKit.label(t.call("LOOT_GOLD") % [Fmt.num(float(rw["gold"]))], fs + 2, UIKit.GOLD))
+	else:
+		rv.add_child(UIKit.label(t.call(empty_key), fs, UIKit.GREY))
+	var w: Dictionary = rw.get("weapon", {})
+	if not w.is_empty():
+		rv.add_child(UIKit.label(t.call("LOOT_WEAPON") % [Game.weapon_name(w)], fs - 2, Defs.RARITY_COLORS[int(w["rarity"])]))
+	for hid in rw.get("levels", []):
+		rv.add_child(UIKit.label(t.call("LEVEL_UP") % [t.call(Defs.hero_def(hid)["name"])], fs - 2, UIKit.GREEN))
+	if rw.has("hero"):
+		rv.add_child(UIKit.label(t.call("NEW_HERO") % [t.call(Defs.hero_def(rw["hero"])["name"])], fs, UIKit.GOLD))
+	if rw.get("unlocked", false):
+		rv.add_child(UIKit.label(t.call("DUNGEON_UNLOCKED"), fs, UIKit.RED))

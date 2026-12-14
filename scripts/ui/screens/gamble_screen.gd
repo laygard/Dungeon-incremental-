@@ -35,7 +35,7 @@ func build() -> void:
 	area.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(area)
 	_menu()
-	root.add_child(UIKit.button(tr("BTN_LEAVE_TABLE"), func(): go("decision"), 24, 72))
+	root.add_child(UIKit.button(tr("BTN_LEAVE_TABLE"), func(): go("floor" if room else "decision"), 24, 72))
 	_update()
 
 func stake() -> float:

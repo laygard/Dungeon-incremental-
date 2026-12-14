@@ -1,66 +1,158 @@
 class_name UIKit
 extends RefCounted
-## Comic-Noir-Theme und kleine UI-Bausteine (alles im Code, keine Bilddateien nötig).
+## Modernes Mobile-Theme: abgerundete 3D-Buttons mit Lippe, weiche Schatten, Karten.
+## Pixel-Art bleibt für Figuren/Welt; die Bedienelemente sind glatt und „saftig“.
 
-const BG := Color(0.05, 0.05, 0.06)
-const PANEL := Color(0.09, 0.09, 0.10)
-const INK := Color(0.0, 0.0, 0.0)
-const BONE := Color(0.91, 0.89, 0.82)
-const GREY := Color(0.50, 0.50, 0.52)
-const DIM := Color(0.30, 0.30, 0.32)
-const RED := Color(0.75, 0.14, 0.17)
-const GOLD := Color(0.90, 0.70, 0.22)
-const GREEN := Color(0.45, 0.70, 0.28)
-const BLUE := Color(0.35, 0.60, 0.90)
+## Palette: Sweetie 16 (GrafxKid) – stimmig mit den Pixel-Sprites.
+const BG := Color("1a1c2c")
+const PANEL := Color("262b44")
+const INK := Color("1a1c2c")
+const BONE := Color("f4f4f4")
+const GREY := Color("94b0c2")
+const DIM := Color("566c86")
+const RED := Color("b13e53")
+const GOLD := Color("ffcd75")
+const GREEN := Color("38b764")
+const LIME := Color("a7f070")
+const BLUE := Color("41a6f6")
+const ORANGE := Color("ef7d57")
+const PURPLE := Color("5d275d")
+const NAVY := Color("29366f")
+
+const FRAME := Color("8b7355")      # Bronze-/Holzrahmen neutraler Buttons
+const FACE := Color("3d372f")       # dunkle Fläche neutraler Buttons
+
+static var _font: Font = null
+static var _font_black: Font = null
+static var _pixel: Font = null
+
+## UI-Schrift: Nunito ExtraBold (OFL) – klar, rund, modern.
+static func font() -> Font:
+	if _font == null:
+		_font = _nunito(800)
+	return _font
+
+## Für große Titel.
+static func font_black() -> Font:
+	if _font_black == null:
+		_font_black = _nunito(950)
+	return _font_black
+
+## Pixel-Schrift für Treffer-Zahlen & Spielwelt.
+static func pixel_font() -> Font:
+	if _pixel == null:
+		_pixel = load("res://assets/fonts/PixelifySans.ttf")
+	return _pixel
+
+static func _nunito(weight: int) -> Font:
+	var fv := FontVariation.new()
+	fv.base_font = load("res://assets/fonts/Nunito.ttf")
+	var tag := TextServerManager.get_primary_interface().name_to_tag("wght")
+	fv.variation_opentype = {tag: weight}
+	return fv
 
 
+
+## Karte/Panel: abgerundet, weicher Schatten, feiner Rand.
 static func box(bg: Color, border: Color, bw := 3, shadow := 6, pad := 12) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
 	sb.border_color = border
-	sb.set_border_width_all(bw)
-	sb.set_corner_radius_all(2)
-	sb.shadow_color = Color(0, 0, 0, 0.9)
-	sb.shadow_size = 0
-	sb.shadow_offset = Vector2(shadow, shadow)
-	if shadow > 0:
-		sb.shadow_size = 1
+	sb.set_border_width_all(mini(bw, 2))
+	sb.set_corner_radius_all(14)
+	sb.anti_aliasing = true
+	sb.shadow_color = Color(0, 0, 0, 0.35)
+	sb.shadow_size = 8 if shadow > 0 else 0
+	sb.shadow_offset = Vector2(0, 4)
 	sb.set_content_margin_all(pad)
 	return sb
 
+## 3D-Button: Fläche + Rahmen, unten dickere Lippe. pressed → Lippe flach, Text sinkt ein.
+static func btn_box(face: Color, pressed := false, pad := 12, frame := Color(0, 0, 0, 0)) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = face
+	sb.border_color = frame if frame.a > 0.0 else face.darkened(0.45)
+	sb.set_border_width_all(3)
+	sb.border_width_bottom = 4 if pressed else 9
+	sb.set_corner_radius_all(10)
+	sb.anti_aliasing = true
+	sb.shadow_color = Color(0, 0, 0, 0.30 if not pressed else 0.15)
+	sb.shadow_size = 6 if not pressed else 2
+	sb.shadow_offset = Vector2(0, 4 if not pressed else 1)
+	sb.set_content_margin_all(pad)
+	sb.content_margin_top = pad + (5 if pressed else 0)
+	sb.content_margin_bottom = pad - (5 if pressed else 0)
+	return sb
+
+## Button-Farben setzen (normal/hover/pressed/disabled) – Text dunkel auf hellen Flächen.
+static func paint_button(b: Button, face: Color) -> void:
+	b.add_theme_stylebox_override("normal", btn_box(face))
+	b.add_theme_stylebox_override("hover", btn_box(face.lightened(0.10)))
+	b.add_theme_stylebox_override("pressed", btn_box(face.darkened(0.08), true))
+	b.add_theme_stylebox_override("disabled", btn_box(face.darkened(0.6)))
+	if face.get_luminance() > 0.62:
+		for k in ["font_color", "font_hover_color", "font_pressed_color"]:
+			b.add_theme_color_override(k, INK)
+		b.add_theme_constant_override("outline_size", 0)
+
 static func build_theme() -> Theme:
 	var t := Theme.new()
+	t.default_font = font()
 	t.default_font_size = 26
 	# Label
 	t.set_color("font_color", "Label", BONE)
 	t.set_color("font_outline_color", "Label", INK)
-	t.set_constant("outline_size", "Label", 6)
-	# Button – Comic-Panel
-	t.set_stylebox("normal", "Button", box(PANEL, BONE, 3, 6, 14))
-	t.set_stylebox("hover", "Button", box(Color(0.14, 0.14, 0.15), BONE, 3, 6, 14))
-	t.set_stylebox("pressed", "Button", box(Color(0.2, 0.06, 0.07), RED, 3, 2, 14))
-	t.set_stylebox("disabled", "Button", box(Color(0.07, 0.07, 0.08), DIM, 3, 0, 14))
+	t.set_constant("outline_size", "Label", 4)
+	# Button – gerahmt, 3D mit Lippe
+	t.set_stylebox("normal", "Button", btn_box(FACE, false, 12, FRAME))
+	t.set_stylebox("hover", "Button", btn_box(FACE.lightened(0.08), false, 12, FRAME.lightened(0.1)))
+	t.set_stylebox("pressed", "Button", btn_box(FACE.darkened(0.1), true, 12, FRAME))
+	t.set_stylebox("disabled", "Button", btn_box(Color("24221f"), false, 12, Color("4a4034")))
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	t.set_color("font_color", "Button", BONE)
 	t.set_color("font_hover_color", "Button", Color.WHITE)
 	t.set_color("font_pressed_color", "Button", Color.WHITE)
 	t.set_color("font_disabled_color", "Button", DIM)
-	t.set_color("font_outline_color", "Button", INK)
-	t.set_constant("outline_size", "Button", 4)
+	t.set_color("font_outline_color", "Button", Color(0.06, 0.06, 0.12, 0.9))
+	t.set_constant("outline_size", "Button", 6)
 	t.set_font_size("font_size", "Button", 26)
-	# Panel
-	t.set_stylebox("panel", "PanelContainer", box(PANEL, BONE, 3, 6, 12))
-	# ProgressBar
-	var pb_bg := box(INK, BONE, 2, 0, 0)
-	var pb_fill := box(RED, INK, 0, 0, 0)
+	# Panel / Karte
+	t.set_stylebox("panel", "PanelContainer", box(Color(0.06, 0.07, 0.11, 0.82), Color(1, 1, 1, 0.10), 1, 6, 14))
+	# ProgressBar – abgerundet
+	var pb_bg := StyleBoxFlat.new()
+	pb_bg.bg_color = Color(0.04, 0.04, 0.08, 0.8)
+	pb_bg.set_corner_radius_all(6)
+	var pb_fill := StyleBoxFlat.new()
+	pb_fill.bg_color = RED
+	pb_fill.set_corner_radius_all(6)
 	t.set_stylebox("background", "ProgressBar", pb_bg)
 	t.set_stylebox("fill", "ProgressBar", pb_fill)
 	t.set_color("font_color", "ProgressBar", BONE)
 	t.set_font_size("font_size", "ProgressBar", 16)
-	# Slider
-	t.set_stylebox("slider", "HSlider", box(INK, BONE, 2, 0, 4))
-	t.set_stylebox("grabber_area", "HSlider", box(GOLD, INK, 0, 0, 4))
-	t.set_stylebox("grabber_area_highlight", "HSlider", box(GOLD, INK, 0, 0, 4))
+	# Slider – Pille + runder Griff
+	var sl := StyleBoxFlat.new()
+	sl.bg_color = Color(0.04, 0.04, 0.08, 0.8)
+	sl.set_corner_radius_all(8)
+	sl.content_margin_top = 6
+	sl.content_margin_bottom = 6
+	var gr := StyleBoxFlat.new()
+	gr.bg_color = GOLD
+	gr.set_corner_radius_all(8)
+	gr.content_margin_top = 6
+	gr.content_margin_bottom = 6
+	t.set_stylebox("slider", "HSlider", sl)
+	t.set_stylebox("grabber_area", "HSlider", gr)
+	t.set_stylebox("grabber_area_highlight", "HSlider", gr)
+	var knob := Image.create(28, 28, false, Image.FORMAT_RGBA8)
+	knob.fill(Color(0, 0, 0, 0))
+	for y in 28:
+		for x in 28:
+			var d := Vector2(x - 13.5, y - 13.5).length()
+			if d < 13.5:
+				knob.set_pixel(x, y, BONE if d < 11.0 else GOLD.darkened(0.3))
+	var kt := ImageTexture.create_from_image(knob)
+	t.set_icon("grabber", "HSlider", kt)
+	t.set_icon("grabber_highlight", "HSlider", kt)
 	# Scroll
 	t.set_stylebox("panel", "ScrollContainer", StyleBoxEmpty.new())
 	return t
@@ -77,7 +169,8 @@ static func label(text: String, size := 26, color := BONE, align := HORIZONTAL_A
 
 static func title(text: String, color := RED, size := 56) -> Label:
 	var l := label(text, size, color)
-	l.add_theme_constant_override("outline_size", 12)
+	l.add_theme_font_override("font", font_black())
+	l.add_theme_constant_override("outline_size", 8)
 	return l
 
 static func button(text: String, cb: Callable, size := 26, min_h := 72) -> Button:
@@ -87,17 +180,28 @@ static func button(text: String, cb: Callable, size := 26, min_h := 72) -> Butto
 	b.add_theme_font_size_override("font_size", size)
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b.pressed.connect(cb)
+	juice(b)
 	return b
+
+## Drück-Feedback: kurz einfedern, beim Loslassen leicht überschwingen.
+static func juice(b: Control) -> void:
+	b.resized.connect(func(): b.pivot_offset = b.size / 2.0)
+	b.button_down.connect(func():
+		b.create_tween().tween_property(b, "scale", Vector2(0.96, 0.96), 0.05))
+	b.button_up.connect(func():
+		var tw := b.create_tween()
+		tw.tween_property(b, "scale", Vector2(1.03, 1.03), 0.07)
+		tw.tween_property(b, "scale", Vector2.ONE, 0.08))
 
 static func accent_button(text: String, cb: Callable, accent: Color, size := 28, min_h := 84) -> Button:
 	var b := button(text, cb, size, min_h)
-	b.add_theme_stylebox_override("normal", box(Color(accent.r * 0.35, accent.g * 0.35, accent.b * 0.35), accent, 4, 7, 14))
-	b.add_theme_stylebox_override("hover", box(Color(accent.r * 0.5, accent.g * 0.5, accent.b * 0.5), accent, 4, 7, 14))
+	paint_button(b, accent)
 	return b
 
 static func panel(border := BONE, bg := PANEL, pad := 14) -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", box(bg, border, 3, 6, pad))
+	var sb := box(Color(0.06, 0.07, 0.11, 0.82) if bg == PANEL else bg, Color(border.r, border.g, border.b, 0.55), 2, 6, pad)
+	p.add_theme_stylebox_override("panel", sb)
 	return p
 
 static func spacer(h := 16) -> Control:
@@ -122,6 +226,9 @@ static func bar(value: float, max_value: float, fill: Color, h := 18) -> Progres
 	p.value = value
 	p.show_percentage = false
 	p.custom_minimum_size = Vector2(0, h)
-	p.add_theme_stylebox_override("fill", box(fill, INK, 0, 0, 0))
+	var f := StyleBoxFlat.new()
+	f.bg_color = fill
+	f.set_corner_radius_all(6)
+	p.add_theme_stylebox_override("fill", f)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return p

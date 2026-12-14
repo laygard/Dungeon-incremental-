@@ -15,21 +15,7 @@ func build() -> void:
 	root.add_child(res)
 	var rv := UIKit.vbox(4)
 	res.add_child(rv)
-	if rw.get("shrine", false):
-		rv.add_child(UIKit.label(tr("SHRINE_DONE"), 24, UIKit.BLUE))
-	elif rw.has("gold"):
-		rv.add_child(UIKit.label(tr("LOOT_GOLD") % [Fmt.num(float(rw["gold"]))], 26, UIKit.GOLD))
-	else:
-		rv.add_child(UIKit.label(tr("ROOM_DONE"), 24, UIKit.GREY))
-	var w: Dictionary = rw.get("weapon", {})
-	if not w.is_empty():
-		rv.add_child(UIKit.label(tr("LOOT_WEAPON") % [Game.weapon_name(w)], 22, Defs.RARITY_COLORS[int(w["rarity"])]))
-	for hid in rw.get("levels", []):
-		rv.add_child(UIKit.label(tr("LEVEL_UP") % [tr(Defs.hero_def(hid)["name"])], 22, UIKit.GREEN))
-	if rw.has("hero"):
-		rv.add_child(UIKit.label(tr("NEW_HERO") % [tr(Defs.hero_def(rw["hero"])["name"])], 24, UIKit.GOLD))
-	if rw.get("unlocked", false):
-		rv.add_child(UIKit.label(tr("DUNGEON_UNLOCKED"), 24, UIKit.RED))
+	RewardBox.fill(rv, rw, "STAIRS_DONE")
 
 	# Lage
 	var pv := Game.next_floor_preview()

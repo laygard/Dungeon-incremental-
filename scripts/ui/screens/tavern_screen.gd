@@ -27,15 +27,15 @@ func build() -> void:
 			var lbl := UIKit.label("%d · %s  (%s, %s)" % [i + 1, tr(h["name"]), tr(Defs.CLASSES[h["class"]]["name"]), slot_name], 22, h["accent"], HORIZONTAL_ALIGNMENT_LEFT)
 			lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			row.add_child(lbl)
-			var up := UIKit.button("▲", func(): _move(hid, -1), 22, 56)
-			up.custom_minimum_size.x = 64
+			var up := UIKit.button(tr("BTN_UP"), func(): _move(hid, -1), 18, 56)
+			up.custom_minimum_size.x = 96
 			up.disabled = i == 0
 			row.add_child(up)
-			var down := UIKit.button("▼", func(): _move(hid, 1), 22, 56)
-			down.custom_minimum_size.x = 64
+			var down := UIKit.button(tr("BTN_DOWN"), func(): _move(hid, 1), 18, 56)
+			down.custom_minimum_size.x = 96
 			down.disabled = i >= party.size() - 1
 			row.add_child(down)
-			var rm := UIKit.button("✕", func(): _toggle(hid), 22, 56)
+			var rm := UIKit.button("×", func(): _toggle(hid), 26, 56)
 			rm.custom_minimum_size.x = 64
 			row.add_child(rm)
 		else:
