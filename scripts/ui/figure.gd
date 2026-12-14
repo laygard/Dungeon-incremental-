@@ -69,34 +69,90 @@ static func texture_for(shape: String, acc: Color, white := false) -> ImageTextu
 	if _cache.has(key):
 		return _cache[key]
 	var rows: Array = PixelSprites.SPRITES.get(shape, PixelSprites.SPRITES["tomb"])
-	var img := Image.create(16, 16, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
+	var src := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	src.fill(Color(0, 0, 0, 0))
 	for y in 16:
 		var row: String = rows[y]
 		for x in 16:
 			var ch := row[x]
 			if ch == ".":
 				continue
-			var col: Color = acc if ch == "a" else PAL.get(ch, Color.MAGENTA)
-			img.set_pixel(x, y, Color.WHITE if white else col)
+			src.set_pixel(x, y, acc if ch == "a" else PAL.get(ch, Color.MAGENTA))
+	var img := _refine(src)
+	if white:
+		for y in img.get_height():
+			for x in img.get_width():
+				if img.get_pixel(x, y).a > 0.0:
+					img.set_pixel(x, y, Color.WHITE)
 	var tex := ImageTexture.create_from_image(img)
 	_cache[key] = tex
 	return tex
 
+## Aus dem 16er-Sprite ein feineres 32er machen: Scale2x rundet Kanten ab, dann
+## Licht von oben links (Glanzkante) und Schatten unten rechts – wirkt plastischer.
+static func _refine(src: Image) -> Image:
+	var n := 16
+	var img := Image.create(n * 2, n * 2, false, Image.FORMAT_RGBA8)
+	var at := func(x: int, y: int) -> Color:
+		if x < 0 or y < 0 or x >= n or y >= n:
+			return Color(0, 0, 0, 0)
+		return src.get_pixel(x, y)
+	for y in n:
+		for x in n:
+			var p: Color = at.call(x, y)
+			var a: Color = at.call(x, y - 1)
+			var b: Color = at.call(x + 1, y)
+			var c: Color = at.call(x - 1, y)
+			var d: Color = at.call(x, y + 1)
+			var e0 := p
+			var e1 := p
+			var e2 := p
+			var e3 := p
+			if a != d and c != b:
+				if c == a: e0 = c
+				if a == b: e1 = b
+				if c == d: e2 = c
+				if d == b: e3 = b
+			img.set_pixel(x * 2, y * 2, e0)
+			img.set_pixel(x * 2 + 1, y * 2, e1)
+			img.set_pixel(x * 2, y * 2 + 1, e2)
+			img.set_pixel(x * 2 + 1, y * 2 + 1, e3)
+	# Schattierung
+	var m := n * 2
+	var out := img.duplicate()
+	var ink: Color = PAL["k"]
+	var hollow := func(x: int, y: int) -> bool:
+		if x < 0 or y < 0 or x >= m or y >= m:
+			return true
+		var q := img.get_pixel(x, y)
+		return q.a == 0.0 or q.is_equal_approx(ink)
+	for y in m:
+		for x in m:
+			var q := img.get_pixel(x, y)
+			if q.a == 0.0 or q.is_equal_approx(ink):
+				continue
+			if hollow.call(x, y - 1) or hollow.call(x - 1, y):
+				out.set_pixel(x, y, q.lightened(0.22))
+			elif hollow.call(x, y + 1) or hollow.call(x + 1, y):
+				out.set_pixel(x, y, q.darkened(0.25))
+	return out
 
 func _draw() -> void:
-	var scale_i := maxi(1, int(floor(minf(size.x, size.y) / 16.0)))
-	var px := 16.0 * scale_i
+	# Vergrößerung in halben Schritten (1, 1.5, 2 …), damit kleine Räume passen
+	var scale_i := maxf(1.0, floor(minf(size.x, size.y) / 16.0) / 2.0)
+	var px := 32.0 * scale_i
 	if flip:
 		# an der Mittelachse spiegeln → Figur schaut nach links
 		draw_set_transform(Vector2(size.x, 0), 0.0, Vector2(-1, 1))
 	var origin := Vector2(floor((size.x - px) / 2.0) + lunge_x, size.y - px)
 	# Bodenschatten (pixelig)
-	draw_rect(Rect2(origin + Vector2(scale_i * 3, px - scale_i), Vector2(scale_i * 10, scale_i)), Color(0, 0, 0, 0.45))
+	for k in 3:
+		var w := scale_i * (22 - k * 6)
+		draw_rect(Rect2(origin + Vector2((px - w) / 2.0, px - scale_i * (3 - k)), Vector2(w, scale_i * 2)), Color(0, 0, 0, 0.18 + k * 0.08))
 	if dead:
 		draw_texture_rect(texture_for("tomb", accent), Rect2(origin, Vector2(px, px)), false, Color(1, 1, 1, 0.85))
 		return
-	var bob := Vector2(0, -scale_i * _bob) if animate else Vector2.ZERO
+	var bob := Vector2(0, -scale_i * 2 * _bob) if animate else Vector2.ZERO
 	var rect := Rect2(origin + bob, Vector2(px, px))
 	draw_texture_rect(texture_for(kind, accent), rect, false)
 	if flash > 0.0:

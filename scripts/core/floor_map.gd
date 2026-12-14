@@ -16,6 +16,9 @@ const SIZES := [
 ]
 
 ## Ungefähre Raumzahl je Level einer Größe (für das Auftragsbrett).
+## Raum-Stile: 0 Gruft, 1 Moos, 2 Teppich, 3 Gebeine, 4 Pfützen, 5 Bibliothek, 6 Ritual
+const LOOKS := 7
+
 static func rooms_for(size_i: int) -> int:
 	var sz: Dictionary = SIZES[clampi(size_i, 0, SIZES.size() - 1)]
 	return int(round((sz["path"][0] + sz["path"][1] + sz["side"][0] + sz["side"][1]) / 2.0))
@@ -51,7 +54,9 @@ static func generate(rng: RandomNumberGenerator, boss: bool, weights: Dictionary
 			t = "stairs"
 		elif i == path.size() - 2:
 			t = "boss" if boss else "fight"
-		rooms.append({"x": c.x, "y": c.y, "t": t, "done": i == 0, "seen": i <= 1})
+		# Inhalt bleibt verborgen, bis man den Raum betritt – nur Treppe und Wächter sieht man von weitem
+		rooms.append({"x": c.x, "y": c.y, "t": t, "done": i == 0, "seen": i <= 1,
+			"known": i == 0 or i >= path.size() - 2, "look": 0 if i == 0 else rng.randi() % LOOKS})
 		idx[c] = i
 		if i > 0:
 			links.append([i - 1, i])
@@ -69,7 +74,7 @@ static func generate(rng: RandomNumberGenerator, boss: bool, weights: Dictionary
 		if nc.x < 0 or nc.x >= cols or nc.y < 0 or nc.y >= rows or idx.has(nc):
 			continue
 		var t: String = types.pop_back()
-		rooms.append({"x": nc.x, "y": nc.y, "t": t, "done": false, "seen": host == 0})
+		rooms.append({"x": nc.x, "y": nc.y, "t": t, "done": false, "seen": host == 0, "known": false, "look": rng.randi() % LOOKS})
 		idx[nc] = rooms.size() - 1
 		links.append([host, rooms.size() - 1])
 	# Leere Gangräume auf dem Hauptweg: ab und zu ein Häufchen Münzen
@@ -109,6 +114,8 @@ static func normalize(m: Dictionary) -> Dictionary:
 		r["y"] = int(r["y"])
 		r["done"] = bool(r["done"])
 		r["seen"] = bool(r["seen"])
+		r["known"] = bool(r.get("known", true))
+		r["look"] = int(r.get("look", (int(r["x"]) * 7 + int(r["y"]) * 3) % LOOKS))
 	var links: Array = []
 	for l in m["links"]:
 		links.append([int(l[0]), int(l[1])])
@@ -160,6 +167,7 @@ static func find_path(m: Dictionary, from: int, to: int) -> Array:
 static func enter(m: Dictionary, i: int) -> void:
 	m["pos"] = i
 	m["rooms"][i]["seen"] = true
+	m["rooms"][i]["known"] = true
 	for n in neighbors(m, i):
 		m["rooms"][n]["seen"] = true
 

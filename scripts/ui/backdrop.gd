@@ -27,7 +27,75 @@ func _ready() -> void:
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	if _tex == null:
 		_tex = wall_texture()
-	resized.connect(queue_redraw)
+	resized.connect(_on_resized)
+	# Stimmung: zwei Lichtschimmer, Nebel, schwebender Staub, dunkle Ränder
+	_shafts = Shafts.new()
+	_shafts.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_shafts)
+	var fog := FX.Fog.new()
+	fog.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fog.strength = 0.07
+	add_child(fog)
+	_fog = fog
+	_motes = FX.motes("dust", Vector2(1280, 720), Color("b8a6ff"), 28)
+	add_child(_motes)
+	var vig := TextureRect.new()
+	vig.texture = vignette()
+	vig.stretch_mode = TextureRect.STRETCH_SCALE
+	vig.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vig.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(vig)
+	set_fx.call_deferred(Game.data.get("fx", true))
+
+var _motes: CPUParticles2D
+var _shafts: Control
+var _fog: Control
+
+func set_fx(on: bool) -> void:
+	for n in [_motes, _shafts, _fog]:
+		if n:
+			n.visible = on
+			n.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
+
+func _on_resized() -> void:
+	if _motes:
+		_motes.emission_rect_extents = size / 2.0
+		_motes.position = size / 2.0
+	queue_redraw()
+
+static var _vig: GradientTexture2D = null
+static func vignette() -> GradientTexture2D:
+	if _vig == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(0, 0, 0, 0))
+		g.set_color(1, Color(0.02, 0.01, 0.05, 0.78))
+		g.add_point(0.55, Color(0, 0, 0, 0.0))
+		_vig = GradientTexture2D.new()
+		_vig.gradient = g
+		_vig.fill = GradientTexture2D.FILL_RADIAL
+		_vig.fill_from = Vector2(0.5, 0.45)
+		_vig.fill_to = Vector2(1.05, 0.45)
+		_vig.width = 256
+		_vig.height = 256
+	return _vig
+
+## Zwei schräge, langsam pulsierende Lichtschimmer von oben (additiv).
+class Shafts extends Control:
+	var _t := 0.0
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		material = FX.add_material()
+	func _process(d: float) -> void:
+		_t += d
+		queue_redraw()
+	func _draw() -> void:
+		var tex := FX.glow()
+		for k in 2:
+			var cx := size.x * (0.28 if k == 0 else 0.74)
+			var a := 0.05 + 0.025 * sin(_t * 0.7 + k * 2.1)
+			var col := Color("8a7bd6") if k == 0 else Color("41a6f6")
+			draw_texture_rect(tex, Rect2(Vector2(cx - size.x * 0.35, -size.y * 0.55), Vector2(size.x * 0.7, size.y * 1.1)), false, Color(col, a))
 
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(SCALE, SCALE))

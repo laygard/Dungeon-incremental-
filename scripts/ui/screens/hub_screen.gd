@@ -3,63 +3,115 @@ extends Screen
 
 func _init() -> void:
 	nav_tab = "hub"
+	scrollable = false
 	nav_title = TranslationServer.translate("TOWN_T")
+
+var town: TownMap
+var sheet: Control = null
 
 func build() -> void:
 	var d: Dictionary = Game.data
-	# Kopf: Schuld + großer Abstiegs-Button
-	var top := UIKit.hbox(14)
-	root.add_child(top)
-	var dp := UIKit.panel(UIKit.RED)
-	dp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(dp)
-	var dv := UIKit.vbox(4)
-	dp.add_child(dv)
-	dv.add_child(UIKit.label(tr("DEBT_TITLE") % [int(d["debt_tier"])], 22, UIKit.RED))
-	dv.add_child(UIKit.bar(float(d["debt_paid"]), Game.debt_total(), UIKit.RED, 14))
-	var drow := UIKit.hbox(10)
-	dv.add_child(drow)
-	var dl := UIKit.label(Fmt.num(float(d["debt_paid"])) + " / " + Fmt.num(Game.debt_total()) + "   ·   " + tr("FAVOR") % [int(d["favor"]), int(d["favor"]) * 5], 17, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT)
-	dl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	drow.add_child(dl)
-	var pay := UIKit.button(tr("DEBT_PAY"), _pay, 17, 48)
-	pay.disabled = float(d["vault"]) <= 0.0
-	drow.add_child(pay)
-	dp.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var cta: Button
+	town = TownMap.new()
+	town.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var lead: String = d["party"][0] if not d["party"].is_empty() else "brakka"
+	var hd := Defs.hero_def(lead)
+	town.hero_shape = Defs.CLASSES[hd["class"]]["shape"]
+	town.hero_accent = hd["accent"]
+	root.add_child(town)
+	town.building_tapped.connect(_on_tapped)
+	# Namensschilder
+	for id in Defs.BUILDING_ORDER:
+		var lvl := Game.building_level(id)
+		var txt := tr(Defs.BUILDINGS[id]["name"]) + ("  " + str(lvl) if lvl > 0 else "  · " + tr("LOCKED"))
+		var col := UIKit.BONE if lvl > 0 else UIKit.GREY
+		if id == "tavern" and Game.expeditions_ready() > 0:
+			txt += "  !"
+			col = UIKit.GOLD
+		if id == "treasury" and lvl > 0 and Game.treasury_stored() >= 1.0:
+			txt += "  +" + Fmt.num(Game.treasury_stored())
+			col = UIKit.GOLD
+		town.add_plate(id, txt, col)
+	var cta_txt := tr("BTN_DESCEND")
 	if Game.run:
 		var dg: Dictionary = Defs.DUNGEONS[Game.run.dungeon]
-		cta = CryptGate.make(tr("BTN_RESUME"), tr("RESUME_INFO") % [tr(dg["name"]), Game.run.depth, Fmt.num(Game.run.bag)], func(): main.resume_run())
-	else:
-		cta = CryptGate.make(tr("BTN_DESCEND"), "", func(): go("dungeons"))
-	top.add_child(cta)
+		cta_txt = tr("BTN_RESUME") + " · " + tr(dg["name"]) + " " + str(Game.run.depth)
+	var cta := town.add_plate("crypt", cta_txt, UIKit.RED)
+	cta.add_theme_font_size_override("font_size", 22)
+	var csb := UIKit.box(Color("5a1f2e"), UIKit.RED, 2, 0, 10)
+	csb.set_corner_radius_all(10)
+	for st in ["normal", "hover", "pressed", "focus"]:
+		cta.add_theme_stylebox_override(st, csb)
+	cta.add_theme_color_override("font_color", Color.WHITE)
+	cta.add_theme_color_override("font_hover_color", Color.WHITE)
+	UIKit.juice(cta)
 
-	# Gebäude
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 14)
-	grid.add_theme_constant_override("v_separation", 14)
-	root.add_child(grid)
-	var cards := {}
-	for id in Defs.BUILDING_ORDER:
-		cards[id] = _building_card(id)
-		grid.add_child(cards[id])
-
-	var bottom := UIKit.hbox(10)
-	root.add_child(bottom)
-	var lang := UIKit.button(tr("BTN_LANG"), _toggle_lang, 18, 52)
-	bottom.add_child(lang)
-	bottom.add_child(UIKit.button(tr("BTN_TUT_RESET"), func():
-		Game.data["tut"] = {}
-		Game.data["tut_off"] = false
-		Game.save_game()
-		go("hub"), 18, 52))
-	var reset := UIKit.button(tr("BTN_RESET"), _reset, 18, 52)
-	bottom.add_child(reset)
+	# Schuld oben links, klein
+	var dp := UIKit.panel(UIKit.RED, Color(0.05, 0.04, 0.08, 0.88), 10)
+	dp.position = Vector2(6, 6)
+	dp.custom_minimum_size = Vector2(330, 0)
+	town.add_child(dp)
+	var dv := UIKit.vbox(4)
+	dp.add_child(dv)
+	dv.add_child(UIKit.label(tr("DEBT_TITLE") % [int(d["debt_tier"])], 18, UIKit.RED, HORIZONTAL_ALIGNMENT_LEFT))
+	dv.add_child(UIKit.bar(float(d["debt_paid"]), Game.debt_total(), UIKit.RED, 10))
+	var drow := UIKit.hbox(8)
+	dv.add_child(drow)
+	var dl := UIKit.label(Fmt.num(float(d["debt_paid"])) + " / " + Fmt.num(Game.debt_total()) + "\n" + tr("FAVOR") % [int(d["favor"]), int(d["favor"]) * 5], 16, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT)
+	dl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	drow.add_child(dl)
+	var pay := UIKit.button(tr("DEBT_PAY_SHORT"), _pay, 16, 54)
+	pay.disabled = float(d["vault"]) <= 0.0
+	drow.add_child(pay)
 	var runs := UIKit.label(tr("HUB_RUNS") % [int(d["runs"])], 16, UIKit.DIM, HORIZONTAL_ALIGNMENT_RIGHT)
-	runs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bottom.add_child(runs)
-	_tutorial(dp, cta, grid, cards)
+	runs.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	runs.position -= Vector2(220, 30)
+	runs.size = Vector2(210, 24)
+	town.add_child(runs)
+	if params.has("open"):
+		_on_tapped.call_deferred(String(params["open"]))
+	_tutorial.call_deferred(dp, cta, town, town.plates)
+
+func _on_tapped(id: String) -> void:
+	if id == "crypt":
+		if Game.run:
+			main.resume_run()
+		else:
+			go("dungeons")
+		return
+	_close_sheet()
+	town.selected = id
+	# Gebäudekarte als Blatt unten über der Stadt
+	var shade := Control.new()
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	shade.gui_input.connect(func(ev: InputEvent):
+		if (ev is InputEventMouseButton and ev.pressed) or (ev is InputEventScreenTouch and ev.pressed):
+			_close_sheet())
+	town.add_child(shade)
+	sheet = shade
+	var col := VBoxContainer.new()
+	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	col.alignment = BoxContainer.ALIGNMENT_END
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shade.add_child(col)
+	var hb := HBoxContainer.new()
+	hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(hb)
+	var card := _building_card(id)
+	card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	card.custom_minimum_size = Vector2(640, 0)
+	hb.add_child(card)
+	col.add_child(UIKit.spacer(8))
+	card.modulate.a = 0.0
+	card.create_tween().tween_property(card, "modulate:a", 1.0, 0.12)
+
+func _close_sheet() -> void:
+	if sheet:
+		sheet.queue_free()
+		sheet = null
+	if town:
+		town.selected = ""
 
 func _tutorial(dp: Control, cta: Control, grid: Control, cards: Dictionary) -> void:
 	if not Game.data.get("intro_seen", false):
@@ -112,7 +164,7 @@ func _building_card(id: String) -> Control:
 		var stored := Game.treasury_stored()
 		var col := UIKit.accent_button(tr("BTN_COLLECT") % [Fmt.num(stored)], func():
 			Game.collect_treasury()
-			go("hub"), UIKit.GOLD, 17, 50)
+			go("hub", {"open": id}), UIKit.GOLD, 17, 50)
 		col.disabled = stored < 1.0
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(col)
@@ -120,7 +172,7 @@ func _building_card(id: String) -> Control:
 		var cost := Game.building_next_cost(id)
 		var up := UIKit.button((tr("BTN_UNLOCK") if locked else tr("BTN_BUILD")) % [Fmt.num(cost)], func():
 			Game.upgrade_building(id)
-			go("hub"), 17, 50)
+			go("hub", {"open": id}), 17, 50)
 		up.disabled = float(Game.data["vault"]) < cost
 		up.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(up)

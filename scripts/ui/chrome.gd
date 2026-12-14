@@ -7,6 +7,7 @@ const TABS := [
 	["heroes", "warrior", "NAV_HEROES"],
 	["dungeons", "stairs", "NAV_DUNGEON"],
 	["talents", "shrine", "NAV_TEMPLE"],
+	["settings", "gear", "NAV_SETTINGS"],
 ]
 
 ## Pixel-Symbol als TextureRect.

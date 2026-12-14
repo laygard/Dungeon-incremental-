@@ -43,6 +43,17 @@ func build() -> void:
 	var front: Array = dg.get("front", ["skeleton"])
 	map_view.setup(r.map, accent, Defs.ENEMIES[front[0]]["shape"], Defs.ENEMIES[dg.get("boss", "ash_lord")]["shape"])
 	vp.add_child(map_view)
+	map_view.set_element(r.element())
+	# Stimmung über der Karte: Nebel + schwebende Teilchen in Elementfarbe
+	var fog := FX.Fog.new()
+	fog.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fog.tint = FX.mood(r.element())
+	fog.strength = 0.09
+	vp.add_child(fog)
+	fog.visible = Game.data.get("fx", true)
+	var motes := FX.motes(FX.motes_kind(r.element()), Vector2(1240, 560), FX.mood(r.element()).lightened(0.3), 30)
+	if Game.data.get("fx", true):
+		vp.add_child(motes)
 	vp_ref = vp
 	for hid in _party_order():
 		var hd := Defs.hero_def(hid)
@@ -75,9 +86,8 @@ func build() -> void:
 			go("floor"), 14, 40)
 	spd.custom_minimum_size.x = 56
 	tog.add_child(spd)
-	var explore_btn := UIKit.button(tr("EXPLORE_ON") if _explore() else tr("EXPLORE_OFF"), func():
-		Game.data["auto_explore"] = not _explore()
-		Game.save_game()
+	var explore_btn := UIKit.button(tr("EXPLORE_" + Game.explore_mode().to_upper()), func():
+		Game.cycle_explore()
 		if not busy and not map_view.walking:
 			go("floor"), 14, 40)
 	tog.add_child(explore_btn)
@@ -196,6 +206,9 @@ func _show_choices() -> void:
 				col = Color("1f4a6e")
 			"gamble":
 				col = Color("1f5a35")
+		if not r.get("known", true):
+			t = "unknown"
+			col = Color("3a3550")
 		var b := Button.new()
 		b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		b.text = tr("DOOR_" + t.to_upper())
@@ -346,8 +359,17 @@ func _hint(t: String, col: Color) -> void:
 	hint.add_theme_color_override("font_color", col)
 
 func _on_arrived(i: int) -> void:
+	var fresh := not bool(Game.run.map["rooms"][i].get("known", true))
 	var res := Game.enter_room(i)
 	map_view.rebuild()
+	# Erstes Betreten: Inhalt wird aufgedeckt (Lichtblitz + Schriftzug)
+	if fresh:
+		map_view.reveal(i)
+		busy = true
+		await _wait(0.75 if res != "" else 0.4)
+		busy = false
+		if not is_inside_tree():
+			return
 	if res.begins_with("combat:"):
 		var kind := res.substr(7)
 		if _auto():

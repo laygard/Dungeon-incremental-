@@ -31,6 +31,10 @@ var _enemy_figs: Array = []
 var in_battle := false
 var choices: Array = []               # Räume, die nach dem aktuellen Raum zur Wahl stehen
 var _pulse := 0.0
+var element := "none"
+var _time := 0.0
+var _reveal := {}                     # Raumindex -> Startzeit des Aufdeck-Effekts
+var _glow_layer: Control
 var _shots: Array = []                # Geschosse im Auto-Kampf: {a, b, t, col}
 const RANGED := {"mage": Color("ef7d57"), "ranger": Color("f4f4f4"), "cleric": Color("ffcd75"), "gambler": Color("ffcd75"), "cultist": Color("b13e53"), "plague": Color("a7f070"), "boss_crown": Color("b13e53")}
 
@@ -56,11 +60,21 @@ func _ready() -> void:
 	_light.width = 256
 	_light.height = 256
 	resized.connect(_on_resized)
+	_glow_layer = GlowLayer.new()
+	_glow_layer.map = self
+	_glow_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_glow_layer)
 	# Größe sofort beim Layout setzen – sonst bleibt der erste Frame nach jedem Raum schwarz.
 	var vp := get_parent() as Control
 	if vp:
 		vp.resized.connect(func(): _follow(0.0, true))
 		_follow.call_deferred(0.0, true)
+
+## Stimmung je Element: Dunkelheit leicht eingefärbt.
+func set_element(el: String) -> void:
+	element = el
+	var tint := FX.mood(el).darkened(0.85)
+	_light.gradient.set_color(1, Color(tint.r * 0.4, tint.g * 0.4, tint.b * 0.4, 0.78))
 
 func add_hero(hid: String, shape: String, acc: Color) -> void:
 	var f := HeroArt.make(shape, acc, 64)
@@ -74,12 +88,14 @@ func add_hero(hid: String, shape: String, acc: Color) -> void:
 func start_battle(c: Combat) -> void:
 	in_battle = true
 	battle.clear()
+	var bs := battle_fig_size()
 	for u in c.heroes:
 		var k := _fig_ids.find(u.id)
 		if k >= 0:
 			battle[u] = _figs[k]
+			_figs[k].size = Vector2(bs, bs)
 	for u in c.enemies:
-		var fs := 80.0 if u.boss else 64.0
+		var fs := bs + 16.0 if u.boss else bs
 		var f := HeroArt.make(u.shape, u.accent, fs)
 		f.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		f.size = Vector2(fs, fs)
@@ -92,25 +108,38 @@ func start_battle(c: Combat) -> void:
 		f.create_tween().tween_property(f, "modulate:a", 1.0, 0.3)
 	layout_battle(true)
 
+## Figurengröße im Raumkampf: so, dass beide Reihen (4 Figuren nebeneinander) in den Raum passen.
+func battle_fig_size() -> float:
+	var rr := room_rect(int(m["pos"]))
+	var s := minf(rr.size.x / 4.4, rr.size.y * 0.44)
+	return clampf(floor(s / 16.0) * 16.0, 32.0, 64.0)
+
 func battle_pos(u: Combat.Unit) -> Vector2:
 	var rr := room_rect(int(m["pos"]))
 	var front := u.slot < 2
 	var lane := u.slot % 2
-	var fx := 0.37 if front else 0.14
+	var fx := 0.38 if front else 0.15
 	if not u.is_hero:
 		fx = 1.0 - fx
-	var feet := Vector2(rr.position.x + rr.size.x * fx, rr.position.y + rr.size.y * (0.48 if lane == 0 else 0.90))
 	var f: Figure = battle[u]
+	var feet := Vector2(rr.position.x + rr.size.x * fx, rr.position.y + rr.size.y * (0.50 if lane == 0 else 0.94))
+	# vollständig im Raum halten
+	feet.x = clampf(feet.x, rr.position.x + f.size.x / 2.0, rr.end.x - f.size.x / 2.0)
+	feet.y = clampf(feet.y, rr.position.y + f.size.y - 6.0, rr.end.y)
 	return (feet - Vector2(f.size.x / 2.0, f.size.y)).round()
 
+var _btw := {}                         # Figure -> laufender Positions-Tween
 func layout_battle(animated := false) -> void:
 	for u in battle.keys():
 		var f: Figure = battle[u]
 		f.z_index = int(battle_pos(u).y + f.size.y)
 		if u.is_hero:
 			f.flip = false
+		if _btw.has(f) and is_instance_valid(_btw[f]):
+			_btw[f].kill()
 		if animated:
-			f.create_tween().tween_property(f, "position", battle_pos(u), 0.25)
+			_btw[f] = f.create_tween()
+			_btw[f].tween_property(f, "position", battle_pos(u), 0.25)
 		else:
 			f.position = battle_pos(u)
 
@@ -171,6 +200,8 @@ func _pop(f: Control, text: String, col: Color, fs: int) -> void:
 
 func end_battle() -> void:
 	_shots.clear()
+	for f in _figs:
+		f.size = Vector2(64, 64)
 	for f in _enemy_figs:
 		f.queue_free()
 	_enemy_figs.clear()
@@ -182,19 +213,46 @@ func end_battle() -> void:
 func cell_size() -> Vector2:
 	return Vector2(size.x / int(m.get("cols", FloorMap.COLS)), size.y / int(m.get("rows", FloorMap.ROWS)))
 
-func room_center(i: int) -> Vector2:
+## Räume sind nicht starr im Raster: leicht versetzt und unterschiedlich groß (fest je Raum).
+func _room_hash(i: int) -> int:
 	var c := FloorMap.cell_of(m, i)
+	return _hash(c.x * 13 + 3 + int(m["rooms"][i].get("look", 0)) * 5, c.y * 29 + 7)
+
+func _jitter(i: int) -> Vector2:
+	var h := _room_hash(i)
+	return Vector2((float(h % 15) - 7.0) / 7.0 * 0.07, (float((h / 15) % 13) - 6.0) / 6.0 * 0.06)
+
+func _room_scale(i: int) -> Vector2:
+	var h := _room_hash(i) / 195
+	return Vector2(0.62 + float(h % 9) / 8.0 * 0.16, 0.58 + float((h / 9) % 9) / 8.0 * 0.16)
+
+func room_center(i: int) -> Vector2:
+	var c := Vector2(FloorMap.cell_of(m, i)) + Vector2(0.5, 0.5) + _jitter(i)
 	var cs := cell_size()
-	return Vector2(floor((c.x + 0.5) * cs.x / PX) * PX, floor((c.y + 0.5) * cs.y / PX) * PX + 8)
+	return Vector2(floor(c.x * cs.x / PX) * PX, floor(c.y * cs.y / PX) * PX + 8)
 
 func room_rect(i: int) -> Rect2:
 	var cs := cell_size()
-	var rs := Vector2(floor(cs.x * 0.74 / PX) * PX, floor(cs.y * 0.74 / PX) * PX)
+	var sc := _room_scale(i)
+	var rs := Vector2(floor(cs.x * sc.x / PX) * PX, floor(cs.y * sc.y / PX) * PX)
 	return Rect2(room_center(i) - rs / 2.0 - Vector2(0, 8), rs)
+
+## Knickpunkte des Gangs zwischen zwei Nachbarräumen (Bildschirmkoordinaten).
+func corridor_corners(a: int, b: int) -> Array:
+	var ca := room_center(a)
+	var cb := room_center(b)
+	var horiz := FloorMap.cell_of(m, a).y == FloorMap.cell_of(m, b).y
+	if horiz:
+		var mx: float = floor((ca.x + cb.x) / 2.0 / PX) * PX
+		return [Vector2(mx, ca.y), Vector2(mx, cb.y)]
+	var my: float = floor((ca.y + cb.y) / 2.0 / PX) * PX
+	return [Vector2(ca.x, my), Vector2(cb.x, my)]
 
 func _on_resized() -> void:
 	_img_tex = null
-	if not walking:
+	if in_battle:
+		layout_battle(false)
+	elif not walking:
 		place_party_idle()
 		_first = true
 	queue_redraw()
@@ -221,8 +279,11 @@ func set_choices(list: Array) -> void:
 func walk(path: Array) -> void:
 	choices = []
 	_route = PackedVector2Array()
-	for i in path:
-		_route.append(room_center(int(i)))
+	for k in path.size():
+		if k > 0:
+			for p in corridor_corners(int(path[k - 1]), int(path[k])):
+				_route.append(p)
+		_route.append(room_center(int(path[k])))
 	_route_i = 1
 	_target = int(path[path.size() - 1])
 	walking = true
@@ -246,6 +307,9 @@ func _follow(delta: float, snap := false) -> void:
 	position = position.round()
 
 func _process(delta: float) -> void:
+	_time += delta
+	queue_redraw()
+	_glow_layer.queue_redraw()
 	_follow(delta, _first)
 	_first = false
 	if not choices.is_empty():
@@ -317,6 +381,127 @@ func _gui_input(ev: InputEvent) -> void:
 		room_tapped.emit(i)
 		accept_event()
 
+# --- Licht & Stimmung -----------------------------------------------------------------
+func _torch_spots(i: int) -> Array:
+	var rr := room_rect(i)
+	return [Vector2(rr.position.x + rr.size.x * 0.2, rr.position.y - 12), Vector2(rr.position.x + rr.size.x * 0.8, rr.position.y - 12)]
+
+func _flick(seed_f: float) -> float:
+	return 0.82 + 0.1 * sin(_time * 11.0 + seed_f * 3.7) + 0.08 * sin(_time * 23.0 + seed_f * 1.3)
+
+## Wandfackeln an der Rückwand eines Raums (Halter + flackernde Flamme).
+func _draw_torches(i: int) -> void:
+	var k := 0
+	for p in _torch_spots(i):
+		k += 1
+		var f := _flick(float(i * 3 + k))
+		draw_rect(Rect2((p + Vector2(-3, 2)).round(), Vector2(6, 12)), Color("4a3328"))
+		draw_rect(Rect2((p + Vector2(-5, 0)).round(), Vector2(10, 4)), Color("8a5a3c"))
+		var h := roundf(10.0 * f)
+		draw_rect(Rect2((p + Vector2(-5, -h)).round(), Vector2(10, h)), Color("ef7d57"))
+		draw_rect(Rect2((p + Vector2(-3, -h * 0.7)).round(), Vector2(6, h * 0.7)), Color("ffcd75"))
+		draw_rect(Rect2((p + Vector2(-1, -h * 0.4)).round(), Vector2(2, h * 0.3)), Color.WHITE)
+
+## Lichtquellen (additiv) – vom GlowLayer aufgerufen.
+func draw_glow(ci: Control) -> void:
+	if m.is_empty():
+		return
+	var tex := FX.glow()
+	var light := func(c: Vector2, r: float, col: Color, a: float) -> void:
+		ci.draw_texture_rect(tex, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(col.r * a, col.g * a, col.b * a, 1.0))
+	for i in m["rooms"].size():
+		var r: Dictionary = m["rooms"][i]
+		if not r["seen"]:
+			continue
+		var k := 0
+		for p in _torch_spots(i):
+			k += 1
+			var f := _flick(float(i * 3 + k))
+			light.call(p + Vector2(0, -4), 26.0, Color("ffcd75"), 0.55 * f)
+			light.call(p + Vector2(0, 30), 110.0 * (0.95 + f * 0.05), Color("ef7d57"), 0.22 * f)
+		var c := room_center(i)
+		var pulse := 0.75 + 0.25 * sin(_time * 2.2 + i)
+		if int(r.get("look", 0)) == 6:
+			light.call(c, room_rect(i).size.y * 0.5, Color("b13e53"), 0.22 * pulse)
+		if r["done"] or not r.get("known", true):
+			continue
+		match String(r["t"]):
+			"shrine":
+				light.call(c, 120.0, Color("41a6f6"), 0.45 * pulse)
+			"treasure", "coins":
+				light.call(c, 90.0, Color("ffcd75"), 0.35 * pulse)
+			"gamble":
+				light.call(c, 100.0, Color("38b764"), 0.35 * pulse)
+			"stairs":
+				light.call(c, 130.0, Color("8a7bd6"), 0.5 * pulse)
+			"boss", "elite":
+				light.call(c, 140.0, Color("b13e53"), 0.4 * pulse)
+	# Fackelschein um die Party
+	if not _trail.is_empty():
+		var lp := _trail[_trail.size() - 1]
+		light.call(lp + Vector2(0, -20), 190.0, Color("ffcd75"), 0.16 * _flick(0.5))
+	# Aufdeck-Effekt: Lichtring + Blitz
+	for i in _reveal.keys():
+		var t: float = _time - float(_reveal[i])
+		if t > 1.0:
+			continue
+		var c := room_center(int(i))
+		var col := _reveal_color(String(m["rooms"][int(i)]["t"]))
+		light.call(c, 60.0 + t * 260.0, col, (1.0 - t) * 0.9)
+		light.call(c, 80.0, Color.WHITE, maxf(0.0, 0.6 - t * 1.6))
+
+func _reveal_color(t: String) -> Color:
+	match t:
+		"fight", "elite", "boss":
+			return Color("b13e53")
+		"treasure", "coins":
+			return Color("ffcd75")
+		"shrine":
+			return Color("41a6f6")
+		"gamble":
+			return Color("38b764")
+	return Color("8a7bd6")
+
+## Raum wird zum ersten Mal betreten: Licht flammt auf, Inhalt springt hervor.
+func reveal(i: int) -> void:
+	_reveal[i] = _time
+	var r: Dictionary = m["rooms"][i]
+	var t := String(r["t"])
+	var key := "REVEAL_" + t.to_upper()
+	var txt := TranslationServer.translate(key)
+	if txt == key:
+		return
+	var l := Label.new()
+	l.text = txt
+	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	l.add_theme_font_override("font", UIKit.font_black())
+	l.add_theme_font_size_override("font_size", 30)
+	l.add_theme_color_override("font_color", _reveal_color(t).lightened(0.3))
+	l.add_theme_constant_override("outline_size", 10)
+	l.add_theme_color_override("font_outline_color", Color("1a1c2c"))
+	l.z_index = 4000
+	add_child(l)
+	l.reset_size()
+	var c := room_center(i)
+	l.pivot_offset = l.size / 2.0
+	l.position = (c - l.size / 2.0 - Vector2(0, 70)).round()
+	l.scale = Vector2(0.3, 0.3)
+	var tw := l.create_tween()
+	tw.tween_property(l, "scale", Vector2(1.15, 1.15), 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "scale", Vector2.ONE, 0.1)
+	tw.tween_interval(0.5)
+	tw.tween_property(l, "modulate:a", 0.0, 0.35)
+	tw.tween_callback(l.queue_free)
+
+class GlowLayer extends Control:
+	var map
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		material = FX.add_material()
+		z_index = 3000
+	func _draw() -> void:
+		map.draw_glow(self)
+
 # --- Zeichnen ----------------------------------------------------------------------
 func _draw() -> void:
 	if m.is_empty() or size.x < 10 or size.y < 10:
@@ -334,9 +519,10 @@ func _draw() -> void:
 		if not r["seen"] or (in_battle and i == int(m["pos"])):
 			continue
 		var shape := _icon_for(r)
+		var c := room_center(i)
+		_draw_torches(i)
 		if shape == "":
 			continue
-		var c := room_center(i)
 		var a := 0.35 if r["done"] else 1.0
 		var tex := Figure.texture_for(shape, accent)
 		var icon := 64.0 if r["t"] == "boss" else 48.0
@@ -347,7 +533,7 @@ func _draw() -> void:
 		if flipped:
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		if not r["done"]:
-			var cap := TranslationServer.translate("DOOR_" + String(r["t"]).to_upper())
+			var cap := TranslationServer.translate("DOOR_" + (String(r["t"]).to_upper() if r.get("known", true) else "UNKNOWN"))
 			var col := UIKit.BONE
 			match String(r["t"]):
 				"elite", "boss":
@@ -426,6 +612,8 @@ func _draw() -> void:
 		draw_texture_rect(_light, Rect2(lp - Vector2(rad, rad), Vector2(rad, rad) * 2.0), false)
 
 func _icon_for(r: Dictionary) -> String:
+	if not r.get("known", true) and not r["done"]:
+		return "unknown"
 	match String(r["t"]):
 		"fight", "elite":
 			return _enemy_shape if not r["done"] else "tomb"
@@ -449,6 +637,46 @@ static func _hash(x: int, y: int) -> int:
 	return absi(n ^ (n >> 16))
 
 ## Statisches Kartenbild in Low-Res: Boden, Wände (Ziegelfront oben), Nebel.
+## Bodenmuster je Raum-Stil.
+func _floor_look(look: int, x: int, y: int, rr: Rect2i, c: Color, mortar: Color) -> Color:
+	match look:
+		1:  # Moos
+			c = Color(c.r * 0.85, c.g * 1.1 + 0.03, c.b * 0.9)
+			if _hash(x / 2, y / 2) % 7 == 0:
+				c = Color("2f5a3a")
+			if _hash(x, y) % 37 == 0:
+				c = Color("38b764").darkened(0.3)
+		2:  # Teppich mit Goldborte
+			var cy := rr.position.y + rr.size.y / 2
+			var half := maxi(2, rr.size.y / 5)
+			if absi(y - cy) <= half and x > rr.position.x + 2 and x < rr.end.x - 3:
+				c = Color("5d275d") if absi(y - cy) < half else Color("ef7d57").darkened(0.35)
+				if absi(y - cy) < half and (x + y) % 6 == 0:
+					c = Color("7a3570")
+		3:  # Gebeine
+			var h := _hash(x, y)
+			if h % 41 == 0:
+				c = Color("c2c3c7")
+			elif h % 43 == 0:
+				c = Color("94b0c2").darkened(0.2)
+		4:  # Pfützen
+			if _hash(x / 5, y / 3) % 4 == 0:
+				c = Color("29366f")
+				if _hash(x, y) % 9 == 0:
+					c = Color("3b5dc9")
+		5:  # Holzdielen
+			c = Color("4a3328") if (y / 3) % 2 == 0 else Color("3e2b22")
+			if y % 3 == 0 or (x + (y / 3) * 7) % 13 == 0:
+				c = Color("2e2019")
+		6:  # Ritualkreis
+			c = Color("221f30") if c != mortar else Color("1a1726")
+			var ctr := Vector2(rr.position) + Vector2(rr.size) / 2.0
+			var rad := minf(rr.size.x, rr.size.y) * 0.32
+			var d := Vector2(x, y).distance_to(ctr)
+			if absf(d - rad) < 0.8 or absf(d - rad * 0.6) < 0.6:
+				c = Color("b13e53").darkened(0.15)
+	return c
+
 func _render() -> Image:
 	var W := int(ceil(size.x / PX))
 	var H := int(ceil(size.y / PX))
@@ -458,30 +686,42 @@ func _render() -> Image:
 	var vis := PackedByteArray()          # 1 = gesehen, 2 = besucht/erledigt (heller)
 	vis.resize(W * H)
 	vis.fill(0)
-	var mark := func(rect: Rect2i, level: int) -> void:
+	var rid := PackedInt32Array()         # Raumindex je Pixel (-1 = Gang/Wand)
+	rid.resize(W * H)
+	rid.fill(-1)
+	var rects := {}
+	var mark := func(rect: Rect2i, level: int, room: int) -> void:
 		for y in range(maxi(0, rect.position.y), mini(H, rect.end.y)):
 			for x in range(maxi(0, rect.position.x), mini(W, rect.end.x)):
 				walk[y * W + x] = 1
 				vis[y * W + x] = maxi(vis[y * W + x], level)
+				if room >= 0:
+					rid[y * W + x] = room
 	for i in m["rooms"].size():
 		var r: Dictionary = m["rooms"][i]
 		if not r["seen"]:
 			continue
 		var rr := room_rect(i)
 		var lvl := 2 if (r["done"] or i == int(m["pos"])) else 1
-		mark.call(Rect2i(Vector2i(rr.position / PX), Vector2i(rr.size / PX)), lvl)
+		var rpx := Rect2i(Vector2i(rr.position / PX), Vector2i(rr.size / PX))
+		rects[i] = rpx
+		mark.call(rpx, lvl, i)
 	for l in m["links"]:
 		var a: int = l[0]
 		var b: int = l[1]
 		if not (m["rooms"][a]["seen"] and m["rooms"][b]["seen"]):
 			continue
-		var ca := room_center(a) / PX
-		var cb := room_center(b) / PX
+		var pts: Array = [room_center(a)]
+		pts.append_array(corridor_corners(a, b))
+		pts.append(room_center(b))
 		var half := 3
-		var r0 := Vector2i(int(minf(ca.x, cb.x)) - half, int(minf(ca.y, cb.y)) - half - 2)
-		var r1 := Vector2i(int(maxf(ca.x, cb.x)) + half, int(maxf(ca.y, cb.y)) + half - 2)
 		var lvl := 2 if (m["rooms"][a]["done"] and m["rooms"][b]["done"]) else 1
-		mark.call(Rect2i(r0, r1 - r0), lvl)
+		for k in range(1, pts.size()):
+			var ca: Vector2 = pts[k - 1] / PX
+			var cb: Vector2 = pts[k] / PX
+			var r0 := Vector2i(int(minf(ca.x, cb.x)) - half, int(minf(ca.y, cb.y)) - half - 2)
+			var r1 := Vector2i(int(maxf(ca.x, cb.x)) + half + 1, int(maxf(ca.y, cb.y)) + half - 1)
+			mark.call(Rect2i(r0, r1 - r0), lvl, -1)
 	var img := Image.create(W, H, false, Image.FORMAT_RGBA8)
 	img.fill(Color("0d0e17"))
 	var floor_a := Color("2e2a40")
@@ -505,6 +745,9 @@ func _render() -> Image:
 					c = mortar
 				if _hash(x, y) % 31 == 0:
 					c = c.lightened(0.12)
+				var ri := rid[idx]
+				if ri >= 0:
+					c = _floor_look(int(m["rooms"][ri].get("look", 0)), x, y, rects[ri], c, mortar)
 			else:
 				# Wand? Ziegelfront, wenn 1–5 Pixel darunter Boden ist
 				var below := 0
@@ -520,6 +763,11 @@ func _render() -> Image:
 						c = stone_hi if _hash(x / 5, brow) % 4 == 0 else stone
 					if below == 5:
 						c = stone_hi.darkened(0.15)
+					# Bibliothek: Bücherregal statt Ziegeln
+					var wr := rid[(y + below) * W + x]
+					if wr >= 0 and int(m["rooms"][wr].get("look", 0)) == 5 and below >= 2:
+						var books := [Color("b13e53"), Color("3b5dc9"), Color("38b764"), Color("ffcd75"), Color("5d275d"), Color("ef7d57")]
+						c = Color("3e2b22") if x % 3 == 0 else (books[_hash(x / 3, y / 4) % books.size()] as Color).darkened(0.25)
 				else:
 					# Rand rings um den Boden (Seiten/unten)
 					for dy in [-1, 0, 1]:

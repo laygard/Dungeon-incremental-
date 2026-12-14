@@ -16,18 +16,24 @@ const SCREENS := {
 	"store": preload("res://scripts/ui/screens/store_screen.gd"),
 	"merchant": preload("res://scripts/ui/screens/merchant_screen.gd"),
 	"guild": preload("res://scripts/ui/screens/guild_screen.gd"),
+	"settings": preload("res://scripts/ui/screens/settings_screen.gd"),
 }
 
 var current: Control
 var current_name := ""
 var dialog_layer: Control
+var backdrop: Backdrop
+
+## Effekte (Nebel, Partikel) an/aus übernehmen.
+func refresh_backdrop() -> void:
+	backdrop.set_fx(Game.data.get("fx", true))
 
 
 func _ready() -> void:
 	theme = UIKit.build_theme()
-	var bg := Backdrop.new()
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
+	backdrop = Backdrop.new()
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(backdrop)
 	dialog_layer = Control.new()
 	dialog_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dialog_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE

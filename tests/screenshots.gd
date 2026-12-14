@@ -34,6 +34,8 @@ func _initialize() -> void:
 	root.add_child(main)
 	await _frames(4)
 	await _shot(main, "01_hub", "hub")
+	await _shot(main, "01b_town_forge", "hub", {"open": "forge"})
+	await _shot(main, "22_settings", "settings")
 	await _shot(main, "02_dungeons", "dungeons")
 	await _shot(main, "02b_contract", "dungeons", {"sel": 4})
 	var dq: Dictionary = G.daily()

@@ -625,43 +625,48 @@ func npc_buy(id: String) -> bool:
 func auto_target() -> int:
 	var m: Dictionary = run.map
 	var pos: int = m["pos"]
-	var hurt := false
-	for hid in run.party:
-		if float(run.hp[hid]) < float(hero_stats(hid)["max_hp"]) * 0.7:
-			hurt = true
 	var stairs := -1
-	var loot := -1
-	var fights: Array = []
-	var empties: Array = []
+	var best := -1
+	var best_len := 999
 	for i in m["rooms"].size():
 		var r: Dictionary = m["rooms"][i]
 		if r["t"] == "stairs":
-			stairs = i
+			if r["seen"] and i != pos and not FloorMap.find_path(m, pos, i).is_empty():
+				stairs = i
+			continue
 		if not r["seen"] or r["done"] or i == pos:
 			continue
-		if FloorMap.find_path(m, pos, i).is_empty():
+		var path := FloorMap.find_path(m, pos, i)
+		if path.is_empty():
 			continue
-		match String(r["t"]):
-			"treasure", "coins":
-				if loot < 0:
-					loot = i
-			"shrine":
-				if hurt and loot < 0:
-					loot = i
-			"fight", "elite", "boss":
-				fights.append(i)
-			"empty":
-				empties.append(i)
-	if loot >= 0:
-		return loot
-	if stairs >= 0 and m["rooms"][stairs]["seen"] and not FloorMap.find_path(m, pos, stairs).is_empty():
-		return stairs
-	if not fights.is_empty():
-		fights.sort_custom(func(a, b): return m["rooms"][a]["t"] == "fight" and m["rooms"][b]["t"] != "fight")
-		return fights[0]
-	if not empties.is_empty():
-		return empties[0]
-	return -1
+		# Bekannte Beute zuerst, sonst der nächste unerforschte Raum
+		var l := path.size() - (5 if r["known"] and ["treasure", "coins"].has(String(r["t"])) else 0)
+		if l < best_len:
+			best_len = l
+			best = i
+	if explore_all():
+		return best if best >= 0 else stairs
+	return stairs if stairs >= 0 else best
+
+## Erkundungsmodus: "manual" (selbst wählen), "all" (alle Räume), "stairs" (direkt zur Treppe)
+func explore_mode() -> String:
+	if not data.get("auto_explore", false):
+		return "manual"
+	return "all" if data.get("explore_all", true) else "stairs"
+
+func explore_all() -> bool:
+	return data.get("explore_all", true)
+
+func cycle_explore() -> void:
+	match explore_mode():
+		"manual":
+			data["auto_explore"] = true
+			data["explore_all"] = true
+		"all":
+			data["explore_all"] = false
+		_:
+			data["auto_explore"] = false
+	save_game()
 
 func current_room() -> Dictionary:
 	if run == null or run.map.is_empty():
@@ -1115,6 +1120,7 @@ func use_map_item(id: String) -> String:
 		"lantern":
 			for r in run.map["rooms"]:
 				r["seen"] = true
+				r["known"] = true
 		_:
 			return ""
 	data["consumables"][id] = item_count(id) - 1

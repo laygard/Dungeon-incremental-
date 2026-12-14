@@ -5,6 +5,8 @@ config_version=5
 
 [application]
 
+config/version="0.8.0"
+
 config/name="Gier & Gruft"
 config/description="Rundenbasiertes, taktisches Dungeon-Incremental mit Push-your-Luck."
 run/main_scene="res://scenes/main.tscn"
