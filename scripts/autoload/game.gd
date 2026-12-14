@@ -646,8 +646,18 @@ func start_run(dungeon: int, mission := {}) -> void:
 ## Neue Etage erzeugen: begehbare Karte mit Räumen (Kampf, Elite, Schatz, Goblin, Schrein, Treppe).
 func gen_doors() -> void:
 	run.resolved = false
-	var weights := {"fight": 3.0, "elite": 2.0 if run.depth >= 3 else 0.0, "treasure": 2.0, "gamble": 1.6, "shrine": 1.2}
+	var weights := {"fight": 3.0, "elite": 2.0 if run.depth >= 3 else 0.0, "treasure": 2.0, "shrine": 1.2}
+	# Goblin-Höhle ist sehr selten (das Würfeln gibt es in der Taverne), höchstens einmal je Etage.
+	var den := run.depth >= 3 and run.rng.randf() < 0.08
+	if den:
+		weights["gamble"] = 1.0
 	run.map = FloorMap.generate(run.rng, run.is_boss_floor(), weights, int(run.mission.get("size", 1)))
+	var dens := 0
+	for r in run.map["rooms"]:
+		if r["t"] == "gamble":
+			dens += 1
+			if dens > 1:
+				r["t"] = "fight"
 	run.map["npc"] = _stairs_npc()
 	FloorMap.enter(run.map, 0)
 	var doors: Array = []

@@ -36,6 +36,7 @@ var _time := 0.0
 var _reveal := {}                     # Raumindex -> Startzeit des Aufdeck-Effekts
 var _glow_layer: Control
 var _shots: Array = []                # Geschosse im Auto-Kampf: {a, b, t, col}
+var _space := 0.0                     # Abstand der Helden in der Reihe (0 = GAP)
 var transposed := false               # Hochformat: Karte gedreht (Spalten ↔ Zeilen)
 const RANGED := {"mage": Color("ef7d57"), "ranger": Color("f4f4f4"), "necro": Color("a7f070"), "bard": Color("73eff7"), "cleric": Color("ffcd75"), "gambler": Color("ffcd75"), "cultist": Color("b13e53"), "plague": Color("a7f070"), "boss_crown": Color("b13e53")}
 
@@ -250,7 +251,7 @@ func room_center(i: int) -> Vector2:
 
 func room_rect(i: int) -> Rect2:
 	var cs := cell_size()
-	var sc := _room_scale(i) + (Vector2(0.14, 0.12) if transposed else Vector2.ZERO)
+	var sc := _room_scale(i) + (Vector2(0.06, 0.0) if transposed else Vector2.ZERO)
 	var rs := Vector2(floor(cs.x * sc.x / PX) * PX, floor(cs.y * sc.y / PX) * PX)
 	return Rect2(room_center(i) - rs / 2.0 - Vector2(0, 8), rs)
 
@@ -278,10 +279,15 @@ func _on_resized() -> void:
 func place_party_idle() -> void:
 	if m.is_empty() or size.x < 10:
 		return
-	var c := room_center(int(m["pos"]))
+	var i := int(m["pos"])
+	var c := room_center(i)
+	# Reihe mittig im Raum; in schmalen Räumen rücken die Helden zusammen
+	var n := maxi(1, _figs.size())
+	_space = minf(GAP, room_rect(i).size.x * 0.8 / float(n))
+	var lead := c + Vector2(_space * float(n - 1) / 2.0, 0)
 	_trail = PackedVector2Array()
 	for k in range(_figs.size() + 1, -1, -1):
-		_trail.append(c - Vector2(GAP * k * 0.8, 0))
+		_trail.append(lead - Vector2(_space * k, 0))
 	_update_figs()
 
 func rebuild() -> void:
@@ -295,6 +301,7 @@ func set_choices(list: Array) -> void:
 
 func walk(path: Array) -> void:
 	choices = []
+	_space = 0.0
 	_route = PackedVector2Array()
 	for k in path.size():
 		if k > 0:
@@ -314,8 +321,10 @@ func _follow(delta: float, snap := false) -> void:
 	var cell := maxf(vp.size.x, vp.size.y) * ZOOM / float(FloorMap.COLS)
 	if transposed:
 		# Hochformat: 3 Spalten füllen die Breite, die Kamera folgt nach unten
-		cell = maxf(vp.size.x / float(dims().x) * 1.15, vp.size.y / float(dims().y) / 0.92)
-	var want := (Vector2(dims()) * Vector2(cell, cell * 0.92)).floor()
+		# Hochformat: 3 Spalten etwas breiter als der Schirm, Zeilen höher → Platz für Gänge,
+		# die Kamera folgt der Party nach unten
+		cell = vp.size.x / float(dims().x) * 1.1
+	var want := (Vector2(dims()) * Vector2(cell, cell * (1.25 if transposed else 0.92))).floor()
 	if size != want:
 		size = want
 	if _trail.is_empty():
@@ -369,7 +378,7 @@ func _update_figs() -> void:
 	if _trail.is_empty():
 		return
 	for k in _figs.size():
-		var p := _point_back(GAP * k)
+		var p := _point_back((_space if _space > 0.0 else GAP) * k)
 		var f: Figure = _figs[k]
 		var np := p - Vector2(32, 54)
 		if absf(np.x - f.position.x) > 0.5:

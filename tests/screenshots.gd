@@ -157,6 +157,7 @@ func _initialize() -> void:
 	_save("09c_dice_done")
 	G.run.bag = 812.0
 	await _shot(main, "09d_goblin_den", "gamble", {"room": true})
+	await _shot(main, "09e_tavern_dice", "gamble", {"town": true})
 	main.current._play_chests()
 	await _frames(4)
 	var btns: Array = []

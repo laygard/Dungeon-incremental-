@@ -16,10 +16,18 @@ func _init() -> void:
 func build() -> void:
 	var list := scroll_area()
 
+	# --- Würfeltisch (Goblin in der Ecke) ---
+	var dice := UIKit.accent_button(tr("TAVERN_DICE_T") + "\n" + tr("TAVERN_DICE_D"), func(): go("gamble", {"town": true}), UIKit.GREEN, 20, 84)
+	dice.disabled = float(Game.data["vault"]) < 20.0
+	list.add_child(dice)
+	list.add_child(UIKit.spacer(6))
+
 	# --- Party ---
 	list.add_child(UIKit.label(tr("PARTY_T"), 30, UIKit.BONE))
 	list.add_child(UIKit.label(tr("PARTY_SUB"), 18, UIKit.GREY))
 	var party: Array = Game.data["party"]
+	var pt := UIKit.portrait()
+	var bw := 76 if pt else 96
 	for i in 4:
 		var row := UIKit.hbox(8)
 		list.add_child(row)
@@ -29,13 +37,16 @@ func build() -> void:
 			var h := Defs.hero_def(hid)
 			var lbl := UIKit.label("%d · %s  (%s, %s)" % [i + 1, tr(h["name"]), tr(Defs.CLASSES[h["class"]]["name"]), slot_name], 22, h["accent"], HORIZONTAL_ALIGNMENT_LEFT)
 			lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			if pt:
+				lbl.add_theme_font_size_override("font_size", 18)
+				lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			row.add_child(lbl)
 			var up := UIKit.button(tr("BTN_UP"), func(): _move(hid, -1), 18, 56)
-			up.custom_minimum_size.x = 96
+			up.custom_minimum_size.x = bw
 			up.disabled = i == 0
 			row.add_child(up)
 			var down := UIKit.button(tr("BTN_DOWN"), func(): _move(hid, 1), 18, 56)
-			down.custom_minimum_size.x = 96
+			down.custom_minimum_size.x = bw
 			down.disabled = i >= party.size() - 1
 			row.add_child(down)
 			var rm := UIKit.button("×", func(): _toggle(hid), 26, 56)
@@ -48,7 +59,7 @@ func build() -> void:
 	list.add_child(UIKit.spacer(8))
 	list.add_child(UIKit.label(tr("ROSTER_T"), 30, UIKit.BONE))
 	var grid := GridContainer.new()
-	grid.columns = 3 if UIKit.portrait() else 4
+	grid.columns = 2 if UIKit.portrait() else 4
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
 	list.add_child(grid)
@@ -156,18 +167,24 @@ func _planner() -> Control:
 		return p
 	if not free.has(plan_hero):
 		plan_hero = free[0]
-	var hrow := UIKit.hbox(8)
+	var hrow := GridContainer.new()
+	hrow.columns = 3 if UIKit.portrait() else 5
+	hrow.add_theme_constant_override("h_separation", 8)
+	hrow.add_theme_constant_override("v_separation", 8)
 	v.add_child(hrow)
 	for hid in free:
 		var h := Defs.hero_def(hid)
-		var b := UIKit.button(tr(h["name"]), func():
+		var b := UIKit.button(tr(h["name"]).split(" ")[0], func():
 			plan_hero = hid
 			go_keep(), 18, 54)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if hid == plan_hero:
 			b.add_theme_stylebox_override("normal", UIKit.box(UIKit.PANEL, UIKit.GOLD, 4, 4, 10))
 		hrow.add_child(b)
-	var trow := UIKit.hbox(8)
+	var trow := GridContainer.new()
+	trow.columns = 2 if UIKit.portrait() else 4
+	trow.add_theme_constant_override("h_separation", 8)
+	trow.add_theme_constant_override("v_separation", 8)
 	v.add_child(trow)
 	for type in Defs.EXPEDITIONS.keys():
 		var ex: Dictionary = Defs.EXPEDITIONS[type]

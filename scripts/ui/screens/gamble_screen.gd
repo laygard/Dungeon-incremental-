@@ -15,14 +15,21 @@ var result_lbl: Label
 var busy := false
 var room := false
 var exit := false
+var town := false        # Würfeltisch in der Taverne: Einsatz aus dem Tresor
+var vault_lbl: Label
 
 func _init() -> void:
 	scrollable = false
 
 func build() -> void:
-	room = params.get("room", false)
+	town = params.get("town", false)
+	room = params.get("room", false) or town
 	exit = not room
-	root.add_child(RunHeader.new())
+	if town:
+		vault_lbl = UIKit.label("", 24, UIKit.GOLD)
+		root.add_child(vault_lbl)
+	else:
+		root.add_child(RunHeader.new())
 	var h := UIKit.split(16)
 	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(h)
@@ -45,15 +52,19 @@ func build() -> void:
 	h.add_child(side)
 	var v := UIKit.vbox(10)
 	side.add_child(v)
-	v.add_child(UIKit.title(tr("GAMBLE_ROOM_T") if room else tr("EXIT_T"), UIKit.GREEN if room else UIKit.GOLD, 32))
-	v.add_child(UIKit.label(tr("GAMBLE_ROOM_SUB") if room else tr("EXIT_SUB"), 17, UIKit.GREY))
+	var tt := tr("TAVERN_DICE_T") if town else (tr("GAMBLE_ROOM_T") if room else tr("EXIT_T"))
+	var ts := tr("TAVERN_DICE_SUB") if town else (tr("GAMBLE_ROOM_SUB") if room else tr("EXIT_SUB"))
+	v.add_child(UIKit.title(tt, UIKit.GREEN if room else UIKit.GOLD, 32))
+	var sl := UIKit.label(ts, 17, UIKit.GREY)
+	sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(sl)
 	stake_lbl = UIKit.label("", 19, UIKit.GOLD)
 	v.add_child(stake_lbl)
 	stake_slider = HSlider.new()
-	stake_slider.min_value = 10
-	stake_slider.max_value = 100
-	stake_slider.step = 10
-	stake_slider.value = float(params.get("stake", 50))
+	stake_slider.min_value = 5 if town else 10
+	stake_slider.max_value = 25 if town else 100
+	stake_slider.step = 5 if town else 10
+	stake_slider.value = float(params.get("stake", 10 if town else 50))
 	stake_slider.custom_minimum_size = Vector2(0, 44)
 	stake_slider.value_changed.connect(func(_v): _update())
 	v.add_child(stake_slider)
@@ -66,25 +77,39 @@ func build() -> void:
 	_menu()
 	_update()
 
+func bank() -> float:
+	return float(Game.data["vault"]) if town else Game.run.bag
+
+func add_bank(d: float) -> void:
+	if town:
+		Game.data["vault"] = maxf(0.0, float(Game.data["vault"]) + d)
+	else:
+		Game.run.bag += d
+
+func rng() -> RandomNumberGenerator:
+	return Game.rng if town else Game.run.rng
+
 func stake() -> float:
-	return Game.run.bag * stake_slider.value / 100.0
+	return floor(bank() * stake_slider.value / 100.0)
 
 func _opp() -> String:
 	return tr("TUT_WARDEN").split(",")[0] if exit else "Goblin"
 
 func _update() -> void:
-	stake_lbl.text = tr("STAKE_LINE") % [Fmt.num(stake()), int(stake_slider.value)]
+	stake_lbl.text = (tr("STAKE_LINE_TOWN") if town else tr("STAKE_LINE")) % [Fmt.num(stake()), int(stake_slider.value)]
+	if vault_lbl:
+		vault_lbl.text = tr("VAULT_LINE") % [Fmt.num(bank())]
 
 func _menu() -> void:
 	for c in menu.get_children():
 		c.queue_free()
 	var chance := Gamble.dice_win_chance(Game.dice_min_face())
 	var dice := UIKit.accent_button(tr("GM_ROLL") + "\n" + tr("GM_ROLL_D") % [_opp(), Fmt.pct(chance)], _play_dice, UIKit.GREEN, 20, 84)
-	dice.disabled = Game.run.bag <= 0.0 or busy
+	dice.disabled = stake() <= 0.0 or busy
 	menu.add_child(dice)
 	var chest_free := room or not Game.run.chest_used
 	var chest := UIKit.accent_button(tr("GM_CHEST") + "\n" + (tr("GM_CHEST_D") if chest_free else tr("GM_CHEST_USED")), _play_chests, UIKit.GOLD, 18, 76)
-	chest.disabled = Game.run.bag <= 0.0 or not chest_free or busy
+	chest.disabled = stake() <= 0.0 or not chest_free or busy
 	menu.add_child(chest)
 	var sp := Control.new()
 	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -94,6 +119,8 @@ func _menu() -> void:
 		var back := UIKit.button(tr("BTN_BACK_IN"), func(): go(String(params.get("back", "decision"))), 17, 54)
 		back.disabled = not Game.party_alive()
 		menu.add_child(back)
+	elif town:
+		menu.add_child(UIKit.button(tr("BACK"), func(): go("tavern"), 18, 60))
 	else:
 		menu.add_child(UIKit.button(tr("BTN_LEAVE_DEN"), func(): go("floor"), 18, 60))
 
@@ -110,13 +137,13 @@ func _result(text: String, col: Color) -> void:
 
 # --- Würfeln mit Becher -----------------------------------------------------------
 func _play_dice() -> void:
-	if busy or Game.run.bag <= 0.0:
+	if busy or stake() <= 0.0:
 		return
 	busy = true
 	_show_table()
 	_menu()
 	var bet := stake()
-	var r := Game.run.rng
+	var r := rng()
 	var mf := Game.dice_min_face()
 	var p := [Gamble.roll_die(r, mf), Gamble.roll_die(r, mf)]
 	var o := [r.randi_range(1, 6), r.randi_range(1, 6)]
@@ -132,10 +159,10 @@ func _play_dice() -> void:
 	var win: bool = int(p[0]) + int(p[1]) > int(o[0]) + int(o[1])
 	if win:
 		Game.track("dice")
-		Game.run.bag += bet
+		add_bank(bet)
 		_result(tr("WIN_X") % [Fmt.num(bet)], UIKit.GOLD)
 	else:
-		Game.run.bag -= bet
+		add_bank(-bet)
 		_result(tr("LOSE_X") % [Fmt.num(bet)], UIKit.RED)
 	table.coin_burst(win)
 	_after_round()
@@ -146,12 +173,12 @@ func _show_table() -> void:
 	area.visible = false
 
 func _play_chests() -> void:
-	if busy or Game.run.bag <= 0.0:
+	if busy or stake() <= 0.0:
 		return
 	if not room:
 		Game.run.chest_used = true
 		Game.save_run()
-	var layout := Gamble.chest_layout(Game.run.rng)
+	var layout := Gamble.chest_layout(rng())
 	var bet := stake()
 	for c in area.get_children():
 		c.queue_free()
@@ -213,7 +240,7 @@ func _open_chest(idx: int, layout: Array, bet: float, buttons: Array) -> void:
 		if is_inside_tree():
 			await get_tree().create_timer(0.35 if picked else 0.15).timeout
 	var delta := bet * (mult - 1.0)
-	Game.run.bag += delta
+	add_bank(delta)
 	if mult == 0.0:
 		_result(tr("MIMIC_BITE") % [Fmt.num(bet)], UIKit.RED)
 	else:
@@ -221,8 +248,13 @@ func _open_chest(idx: int, layout: Array, bet: float, buttons: Array) -> void:
 	_after_round()
 
 func _after_round() -> void:
-	Game.save_run()
 	busy = false
+	if town:
+		Game.save_game()
+		_update()
+		_menu()
+		return
+	Game.save_run()
 	# Header aktualisieren
 	var hdr := root.get_child(0)
 	var nh := RunHeader.new()
