@@ -31,17 +31,24 @@ func default_data() -> Dictionary:
 		"locale": "", "intro_seen": false, "next_uid": 1, "runs": 0,
 		"party": Defs.START_PARTY.duplicate(), "bosses": [],
 		"expeditions": [], "wounded": {}, "run": null,
+		"hired": [], "recruits": [], "buildings": {"tavern": 1, "forge": 1, "temple": 1},
+		"consumables": {"potion": 1}, "treasury_t": 0.0,
+		"merchant": {}, "guild": {},
 	}
 	for h in Defs.HEROES:
 		var cls: Dictionary = Defs.CLASSES[h["class"]]
 		var uid: int = d["next_uid"]
 		d["next_uid"] = uid + 1
-		d["weapons"].append({"uid": uid, "type": cls["weapon"], "rarity": 0, "level": 1, "plus": 0})
-		d["heroes"][h["id"]] = {"level": 1, "xp": 0.0, "weapon": uid}
+		d["weapons"].append({"uid": uid, "type": cls["weapon"], "rarity": 0, "level": 1, "plus": 0, "xp": 0.0})
+		d["heroes"][h["id"]] = {"level": 1, "xp": 0.0, "weapon": uid, "stars": 0}
 	return d
 
 func load_game() -> void:
 	data = default_data()
+	_load_file()
+	sync_recruits()
+
+func _load_file() -> void:
 	if not FileAccess.file_exists(SAVE_PATH):
 		return
 	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
@@ -51,6 +58,9 @@ func load_game() -> void:
 	if parsed is Dictionary:
 		for k in parsed.keys():
 			data[k] = parsed[k]
+		# Spielstände von vor dem Solo-Start: Start-Helden gelten als angeheuert
+		if not parsed.has("hired"):
+			data["hired"] = ["finn", "mirabell", "lou", "sera"]
 		# Fehlende Felder/Helden/Talente nach Updates ergänzen
 		var fresh := default_data()
 		for k in fresh.keys():
@@ -68,6 +78,14 @@ func load_game() -> void:
 		for w in data["weapons"]:
 			for k in ["uid", "rarity", "level", "plus"]:
 				w[k] = int(w[k])
+			w["xp"] = float(w.get("xp", 0.0))
+		for hid in data["heroes"].keys():
+			data["heroes"][hid]["stars"] = int(data["heroes"][hid].get("stars", 0))
+			data["heroes"][hid]["level"] = int(data["heroes"][hid]["level"])
+		for k in data["buildings"].keys():
+			data["buildings"][k] = int(data["buildings"][k])
+		for k in data["consumables"].keys():
+			data["consumables"][k] = int(data["consumables"][k])
 		if data.get("run") is Dictionary:
 			run = RunState.from_dict(data["run"])
 			# alter Spielstand ohne Karte → Etage neu erzeugen
@@ -90,6 +108,7 @@ func reset_game() -> void:
 	data["locale"] = loc
 	data["intro_seen"] = true
 	run = null
+	sync_recruits()
 	save_game()
 
 
@@ -117,14 +136,46 @@ func hero_stats(hid: String) -> Dictionary:
 	var lvl := hero_level(hid)
 	var lm := pow(Defs.HERO_LEVEL_GROWTH, lvl - 1)
 	var w := hero_weapon(hid)
+	var star := 1.0 + Defs.STAR_BONUS * int(hero(hid).get("stars", 0))
 	return {
-		"max_hp": ceilf(float(cls["hp"]) * lm * (1.0 + 0.08 * talent("hp"))),
-		"atk": float(cls["atk"]) * lm * Defs.weapon_mult(w) * (1.0 + 0.08 * talent("atk")),
+		"max_hp": ceilf(float(cls["hp"]) * lm * star * (1.0 + 0.08 * talent("hp")) * (1.0 + trait_value(hid, "tough"))),
+		"atk": float(cls["atk"]) * lm * star * Defs.weapon_mult(w) * (1.0 + 0.08 * talent("atk")) * (1.0 + trait_value(hid, "brutal")),
 	}
+
+## Stärke einer Eigenschaft eines Helden (0 wenn er sie nicht hat).
+func trait_value(hid: String, trait_id: String) -> float:
+	var h := Defs.hero_def(hid)
+	if String(h.get("trait", "")) != trait_id:
+		return 0.0
+	return float(Defs.TRAITS[trait_id]["v"]) * float(Defs.TIER_MULT[int(h.get("tier", 0))])
+
+func party_trait(trait_id: String) -> float:
+	var t := 0.0
+	if run:
+		for hid in run.party:
+			t += trait_value(hid, trait_id)
+	return t
+
+# --- Prestige (Aufstieg) ----------------------------------------------------------------
+func prestige_level(hid: String) -> int:
+	return Defs.PRESTIGE_LEVEL + Defs.PRESTIGE_STEP * int(hero(hid).get("stars", 0))
+
+func can_prestige(hid: String) -> bool:
+	return hero_level(hid) >= prestige_level(hid) and not (run and run.party.has(hid))
+
+func prestige(hid: String) -> bool:
+	if not can_prestige(hid):
+		return false
+	var h := hero(hid)
+	h["stars"] = int(h.get("stars", 0)) + 1
+	h["level"] = 1
+	h["xp"] = 0.0
+	save_game()
+	return true
 
 func add_xp(hid: String, amount: float) -> int:
 	var h := hero(hid)
-	h["xp"] = float(h["xp"]) + amount
+	h["xp"] = float(h["xp"]) + amount * (1.0 + trait_value(hid, "learner"))
 	var ups := 0
 	while float(h["xp"]) >= Defs.xp_needed(int(h["level"])):
 		h["xp"] = float(h["xp"]) - Defs.xp_needed(int(h["level"]))
@@ -142,7 +193,7 @@ func weapon_name(w: Dictionary) -> String:
 	return s
 
 func hero_for_weapon_type(wtype: String) -> String:
-	for h in Defs.HEROES:
+	for h in Defs.all_heroes():
 		if Defs.CLASSES[h["class"]]["weapon"] == wtype:
 			return h["id"]
 	return ""
@@ -175,7 +226,7 @@ func cycle_weapon(hid: String) -> void:
 	save_game()
 
 func equip_best_all() -> void:
-	for h in Defs.HEROES:
+	for h in Defs.all_heroes():
 		var wtype: String = Defs.CLASSES[h["class"]]["weapon"]
 		var list := weapons_of_type(wtype)
 		list.sort_custom(func(a, b): return Defs.weapon_mult(a) > Defs.weapon_mult(b))
@@ -201,7 +252,7 @@ func melt_spares() -> float:
 	return total
 
 func level_weapon(w: Dictionary) -> bool:
-	var cost := Defs.weapon_level_cost(w)
+	var cost := weapon_level_cost(w)
 	if float(data["vault"]) < cost:
 		return false
 	data["vault"] = float(data["vault"]) - cost
@@ -217,7 +268,7 @@ func upgrade_weapon(w: Dictionary) -> String:
 	data["vault"] = float(data["vault"]) - cost
 	var plus := int(w["plus"])
 	var res := "ok"
-	if rng.randf() < Defs.upgrade_chance(plus):
+	if rng.randf() < upgrade_chance(plus):
 		w["plus"] = plus + 1
 	elif plus >= 9:
 		w["plus"] = plus - 1
@@ -239,11 +290,11 @@ func roll_weapon(min_rarity := 0) -> Dictionary:
 			rarity = i
 			break
 	var types: Array = []
-	for h in Defs.HEROES:
+	for h in Defs.all_heroes():
 		if hero_unlocked(h["id"]):
 			types.append(Defs.CLASSES[h["class"]]["weapon"])
 	var lvl := 1 + rng.randi_range(0, 2) + (run.depth / 3 if run else 0)
-	return {"uid": 0, "type": types[rng.randi_range(0, types.size() - 1)], "rarity": rarity, "level": lvl, "plus": 0}
+	return {"uid": 0, "type": types[rng.randi_range(0, types.size() - 1)], "rarity": rarity, "level": lvl, "plus": 0, "xp": 0.0}
 
 func add_weapon(w: Dictionary) -> void:
 	w["uid"] = int(data["next_uid"])
@@ -254,12 +305,14 @@ func add_weapon(w: Dictionary) -> void:
 # --- Freischaltung & Party ----------------------------------------------------------
 func hero_unlocked(hid: String) -> bool:
 	var h := Defs.hero_def(hid)
+	if h.has("price"):
+		return data["hired"].has(hid)
 	if not h.has("unlock"):
 		return true
 	return data["bosses"].has(int(h["unlock"]))
 
 func unlocked_heroes() -> Array:
-	return Defs.HEROES.filter(func(h): return hero_unlocked(h["id"])).map(func(h): return h["id"])
+	return Defs.all_heroes().filter(func(h): return hero_unlocked(h["id"])).map(func(h): return h["id"])
 
 func now() -> float:
 	return Time.get_unix_time_from_system() + time_offset
@@ -279,7 +332,7 @@ func hero_busy(hid: String) -> bool:
 ## "" wenn die Party startklar ist, sonst Grund-Schlüssel.
 func party_problem() -> String:
 	var p: Array = data["party"]
-	if p.size() != 4:
+	if p.is_empty() or p.size() > 4:
 		return "PARTY_NEED_4"
 	for hid in p:
 		if not hero_unlocked(hid):
@@ -309,7 +362,7 @@ func move_in_party(hid: String, dir: int) -> void:
 
 # --- Expeditionen (Idle-Teil) ------------------------------------------------------
 func expedition_slots() -> int:
-	return 1 + int(data["unlocked"])
+	return 1 + int(data["unlocked"]) + int(building_level("tavern") / 2)
 
 ## Grundwert einer Expedition, skaliert mit dem Fortschritt (tiefster freigeschalteter Dungeon).
 func expedition_preview(hid: String, type: String, risky: bool) -> Dictionary:
@@ -319,7 +372,8 @@ func expedition_preview(hid: String, type: String, risky: bool) -> Dictionary:
 	var m := float(ex["mult"]) * (2.0 if risky else 1.0)
 	var cls := Defs.class_of(hid)
 	var gold := Defs.floor_gold(d, best) * 4.0 * m * gold_mult() * (1.3 if cls == "rogue" else 1.0)
-	var xp := Defs.fight_xp(d, best) * 1.5 * m * (1.25 if cls in ["warrior", "mage", "berserker"] else 1.0)
+	var xm := float(ex.get("xp", ex["mult"])) * (2.0 if risky else 1.0)
+	var xp := Defs.fight_xp(d, best) * 1.5 * xm * (1.25 if cls in ["warrior", "mage", "berserker"] else 1.0)
 	var wchance := minf(0.95, float(ex["weapon"]) * (2.0 if risky else 1.0) + (0.15 if cls == "ranger" else 0.0))
 	var wound := (0.30 if risky else 0.0) * (0.35 if cls == "cleric" else 1.0)
 	return {"gold": gold, "xp": xp, "souls": float(ex["souls"]) * (1 + d) * (2.0 if risky else 1.0),
@@ -359,6 +413,7 @@ func claim_expedition(idx: int) -> Dictionary:
 	data["vault"] = float(data["vault"]) + gold
 	data["souls"] = float(data["souls"]) + float(pv["souls"])
 	var ups := add_xp(hid, pv["xp"])
+	add_weapon_xp(hero_weapon(hid), float(pv["xp"]) * 0.5)
 	var res := {"hero": hid, "gold": gold, "souls": pv["souls"], "levels": ups, "jackpot": jackpot, "weapon": {}, "wounded": false}
 	if rng.randf() < float(pv["weapon"]):
 		var w := roll_weapon(1 if e["type"] == "delve" else 0)
@@ -389,14 +444,36 @@ func buy_talent(id: String) -> bool:
 	save_game()
 	return true
 
+## Energie wächst mit der Gruppe: allein 2, zu zweit 3, ab drei Helden 4.
 func max_energy() -> int:
-	return 4 + talent("energy")
+	var p := run.party.size() if run else int(data["party"].size())
+	return clampi(p + 1, 2, 4) + talent("energy")
+
+## Taverne: festen Helden anheuern.
+func hire_price(hid: String) -> float:
+	return float(Defs.hero_def(hid).get("price", 0.0))
+
+func hire_hero(hid: String) -> bool:
+	var price := hire_price(hid)
+	if price <= 0.0 or data["hired"].has(hid) or float(data["vault"]) < price:
+		return false
+	data["vault"] = float(data["vault"]) - price
+	data["hired"].append(hid)
+	if data["party"].size() < 4:
+		data["party"].append(hid)
+	save_game()
+	return true
+
+## Gegnerzahl an die Gruppengröße anpassen (allein ≈ 40 %, volle Gruppe 100 %).
+func _scaled_count(n: int) -> int:
+	var p := run.party.size()
+	return maxi(1, int(round(n * (p + 1) / 5.0)))
 
 func dice_min_face() -> int:
 	return 1 + talent("dice")
 
 func gold_mult() -> float:
-	return (1.0 + 0.10 * talent("gold")) * (1.0 + 0.05 * int(data["favor"]))
+	return (1.0 + 0.10 * talent("gold")) * (1.0 + 0.05 * int(data["favor"])) * (1.0 + party_trait("greedy"))
 
 
 # --- Dämonenschuld (Story-Beiwerk + Gold-Senke) --------------------------------------
@@ -451,6 +528,50 @@ func gen_doors() -> void:
 		if not ["start", "empty", "stairs"].has(r["t"]):
 			doors.append(r["t"])
 	run.doors = doors
+
+## Auto-Erkunden: nächstes sinnvolles Ziel (Raumindex) oder -1.
+## Reihenfolge: Beute (Schatz/Münzen, Schrein nur wenn verletzt) → Treppe, falls frei →
+## Kampf (normal vor Elite) → unbesuchte leere Räume.
+func auto_target() -> int:
+	var m: Dictionary = run.map
+	var pos: int = m["pos"]
+	var hurt := false
+	for hid in run.party:
+		if float(run.hp[hid]) < float(hero_stats(hid)["max_hp"]) * 0.7:
+			hurt = true
+	var stairs := -1
+	var loot := -1
+	var fights: Array = []
+	var empties: Array = []
+	for i in m["rooms"].size():
+		var r: Dictionary = m["rooms"][i]
+		if r["t"] == "stairs":
+			stairs = i
+		if not r["seen"] or r["done"] or i == pos:
+			continue
+		if FloorMap.find_path(m, pos, i).is_empty():
+			continue
+		match String(r["t"]):
+			"treasure", "coins":
+				if loot < 0:
+					loot = i
+			"shrine":
+				if hurt and loot < 0:
+					loot = i
+			"fight", "elite", "boss":
+				fights.append(i)
+			"empty":
+				empties.append(i)
+	if loot >= 0:
+		return loot
+	if stairs >= 0 and m["rooms"][stairs]["seen"] and not FloorMap.find_path(m, pos, stairs).is_empty():
+		return stairs
+	if not fights.is_empty():
+		fights.sort_custom(func(a, b): return m["rooms"][a]["t"] == "fight" and m["rooms"][b]["t"] != "fight")
+		return fights[0]
+	if not empties.is_empty():
+		return empties[0]
+	return -1
 
 func current_room() -> Dictionary:
 	if run == null or run.map.is_empty():
@@ -536,14 +657,19 @@ func build_enemies(kind: String) -> Array:
 		"boss":
 			list.append(_make_enemy(dg["boss"], 0))
 			var adds: Array = dg["boss_adds"]
-			list.append(_make_enemy(adds[0], 1))
-			list.append(_make_enemy(adds[2], 2))
-			if run.depth > 1:
+			var na := _scaled_count(4) - 1
+			if na >= 1:
+				list.append(_make_enemy(adds[0], 1))
+			if na >= 2:
+				list.append(_make_enemy(adds[2], 2))
+			if na >= 3 and run.depth > 1:
 				list.append(_make_enemy(adds[1], 3))
 		"elite":
 			list.append(_make_enemy(front[r.randi_range(0, front.size() - 1)], 0, true))
-			list.append(_make_enemy(front[r.randi_range(0, front.size() - 1)], 1))
-			if run.depth >= 5:
+			var ne := _scaled_count(3 if run.depth >= 5 else 2) - 1
+			if ne >= 1:
+				list.append(_make_enemy(front[r.randi_range(0, front.size() - 1)], 1))
+			if ne >= 2:
 				list.append(_make_enemy(back[r.randi_range(0, back.size() - 1)], 2))
 		_:
 			var n := 2
@@ -551,6 +677,7 @@ func build_enemies(kind: String) -> Array:
 				n += 1
 			if run.depth >= 6 and r.randf() < 0.4:
 				n += 1
+			n = _scaled_count(n)
 			for i in n:
 				var pool: Array = front if i < 2 or r.randf() < 0.35 else back
 				list.append(_make_enemy(pool[r.randi_range(0, pool.size() - 1)], i))
@@ -609,6 +736,18 @@ func on_combat_won(kind: String, c: Combat) -> Dictionary:
 				# Level-Up erhöht auch die aktuellen HP
 				var new_max: float = hero_stats(u.id)["max_hp"]
 				run.hp[u.id] = minf(new_max, float(run.hp[u.id]) + (new_max - u.max_hp))
+	# Waffen-EP für die ausgerüsteten Waffen der Überlebenden
+	reward["wlevels"] = []
+	for u in c.heroes:
+		if u.alive():
+			if add_weapon_xp(hero_weapon(u.id), xp * 0.6 * (1.0 + trait_value(u.id, "smith"))) > 0:
+				reward["wlevels"].append(u.id)
+			var bl := trait_value(u.id, "blessed")
+			if bl > 0.0:
+				for hid in run.party:
+					if float(run.hp[hid]) > 0.0:
+						var mx: float = hero_stats(hid)["max_hp"]
+						run.hp[hid] = minf(mx, float(run.hp[hid]) + mx * bl)
 	if kind == "elite" or kind == "boss" or run.rng.randf() < 0.08:
 		var w := roll_weapon(1 if kind == "boss" else 0)
 		run.items.append(w)
@@ -686,7 +825,7 @@ func save_run() -> void:
 	save_game()
 
 func end_run(died: bool) -> Dictionary:
-	var souls := Defs.souls_for(run.dungeon, run.depth)
+	var souls: float = floor(Defs.souls_for(run.dungeon, run.depth) * (1.0 + 0.10 * (building_level("temple") - 1)))
 	var summary := {"died": died, "depth": run.depth, "dungeon": run.dungeon, "souls": souls,
 		"gold": 0.0, "lost": 0.0, "items": run.items.size()}
 	if died:
@@ -711,3 +850,298 @@ func next_floor_preview() -> Dictionary:
 		"gold": Defs.floor_gold(run.dungeon, d) * (1.0 + 0.10 * greed_next) * gold_mult(),
 		"threat": Defs.enemy_hp_mult(run.dungeon, d, run.floors()) / Defs.enemy_hp_mult(run.dungeon, run.depth, run.floors()),
 	}
+
+
+# --- Waffen-EP & Schmiede ------------------------------------------------------------
+## Gibt die Zahl der Stufenaufstiege zurück.
+func add_weapon_xp(w: Dictionary, amount: float) -> int:
+	if w.is_empty():
+		return 0
+	w["xp"] = float(w.get("xp", 0.0)) + amount
+	var ups := 0
+	while float(w["xp"]) >= Defs.weapon_xp_needed(int(w["level"])):
+		w["xp"] = float(w["xp"]) - Defs.weapon_xp_needed(int(w["level"]))
+		w["level"] = int(w["level"]) + 1
+		ups += 1
+	return ups
+
+func weapon_level_cost(w: Dictionary) -> float:
+	return ceilf(Defs.weapon_level_cost(w) * maxf(0.5, 1.0 - 0.05 * (building_level("forge") - 1)))
+
+func upgrade_chance(plus: int) -> float:
+	return minf(1.0, Defs.upgrade_chance(plus) + 0.03 * (building_level("forge") - 1))
+
+## Kombinierbare Gruppen: 3 Waffen gleicher Art & Seltenheit → 1 der nächsten Seltenheit.
+func merge_groups() -> Array:
+	var groups := {}
+	for w in data["weapons"]:
+		if int(w["rarity"]) >= Defs.RARITY_MULT.size() - 1:
+			continue
+		var key := "%s|%d" % [w["type"], int(w["rarity"])]
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(w)
+	var out: Array = []
+	for k in groups.keys():
+		if groups[k].size() >= 3:
+			out.append({"type": groups[k][0]["type"], "rarity": int(groups[k][0]["rarity"]), "count": groups[k].size()})
+	out.sort_custom(func(a, b): return a["rarity"] > b["rarity"])
+	return out
+
+func merge_cost(rarity: int) -> float:
+	return ceilf(50.0 * pow(3.0, rarity))
+
+## Kombiniert 3 Waffen. Basis = ausgerüstete bzw. stärkste; behält beste Stufe und +n.
+func merge(wtype: String, rarity: int) -> Dictionary:
+	var cost := merge_cost(rarity)
+	if float(data["vault"]) < cost:
+		return {}
+	var list: Array = data["weapons"].filter(func(w): return w["type"] == wtype and int(w["rarity"]) == rarity)
+	if list.size() < 3:
+		return {}
+	var eq := equipped_uids()
+	list.sort_custom(func(a, b):
+		var ea := eq.has(int(a["uid"]))
+		var eb := eq.has(int(b["uid"]))
+		if ea != eb:
+			return ea
+		return Defs.weapon_mult(a) > Defs.weapon_mult(b))
+	var base: Dictionary = list[0]
+	var used: Array = [list[0], list[1], list[2]]
+	var lvl := 1
+	var plus := 0
+	for w in used:
+		lvl = maxi(lvl, int(w["level"]))
+		plus = maxi(plus, int(w["plus"]))
+	for w in [list[1], list[2]]:
+		# ausgerüstete Opfer-Waffen: Held bekommt die neue Waffe
+		for hid in data["heroes"].keys():
+			if int(data["heroes"][hid]["weapon"]) == int(w["uid"]):
+				data["heroes"][hid]["weapon"] = int(base["uid"])
+		data["weapons"].erase(w)
+	base["rarity"] = rarity + 1
+	base["level"] = lvl
+	base["plus"] = plus
+	data["vault"] = float(data["vault"]) - cost
+	save_game()
+	return base
+
+
+# --- Stadt: Gebäude ----------------------------------------------------------------
+func building_level(id: String) -> int:
+	return int(data["buildings"].get(id, 0))
+
+func building_next_cost(id: String) -> float:
+	return Defs.building_cost(id, building_level(id))
+
+func building_maxed(id: String) -> bool:
+	return building_level(id) >= int(Defs.BUILDINGS[id]["max"])
+
+func upgrade_building(id: String) -> bool:
+	if building_maxed(id):
+		return false
+	var cost := building_next_cost(id)
+	if float(data["vault"]) < cost:
+		return false
+	if id == "treasury" and building_level(id) > 0:
+		collect_treasury()
+	data["vault"] = float(data["vault"]) - cost
+	data["buildings"][id] = building_level(id) + 1
+	if id == "treasury" and building_level(id) == 1:
+		data["treasury_t"] = now()
+	save_game()
+	return true
+
+const TREASURY_CAP_H := 8.0
+
+func treasury_stored() -> float:
+	var lvl := building_level("treasury")
+	if lvl <= 0:
+		return 0.0
+	var hours := clampf((now() - float(data["treasury_t"])) / 3600.0, 0.0, TREASURY_CAP_H)
+	return floor(hours * Defs.treasury_rate(lvl) * gold_mult())
+
+func collect_treasury() -> float:
+	var g := treasury_stored()
+	data["vault"] = float(data["vault"]) + g
+	data["treasury_t"] = now()
+	save_game()
+	return g
+
+
+# --- Krämer: Verbrauchsgüter ---------------------------------------------------------
+func item_count(id: String) -> int:
+	return int(data["consumables"].get(id, 0))
+
+func item_cap() -> int:
+	return 2 + building_level("store")
+
+func item_price(id: String) -> float:
+	return ceilf(float(Defs.ITEMS[id]["price"]) * pow(1.6, int(data["unlocked"]) - 1))
+
+func buy_item(id: String) -> bool:
+	var price := item_price(id)
+	if building_level("store") <= 0 or item_count(id) >= item_cap() or float(data["vault"]) < price:
+		return false
+	data["vault"] = float(data["vault"]) - price
+	data["consumables"][id] = item_count(id) + 1
+	save_game()
+	return true
+
+## Gegenstand auf der Karte nutzen. Gibt einen Text-Schlüssel zurück ("" = nicht möglich).
+func use_map_item(id: String) -> String:
+	if run == null or item_count(id) <= 0:
+		return ""
+	match id:
+		"potion":
+			for hid in run.party:
+				if float(run.hp[hid]) > 0.0:
+					var mx: float = hero_stats(hid)["max_hp"]
+					run.hp[hid] = minf(mx, float(run.hp[hid]) + mx * 0.40)
+		"salts":
+			var any := false
+			for hid in run.party:
+				if float(run.hp[hid]) <= 0.0:
+					run.hp[hid] = float(hero_stats(hid)["max_hp"]) * 0.30
+					any = true
+			if not any:
+				return ""
+		"lantern":
+			for r in run.map["rooms"]:
+				r["seen"] = true
+		_:
+			return ""
+	data["consumables"][id] = item_count(id) - 1
+	save_game()
+	return "USED_" + id.to_upper()
+
+## Feuerbombe im Kampf: Schaden an allen Gegnern.
+func use_bomb(c: Combat) -> bool:
+	if item_count("bomb") <= 0 or c.result != "":
+		return false
+	data["consumables"]["bomb"] = item_count("bomb") - 1
+	c.bomb(9.0 * Defs.enemy_hp_mult(run.dungeon, run.depth, run.floors()))
+	save_game()
+	return true
+
+
+# --- Händler: Waffen-Angebote (wechseln alle 4 Stunden) ------------------------------
+const OFFER_PERIOD := 4.0 * 3600.0
+
+func _period() -> int:
+	return int(floor(now() / OFFER_PERIOD))
+
+func offer_time_left() -> float:
+	return OFFER_PERIOD - fmod(now(), OFFER_PERIOD)
+
+func merchant_offers() -> Array:
+	var m: Dictionary = data["merchant"]
+	if int(m.get("period", -1)) != _period() or not m.has("offers"):
+		_roll_merchant()
+	return data["merchant"]["offers"]
+
+func _roll_merchant() -> void:
+	var lvl := building_level("merchant")
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(str(_period()) + "m" + str(data["next_uid"]))
+	var offers: Array = []
+	for i in 3 + lvl / 2:
+		var roll := r.randf() * 100.0
+		var rarity := 0
+		if roll < 3.0 + lvl * 1.5:
+			rarity = 3
+		elif roll < 15.0 + lvl * 4.0:
+			rarity = 2
+		elif roll < 50.0:
+			rarity = 1
+		var types: Array = []
+		for h in Defs.all_heroes():
+			if hero_unlocked(h["id"]):
+				types.append(Defs.CLASSES[h["class"]]["weapon"])
+		var w := {"uid": 0, "type": types[r.randi() % types.size()], "rarity": rarity,
+			"level": 1 + int(data["unlocked"]) * 2 + r.randi_range(0, 3), "plus": 0, "xp": 0.0}
+		var price := ceilf(90.0 * pow(2.8, rarity) * pow(1.12, int(w["level"]) - 1))
+		offers.append({"w": w, "price": price, "sold": false})
+	data["merchant"] = {"period": _period(), "offers": offers}
+
+func buy_offer(i: int) -> bool:
+	var offers := merchant_offers()
+	var o: Dictionary = offers[i]
+	if bool(o["sold"]) or float(data["vault"]) < float(o["price"]):
+		return false
+	data["vault"] = float(data["vault"]) - float(o["price"])
+	var w: Dictionary = o["w"].duplicate()
+	w["rarity"] = int(w["rarity"])
+	w["level"] = int(w["level"])
+	add_weapon(w)
+	o["sold"] = true
+	save_game()
+	return true
+
+func reroll_cost() -> float:
+	return ceilf(60.0 * pow(2.0, int(data["unlocked"]) - 1))
+
+func reroll_merchant() -> bool:
+	if float(data["vault"]) < reroll_cost():
+		return false
+	data["vault"] = float(data["vault"]) - reroll_cost()
+	data["next_uid"] = int(data["next_uid"]) + 1   # anderer Seed
+	_roll_merchant()
+	save_game()
+	return true
+
+
+# --- Gildenhaus: Rekruten ------------------------------------------------------------
+func sync_recruits() -> void:
+	var list: Array = []
+	for r in data.get("recruits", []):
+		list.append({"id": r["id"], "name": r["name"], "class": r["class"], "accent": Color(String(r["accent"])),
+			"trait": r["trait"], "tier": int(r["tier"])})
+	Defs.RECRUITS = list
+
+func guild_offers() -> Array:
+	var g: Dictionary = data["guild"]
+	if int(g.get("period", -1)) != _period() or not g.has("offers"):
+		_roll_guild()
+	return data["guild"]["offers"]
+
+func _roll_guild() -> void:
+	var lvl := building_level("guild")
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(str(_period()) + "g" + str(data["recruits"].size()) + str(data["next_uid"]))
+	var offers: Array = []
+	var classes: Array = Defs.CLASSES.keys()
+	var traits: Array = Defs.TRAITS.keys()
+	for i in 2 + lvl / 2:
+		var roll := r.randf() * 100.0
+		var tier := 0
+		if roll < 4.0 + lvl * 3.0:
+			tier = 2
+		elif roll < 25.0 + lvl * 5.0:
+			tier = 1
+		var nm: String = Defs.NAME_A[r.randi() % Defs.NAME_A.size()] + Defs.NAME_B[r.randi() % Defs.NAME_B.size()]
+		var acc: Color = Defs.RECRUIT_ACCENTS[r.randi() % Defs.RECRUIT_ACCENTS.size()]
+		offers.append({"name": nm, "class": classes[r.randi() % classes.size()], "trait": traits[r.randi() % traits.size()],
+			"tier": tier, "accent": acc.to_html(false), "hired": false})
+	data["guild"] = {"period": _period(), "offers": offers}
+
+func recruit_price(o: Dictionary) -> float:
+	return Defs.recruit_price(int(o["tier"]), data["recruits"].size())
+
+func hire(i: int) -> String:
+	var offers := guild_offers()
+	var o: Dictionary = offers[i]
+	var price := recruit_price(o)
+	if bool(o["hired"]) or float(data["vault"]) < price or building_level("guild") <= 0:
+		return ""
+	data["vault"] = float(data["vault"]) - price
+	var hid := "r%d" % int(data["next_uid"])
+	data["next_uid"] = int(data["next_uid"]) + 1
+	data["recruits"].append({"id": hid, "name": o["name"], "class": o["class"], "accent": o["accent"], "trait": o["trait"], "tier": int(o["tier"])})
+	var w := {"uid": 0, "type": Defs.CLASSES[o["class"]]["weapon"], "rarity": 0, "level": 1, "plus": 0, "xp": 0.0}
+	add_weapon(w)
+	data["heroes"][hid] = {"level": 1, "xp": 0.0, "weapon": w["uid"], "stars": 0}
+	o["hired"] = true
+	sync_recruits()
+	save_game()
+	return hid

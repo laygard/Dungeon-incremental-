@@ -15,6 +15,8 @@ static func fill(rv: VBoxContainer, rw: Dictionary, empty_key := "ROOM_DONE", fs
 		rv.add_child(UIKit.label(t.call("LOOT_WEAPON") % [Game.weapon_name(w)], fs - 2, Defs.RARITY_COLORS[int(w["rarity"])]))
 	for hid in rw.get("levels", []):
 		rv.add_child(UIKit.label(t.call("LEVEL_UP") % [t.call(Defs.hero_def(hid)["name"])], fs - 2, UIKit.GREEN))
+	for hid in rw.get("wlevels", []):
+		rv.add_child(UIKit.label(t.call("WEAPON_LEVEL_UP") % [t.call(Defs.hero_def(hid)["name"])], fs - 4, UIKit.BLUE))
 	if rw.has("hero"):
 		rv.add_child(UIKit.label(t.call("NEW_HERO") % [t.call(Defs.hero_def(rw["hero"])["name"])], fs, UIKit.GOLD))
 	if rw.get("unlocked", false):

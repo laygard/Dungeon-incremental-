@@ -11,17 +11,27 @@ var accent := UIKit.RED
 ## Feste Layouts (Kampf, Erkundung) setzen das auf false; Menüs scrollen im Querformat
 ## und werden auf eine lesbare Breite zentriert.
 var scrollable := true
-const MENU_W := 1000.0
+const MENU_W := 1120.0
+
+## Menü-Bildschirme mit Navigation setzen nav_tab (z. B. "hub") – dann gibt es
+## oben die Währungsleiste und unten die Icon-Leiste.
+var nav_tab := ""
+var nav_title := ""
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var outer := UIKit.vbox(0)
+	outer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(outer)
+	if nav_tab != "":
+		outer.add_child(Chrome.top_bar(nav_title))
 	var m := MarginContainer.new()
-	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	m.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	for side in ["left", "right"]:
 		m.add_theme_constant_override("margin_" + side, 28)
 	m.add_theme_constant_override("margin_top", 14)
 	m.add_theme_constant_override("margin_bottom", 14)
-	add_child(m)
+	outer.add_child(m)
 	root = UIKit.vbox(10)
 	if scrollable:
 		var sc := ScrollContainer.new()
@@ -36,6 +46,8 @@ func _ready() -> void:
 	else:
 		m.add_child(root)
 	build()
+	if nav_tab != "":
+		outer.add_child(Chrome.nav_bar(nav_tab, self))
 
 func build() -> void:
 	pass

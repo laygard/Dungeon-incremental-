@@ -1,61 +1,131 @@
 extends Screen
-## Das Lager: Schuld beim Dämon, Tresor, Navigation.
+## Die Stadt: Gebäude ausbauen und betreten, Dämonenschuld, Abstieg in die Gruft.
+
+func _init() -> void:
+	nav_tab = "hub"
+	nav_title = TranslationServer.translate("TOWN_T")
 
 func build() -> void:
 	var d: Dictionary = Game.data
-	root.add_child(UIKit.title(tr("GAME_TITLE"), UIKit.RED, 64))
-	root.add_child(UIKit.label(tr("HUB_SUB"), 22, UIKit.GREY))
-
-	# --- Dämonenschuld ---
+	# Kopf: Schuld + großer Abstiegs-Button
+	var top := UIKit.hbox(14)
+	root.add_child(top)
 	var dp := UIKit.panel(UIKit.RED)
-	root.add_child(dp)
-	var dv := UIKit.vbox(8)
+	dp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(dp)
+	var dv := UIKit.vbox(4)
 	dp.add_child(dv)
-	dv.add_child(UIKit.label(tr("DEBT_TITLE") % [int(d["debt_tier"])], 28, UIKit.RED))
-	dv.add_child(UIKit.label(Fmt.num(float(d["debt_paid"])) + " / " + Fmt.num(Game.debt_total()) + " " + tr("GOLD"), 24))
-	dv.add_child(UIKit.bar(float(d["debt_paid"]), Game.debt_total(), UIKit.RED, 20))
-	dv.add_child(UIKit.label(tr("FAVOR") % [int(d["favor"]), int(d["favor"]) * 5], 20, UIKit.GOLD))
-	var pay := UIKit.button(tr("DEBT_PAY"), _pay)
+	dv.add_child(UIKit.label(tr("DEBT_TITLE") % [int(d["debt_tier"])], 22, UIKit.RED))
+	dv.add_child(UIKit.bar(float(d["debt_paid"]), Game.debt_total(), UIKit.RED, 14))
+	var drow := UIKit.hbox(10)
+	dv.add_child(drow)
+	var dl := UIKit.label(Fmt.num(float(d["debt_paid"])) + " / " + Fmt.num(Game.debt_total()) + "   ·   " + tr("FAVOR") % [int(d["favor"]), int(d["favor"]) * 5], 17, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT)
+	dl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	drow.add_child(dl)
+	var pay := UIKit.button(tr("DEBT_PAY"), _pay, 17, 48)
 	pay.disabled = float(d["vault"]) <= 0.0
-	dv.add_child(pay)
-
-	# --- Tresor ---
-	var vp := UIKit.panel(UIKit.GOLD)
-	root.add_child(vp)
-	var vh := UIKit.hbox(10)
-	vp.add_child(vh)
-	var g := UIKit.label(tr("VAULT") + "\n" + Fmt.num(float(d["vault"])) + " " + tr("GOLD"), 26, UIKit.GOLD)
-	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vh.add_child(g)
-	var s := UIKit.label(tr("SOULS") + "\n" + Fmt.num(float(d["souls"])), 26, UIKit.BLUE)
-	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vh.add_child(s)
-
-	root.add_child(UIKit.spacer(6))
+	drow.add_child(pay)
+	dp.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var cta: Button
 	if Game.run:
 		var dg: Dictionary = Defs.DUNGEONS[Game.run.dungeon]
-		root.add_child(UIKit.accent_button(tr("BTN_RESUME") + "\n" + tr("RESUME_INFO") % [tr(dg["name"]), Game.run.depth, Fmt.num(Game.run.bag)], func(): main.resume_run(), UIKit.GOLD, 28, 110))
+		cta = UIKit.accent_button(tr("BTN_RESUME") + "\n" + tr("RESUME_INFO") % [tr(dg["name"]), Game.run.depth, Fmt.num(Game.run.bag)], func(): main.resume_run(), UIKit.GOLD, 22, 110)
 	else:
-		root.add_child(UIKit.accent_button(tr("BTN_DESCEND"), func(): go("dungeons"), UIKit.RED, 34, 110))
-	var n_ready := Game.expeditions_ready()
-	var tav_txt := tr("BTN_TAVERN")
-	if n_ready > 0:
-		tav_txt += "  " + tr("EX_READY_BADGE") % [n_ready]
-	var tav := UIKit.button(tav_txt, func(): go("tavern"))
-	if n_ready > 0:
-		tav.add_theme_stylebox_override("normal", UIKit.box(UIKit.PANEL, UIKit.GOLD, 4, 6, 14))
-	root.add_child(tav)
-	root.add_child(UIKit.button(tr("BTN_HEROES"), func(): go("heroes")))
-	root.add_child(UIKit.button(tr("BTN_TALENTS"), func(): go("talents")))
+		cta = UIKit.accent_button(tr("BTN_DESCEND"), func(): go("dungeons"), UIKit.RED, 30, 110)
+	cta.custom_minimum_size.x = 380
+	top.add_child(cta)
+
+	# Gebäude
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 14)
+	root.add_child(grid)
+	for id in Defs.BUILDING_ORDER:
+		grid.add_child(_building_card(id))
+
 	var bottom := UIKit.hbox(10)
 	root.add_child(bottom)
-	var lang := UIKit.button(tr("BTN_LANG"), _toggle_lang, 22, 60)
-	lang.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var lang := UIKit.button(tr("BTN_LANG"), _toggle_lang, 18, 52)
 	bottom.add_child(lang)
-	var reset := UIKit.button(tr("BTN_RESET"), _reset, 22, 60)
-	reset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var reset := UIKit.button(tr("BTN_RESET"), _reset, 18, 52)
 	bottom.add_child(reset)
-	root.add_child(UIKit.label(tr("HUB_RUNS") % [int(d["runs"])], 18, UIKit.DIM))
+	var runs := UIKit.label(tr("HUB_RUNS") % [int(d["runs"])], 16, UIKit.DIM, HORIZONTAL_ALIGNMENT_RIGHT)
+	runs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bottom.add_child(runs)
+
+## Gebäude-Karte: Symbol, Name, Stufe + Balken, Effekt, Betreten / Ausbauen.
+func _building_card(id: String) -> Control:
+	var b: Dictionary = Defs.BUILDINGS[id]
+	var lvl := Game.building_level(id)
+	var locked := lvl <= 0
+	var p := UIKit.panel(UIKit.GOLD if not locked else UIKit.DIM)
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p.custom_minimum_size = Vector2(540, 0)
+	var h := UIKit.hbox(14)
+	p.add_child(h)
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", UIKit.box(Color(0, 0, 0, 0.35), Color(1, 1, 1, 0.12), 2, 0, 6))
+	frame.add_child(Chrome.icon(b["icon"], 72))
+	h.add_child(frame)
+	var v := UIKit.vbox(3)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	var head := UIKit.hbox(8)
+	v.add_child(head)
+	var nm := UIKit.label(tr(b["name"]), 22, UIKit.BONE if not locked else UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT)
+	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(nm)
+	head.add_child(UIKit.label(tr("LVL_OF") % [lvl, int(b["max"])] if not locked else tr("LOCKED"), 17, UIKit.GOLD if not locked else UIKit.DIM, HORIZONTAL_ALIGNMENT_RIGHT))
+	v.add_child(UIKit.bar(lvl, int(b["max"]), UIKit.GOLD, 8))
+	v.add_child(UIKit.label(_effect_text(id, lvl), 15, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT))
+	var row := UIKit.hbox(8)
+	v.add_child(row)
+	if not locked and b["screen"] != "":
+		var enter := UIKit.accent_button(tr("BTN_ENTER"), func(): go(b["screen"]), UIKit.GREEN, 17, 50)
+		enter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(enter)
+	if id == "treasury" and not locked:
+		var stored := Game.treasury_stored()
+		var col := UIKit.accent_button(tr("BTN_COLLECT") % [Fmt.num(stored)], func():
+			Game.collect_treasury()
+			go("hub"), UIKit.GOLD, 17, 50)
+		col.disabled = stored < 1.0
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(col)
+	if not Game.building_maxed(id):
+		var cost := Game.building_next_cost(id)
+		var up := UIKit.button((tr("BTN_UNLOCK") if locked else tr("BTN_BUILD")) % [Fmt.num(cost)], func():
+			Game.upgrade_building(id)
+			go("hub"), 17, 50)
+		up.disabled = float(Game.data["vault"]) < cost
+		up.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(up)
+	if locked:
+		p.modulate = Color(0.75, 0.75, 0.8)
+	if id == "tavern" and Game.expeditions_ready() > 0:
+		nm.text += "  " + tr("EX_READY_BADGE") % [Game.expeditions_ready()]
+		nm.add_theme_color_override("font_color", UIKit.GOLD)
+	return p
+
+func _effect_text(id: String, lvl: int) -> String:
+	var l := maxi(1, lvl)
+	match id:
+		"tavern":
+			return tr("BLD_TAVERN_D") % [Game.expedition_slots()]
+		"forge":
+			return tr("BLD_FORGE_D") % [mini(50, 5 * (l - 1)), 3 * (l - 1)]
+		"store":
+			return tr("BLD_STORE_D") % [2 + lvl]
+		"merchant":
+			return tr("BLD_MERCHANT_D") % [3 + l / 2]
+		"guild":
+			return tr("BLD_GUILD_D") % [2 + l / 2]
+		"temple":
+			return tr("BLD_TEMPLE_D") % [10 * (l - 1)]
+		"treasury":
+			return tr("BLD_TREASURY_D") % [Fmt.num(Defs.treasury_rate(l) * Game.gold_mult())]
+	return ""
 
 func _pay() -> void:
 	var msgs := Game.pay_debt()

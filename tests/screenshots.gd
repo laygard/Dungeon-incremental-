@@ -20,6 +20,14 @@ func _initialize() -> void:
 	G.data["debt_paid"] = 12000.0
 	G.data["favor"] = 1
 	G.data["unlocked"] = 2
+	G.data["hired"] = ["finn", "mirabell", "lou", "sera"]
+	G.data["party"] = Defs.CLASSIC_PARTY.duplicate()
+	G.data["buildings"] = {"tavern": 2, "forge": 3, "temple": 1, "store": 1, "merchant": 1, "guild": 1, "treasury": 0}
+	G.data["consumables"] = {"potion": 2, "bomb": 1, "lantern": 1}
+	G.data["auto_explore"] = false
+	for i in 3:
+		G.add_weapon({"uid": 0, "type": "sword", "rarity": 0, "level": 2, "plus": 0, "xp": 0.0})
+	G.sync_recruits()
 	root.get_node("I18n").apply_locale(lang)
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
@@ -27,6 +35,11 @@ func _initialize() -> void:
 	await _shot(main, "01_hub", "hub")
 	await _shot(main, "02_dungeons", "dungeons")
 	await _shot(main, "03_heroes", "heroes")
+	await _shot(main, "12_forge", "forge")
+	await _shot(main, "13_store", "store")
+	await _shot(main, "14_merchant", "merchant")
+	await _shot(main, "15_guild", "guild")
+	await _shot(main, "16_tavern", "tavern")
 	G.start_run(0)
 	G.run.depth = 4
 	G.run.greed = 3
@@ -34,6 +47,12 @@ func _initialize() -> void:
 	G.gen_doors()
 	G.run.doors = ["fight", "elite", "gamble"]
 	await _shot(main, "04_floor", "floor")
+	main.current._auto_battle("fight")
+	await _frames(70)
+	_save("17_auto_battle")
+	G.run.in_combat = ""
+	main.go("hub")
+	await _frames(2)
 	main.go("combat", {"kind": "fight"})
 	await _frames(6)
 	var cs = main.current

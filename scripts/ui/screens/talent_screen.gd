@@ -1,8 +1,11 @@
 extends Screen
 ## Seelen-Altar: permanente Talente.
 
+func _init() -> void:
+	nav_tab = "talents"
+	nav_title = TranslationServer.translate("BLD_TEMPLE")
+
 func build() -> void:
-	root.add_child(UIKit.title(tr("TALENTS_T"), UIKit.BLUE, 48))
 	root.add_child(UIKit.label(tr("SOULS") + ": " + Fmt.num(float(Game.data["souls"])), 28, UIKit.BLUE))
 	var list := scroll_area()
 	for id in Defs.TALENTS.keys():
@@ -21,7 +24,6 @@ func build() -> void:
 			v.add_child(b)
 		else:
 			v.add_child(UIKit.label(tr("MAXED"), 22, UIKit.GOLD))
-	root.add_child(UIKit.button(tr("BACK"), func(): go("hub")))
 
 func _buy(id: String) -> void:
 	Game.buy_talent(id)

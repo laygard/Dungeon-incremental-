@@ -12,6 +12,10 @@ const SCREENS := {
 	"gamble": preload("res://scripts/ui/screens/gamble_screen.gd"),
 	"run_end": preload("res://scripts/ui/screens/run_end_screen.gd"),
 	"tavern": preload("res://scripts/ui/screens/tavern_screen.gd"),
+	"forge": preload("res://scripts/ui/screens/forge_screen.gd"),
+	"store": preload("res://scripts/ui/screens/store_screen.gd"),
+	"merchant": preload("res://scripts/ui/screens/merchant_screen.gd"),
+	"guild": preload("res://scripts/ui/screens/guild_screen.gd"),
 }
 
 var current: Control
@@ -45,7 +49,10 @@ func resume_run() -> void:
 	if r == null:
 		go("hub")
 	elif r.in_combat != "":
-		go("combat", {"kind": r.in_combat})
+		if bool(Game.data.get("auto_battle", true)):
+			go("floor")
+		else:
+			go("combat", {"kind": r.in_combat})
 	elif r.resolved:
 		go("decision")
 	else:

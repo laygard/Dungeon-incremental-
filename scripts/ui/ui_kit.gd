@@ -161,7 +161,8 @@ static func label(text: String, size := 26, color := BONE, align := HORIZONTAL_A
 	var l := Label.new()
 	l.text = text
 	l.horizontal_alignment = align
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# Kurze Texte nie umbrechen (sonst werden sie in HBoxen senkrecht gestapelt)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if text.length() > 28 else TextServer.AUTOWRAP_OFF
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -178,7 +179,11 @@ static func button(text: String, cb: Callable, size := 26, min_h := 72) -> Butto
 	b.text = text
 	b.custom_minimum_size = Vector2(0, min_h)
 	b.add_theme_font_size_override("font_size", size)
-	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# Nur lange Beschriftungen umbrechen – kurze würden in HBoxen senkrecht gestapelt
+	var longest := 0
+	for line in text.split("\n"):
+		longest = maxi(longest, line.length())
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if longest > 34 else TextServer.AUTOWRAP_OFF
 	b.pressed.connect(cb)
 	juice(b)
 	return b

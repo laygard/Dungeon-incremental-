@@ -32,15 +32,17 @@ const CLASSES := {
 
 const HEROES := [
 	{"id": "brakka", "name": "HERO_BRAKKA", "class": "warrior", "slot": 0, "accent": Color(0.75, 0.20, 0.18)},
-	{"id": "finn", "name": "HERO_FINN", "class": "rogue", "slot": 1, "accent": Color(0.55, 0.80, 0.35)},
-	{"id": "mirabell", "name": "HERO_MIRABELL", "class": "mage", "slot": 2, "accent": Color(0.95, 0.50, 0.15)},
-	{"id": "lou", "name": "HERO_LOU", "class": "gambler", "slot": 3, "accent": Color(0.90, 0.72, 0.20)},
-	{"id": "sera", "name": "HERO_SERA", "class": "cleric", "slot": 3, "accent": Color(0.95, 0.90, 0.55)},
+	{"id": "finn", "name": "HERO_FINN", "class": "rogue", "slot": 1, "accent": Color(0.55, 0.80, 0.35), "price": 120.0},
+	{"id": "mirabell", "name": "HERO_MIRABELL", "class": "mage", "slot": 2, "accent": Color(0.95, 0.50, 0.15), "price": 350.0},
+	{"id": "lou", "name": "HERO_LOU", "class": "gambler", "slot": 3, "accent": Color(0.90, 0.72, 0.20), "price": 800.0},
+	{"id": "sera", "name": "HERO_SERA", "class": "cleric", "slot": 3, "accent": Color(0.95, 0.90, 0.55), "price": 1600.0},
 	{"id": "vex", "name": "HERO_VEX", "class": "ranger", "slot": 2, "accent": Color(0.35, 0.75, 0.70), "unlock": 0},
 	{"id": "grom", "name": "HERO_GROM", "class": "berserker", "slot": 0, "accent": Color(0.85, 0.30, 0.10), "unlock": 1},
 ]
-## unlock = Index des Dungeons, dessen Boss besiegt sein muss (fehlt = von Anfang an)
-const START_PARTY := ["brakka", "finn", "mirabell", "lou"]
+## unlock = Index des Dungeons, dessen Boss besiegt sein muss; price = in der Taverne anheuern.
+## Man startet allein mit Brakka und baut die Gruppe nach und nach auf.
+const START_PARTY := ["brakka"]
+const CLASSIC_PARTY := ["brakka", "finn", "mirabell", "lou"]
 
 # --- Waffentypen (jede Waffe bringt 2 Fähigkeiten mit) --------------------------
 const WEAPON_TYPES := {
@@ -176,7 +178,9 @@ const TALENTS := {
 }
 
 # --- Expeditionen ---------------------------------------------------------------------
+# xp = EP-Faktor (ohne Angabe = mult). "train" = Trainingsmission: viel EP, kaum Gold.
 const EXPEDITIONS := {
+	"train": {"name": "EX_TRAIN", "minutes": 60.0, "mult": 0.2, "xp": 5.0, "weapon": 0.0, "souls": 0.0},
 	"scout": {"name": "EX_SCOUT", "minutes": 30.0, "mult": 1.0, "weapon": 0.05, "souls": 0.0},
 	"raid": {"name": "EX_RAID", "minutes": 120.0, "mult": 4.5, "weapon": 0.20, "souls": 1.0},
 	"delve": {"name": "EX_DELVE", "minutes": 480.0, "mult": 16.0, "weapon": 0.55, "souls": 3.0},
@@ -238,17 +242,96 @@ static func talent_cost(id: String, level: int) -> float:
 	var t: Dictionary = TALENTS[id]
 	return ceil(float(t["base"]) * pow(float(t["growth"]), level))
 
+## Angeheuerte Rekruten (vom Spielstand gefüllt) – gleiche Felder wie HEROES + "trait", "tier".
+static var RECRUITS: Array = []
+
+static func all_heroes() -> Array:
+	return HEROES + RECRUITS
+
 static func class_of(hero_id: String) -> String:
-	for h in HEROES:
-		if h["id"] == hero_id:
-			return h["class"]
-	return ""
+	return String(hero_def(hero_id).get("class", ""))
 
 static func hero_def(hero_id: String) -> Dictionary:
 	for h in HEROES:
 		if h["id"] == hero_id:
 			return h
+	for h in RECRUITS:
+		if h["id"] == hero_id:
+			return h
 	return {}
+
+# --- Spezial-Zauber des Spielers (im Auto-Kampf, kosten Mana) ------------------------
+const SPELLS := {
+	"meteor": {"name": "SP_METEOR", "desc": "SP_METEOR_D", "icon": "sp_fire", "cost": 5},
+	"heal_wave": {"name": "SP_HEAL", "desc": "SP_HEAL_D", "icon": "sp_heal", "cost": 4},
+	"ward": {"name": "SP_WARD", "desc": "SP_WARD_D", "icon": "sp_ward", "cost": 3},
+	"frost": {"name": "SP_FROST", "desc": "SP_FROST_D", "icon": "sp_frost", "cost": 7},
+}
+const SPELL_ORDER := ["meteor", "heal_wave", "ward", "frost"]
+const MANA_MAX := 10.0
+
+# --- Prestige ----------------------------------------------------------------------
+const PRESTIGE_LEVEL := 15       # Mindeststufe für den ersten Aufstieg
+const PRESTIGE_STEP := 5         # +5 Stufen je weiterem Stern
+const STAR_BONUS := 0.25         # +25 % LP/ANG je Stern
+
+# --- Waffen-EP --------------------------------------------------------------------
+static func weapon_xp_needed(level: int) -> float:
+	return 30.0 * pow(1.16, level - 1)
+
+# --- Stadt: Gebäude -----------------------------------------------------------------
+# unlock: Gold zum Freischalten (0 = von Anfang an). cost: Ausbau-Basis, wächst ×growth je Stufe.
+const BUILDINGS := {
+	"tavern": {"name": "BLD_TAVERN", "desc": "BLD_TAVERN_D", "icon": "mug", "unlock": 0.0, "cost": 120.0, "growth": 2.4, "max": 5, "screen": "tavern"},
+	"forge": {"name": "BLD_FORGE", "desc": "BLD_FORGE_D", "icon": "anvil", "unlock": 0.0, "cost": 150.0, "growth": 2.2, "max": 10, "screen": "forge"},
+	"store": {"name": "BLD_STORE", "desc": "BLD_STORE_D", "icon": "potion", "unlock": 100.0, "cost": 200.0, "growth": 2.3, "max": 5, "screen": "store"},
+	"merchant": {"name": "BLD_MERCHANT", "desc": "BLD_MERCHANT_D", "icon": "bag", "unlock": 350.0, "cost": 400.0, "growth": 2.4, "max": 5, "screen": "merchant"},
+	"guild": {"name": "BLD_GUILD", "desc": "BLD_GUILD_D", "icon": "w_sword", "unlock": 700.0, "cost": 700.0, "growth": 2.5, "max": 5, "screen": "guild"},
+	"temple": {"name": "BLD_TEMPLE", "desc": "BLD_TEMPLE_D", "icon": "shrine", "unlock": 0.0, "cost": 300.0, "growth": 2.6, "max": 5, "screen": "talents"},
+	"treasury": {"name": "BLD_TREASURY", "desc": "BLD_TREASURY_D", "icon": "chest", "unlock": 1500.0, "cost": 1500.0, "growth": 2.2, "max": 10, "screen": ""},
+}
+const BUILDING_ORDER := ["tavern", "forge", "store", "merchant", "guild", "temple", "treasury"]
+
+static func building_cost(id: String, level: int) -> float:
+	var b: Dictionary = BUILDINGS[id]
+	if level <= 0:
+		return float(b["unlock"])
+	return ceil(float(b["cost"]) * pow(float(b["growth"]), level - 1))
+
+## Schatzkammer: Gold pro Stunde (Idle), Lager max. 8 h.
+static func treasury_rate(level: int) -> float:
+	if level <= 0:
+		return 0.0
+	return 40.0 * pow(1.9, level - 1)
+
+# --- Krämer: Verbrauchsgüter ----------------------------------------------------------
+# where: map = auf der Karte nutzbar, combat = im Kampf
+const ITEMS := {
+	"potion": {"name": "IT_POTION", "desc": "IT_POTION_D", "icon": "potion", "price": 40.0, "where": "map"},
+	"salts": {"name": "IT_SALTS", "desc": "IT_SALTS_D", "icon": "skull", "price": 90.0, "where": "map"},
+	"lantern": {"name": "IT_LANTERN", "desc": "IT_LANTERN_D", "icon": "stairs", "price": 60.0, "where": "map"},
+	"bomb": {"name": "IT_BOMB", "desc": "IT_BOMB_D", "icon": "coins", "price": 70.0, "where": "combat"},
+}
+const ITEM_ORDER := ["potion", "bomb", "salts", "lantern"]
+
+# --- Gildenhaus: Rekruten mit Eigenschaften ------------------------------------------
+# v = Stärke je Stufe (Gewöhnlich ×1, Selten ×1.5, Episch ×2)
+const TRAITS := {
+	"tough": {"name": "TR_TOUGH", "desc": "TR_TOUGH_D", "v": 0.20},
+	"brutal": {"name": "TR_BRUTAL", "desc": "TR_BRUTAL_D", "v": 0.15},
+	"greedy": {"name": "TR_GREEDY", "desc": "TR_GREEDY_D", "v": 0.10},
+	"learner": {"name": "TR_LEARNER", "desc": "TR_LEARNER_D", "v": 0.30},
+	"blessed": {"name": "TR_BLESSED", "desc": "TR_BLESSED_D", "v": 0.06},
+	"smith": {"name": "TR_SMITH", "desc": "TR_SMITH_D", "v": 0.40},
+}
+const TIER_MULT := [1.0, 1.5, 2.0]
+const TIER_KEYS := ["RAR_0", "RAR_1", "RAR_2"]
+const NAME_A := ["Bor", "Kal", "Mira", "Ten", "Ul", "Fen", "Rag", "Is", "Dor", "Vel", "Gra", "Sel", "Ash", "Nim", "Tor", "Yra"]
+const NAME_B := ["dor", "ka", "wen", "rik", "ma", "nar", "bert", "lin", "gar", "ia", "vik", "olf", "ena", "mund"]
+const RECRUIT_ACCENTS := [Color("ef7d57"), Color("41a6f6"), Color("a7f070"), Color("ffcd75"), Color("b13e53"), Color("73eff7"), Color("94b0c2")]
+
+static func recruit_price(tier: int, n_owned: int) -> float:
+	return ceil(250.0 * pow(2.2, tier) * pow(1.35, n_owned))
 
 static func playable_dungeons() -> int:
 	var n := 0

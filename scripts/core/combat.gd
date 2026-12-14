@@ -52,6 +52,7 @@ var events: Array = []
 var stolen := 0.0
 var steal_base := 0.0
 var result := ""
+var mana := 2.0                 # Spieler-Mana für Spezial-Zauber (Auto-Kampf)
 
 
 func _init(hero_units: Array, enemy_units: Array, r: RandomNumberGenerator, max_e: int, steal_gold_base: float) -> void:
@@ -292,6 +293,81 @@ func _apply_fx(src: Unit, fx: Dictionary, targets: Array) -> void:
 				src.hp = maxf(1.0, src.hp - loss)
 				_ev("dmg", src, loss)
 				_ev("text", src, 0.0, "TXT_ENERGY_LOSE")
+
+## Auto-Kampf: genau eine sinnvolle Helden-Aktion ausführen. false = nichts mehr möglich.
+func auto_step() -> bool:
+	if result != "":
+		return false
+	for slot in 4:
+		var h := hero_in_slot(slot)
+		if h == null or not h.alive():
+			continue
+		if not h.front() and h.cls == "warrior" and can_swap(h):
+			swap(h)
+			return true
+		for ab in h.abilities:
+			if can_use(h, ab) != "":
+				continue
+			var t = null
+			if needs_target(ab):
+				var ts := valid_targets(h, ab)
+				if ts.is_empty():
+					continue
+				if Defs.ABILITIES[ab]["target"] == "ally":
+					ts.sort_custom(func(a, b): return a.hp / a.max_hp < b.hp / b.max_hp)
+					if ts[0].hp / ts[0].max_hp > 0.6:
+						continue
+				else:
+					ts.sort_custom(func(a, b): return a.hp < b.hp)
+				t = ts[0]
+			if use(h, ab, t):
+				return true
+	return false
+
+func gain_mana(n: float) -> void:
+	mana = minf(Defs.MANA_MAX, mana + n)
+
+## Spezial-Zauber des Spielers. Stärke richtet sich nach der Party.
+func cast(spell: String) -> bool:
+	var cost := float(Defs.SPELLS[spell]["cost"])
+	if result != "" or mana < cost:
+		return false
+	mana -= cost
+	var alive_h := living(heroes)
+	var atk := 0.0
+	var mhp := 0.0
+	for h in alive_h:
+		atk += h.atk
+		mhp += h.max_hp
+	if alive_h.size() > 0:
+		atk /= alive_h.size()
+		mhp /= alive_h.size()
+	match spell:
+		"meteor":
+			for e in living(enemies):
+				_damage(e, atk * 1.6, false)
+		"heal_wave":
+			for h in alive_h:
+				_heal(h, h.max_hp * 0.35)
+		"ward":
+			for h in alive_h:
+				h.block += ceilf(mhp * 0.30)
+				_ev("block", h, ceilf(mhp * 0.30))
+		"frost":
+			for e in living(enemies):
+				e.st["stun"] = maxi(int(e.st["stun"]), 1)
+				_ev("status", e, 0.0, "ST_STUN")
+	_check_end()
+	return true
+
+## Feuerbombe (Verbrauchsgut): trifft alle Gegner, kostet keine Energie.
+func bomb(amount: float) -> void:
+	for e in living(enemies):
+		_damage(e, amount)
+		if e.alive():
+			e.st["burn_t"] = maxi(int(e.st["burn_t"]), 2)
+			e.st["burn_d"] = maxf(float(e.st["burn_d"]), amount * 0.15)
+	_check_end()
 
 func _damage(t: Unit, amount: float, crit := false) -> void:
 	if t.st["vuln"] > 0:

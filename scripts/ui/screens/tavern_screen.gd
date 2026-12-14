@@ -1,5 +1,5 @@
 extends Screen
-## Taverne: Party zusammenstellen (4 Helden) und freie Helden auf Expeditionen schicken.
+## Taverne: Helden anheuern, Party (1–4) zusammenstellen, freie Helden auf Expeditionen schicken.
 
 var timer_labels: Array = []      # [Label, expedition-dict]
 var plan_hero := ""
@@ -9,8 +9,11 @@ var preview_lbl: Label
 var _tick := 0.0
 
 
+func _init() -> void:
+	nav_tab = "hub"
+	nav_title = TranslationServer.translate("TAVERN_T")
+
 func build() -> void:
-	root.add_child(UIKit.title(tr("TAVERN_T"), UIKit.GOLD, 48))
 	var list := scroll_area()
 
 	# --- Party ---
@@ -45,11 +48,11 @@ func build() -> void:
 	list.add_child(UIKit.spacer(8))
 	list.add_child(UIKit.label(tr("ROSTER_T"), 30, UIKit.BONE))
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
 	list.add_child(grid)
-	for h in Defs.HEROES:
+	for h in Defs.all_heroes():
 		grid.add_child(_roster_card(h))
 
 	# --- Expeditionen ---
@@ -60,7 +63,7 @@ func build() -> void:
 		list.add_child(_expedition_card(i))
 	list.add_child(_planner())
 
-	root.add_child(UIKit.button(tr("BACK"), func(): go("hub")))
+	root.add_child(UIKit.button(tr("BACK_TOWN"), func(): go("hub"), 18, 52))
 
 func _roster_card(h: Dictionary) -> Control:
 	var hid: String = h["id"]
@@ -72,8 +75,21 @@ func _roster_card(h: Dictionary) -> Control:
 	v.add_child(f)
 	v.add_child(UIKit.label(tr(h["name"]), 20, h["accent"]))
 	v.add_child(UIKit.label(tr(Defs.CLASSES[h["class"]]["name"]) + " · " + tr("LV") + " " + str(Game.hero_level(hid)), 16, UIKit.GREY))
+	if h.has("trait"):
+		v.add_child(UIKit.label(tr(Defs.TRAITS[h["trait"]]["name"]), 15, Defs.RARITY_COLORS[int(h["tier"])]))
 	var status := ""
 	var col := UIKit.GREEN
+	if not Game.hero_unlocked(hid) and h.has("price"):
+		status = tr("FOR_HIRE")
+		col = UIKit.GOLD
+		v.add_child(UIKit.label(status, 16, col))
+		var hb := UIKit.accent_button(tr("BTN_HIRE") % [Fmt.num(Game.hire_price(hid))], func():
+			if Game.hire_hero(hid):
+				go_keep()
+				main.message(tr("HIRED_T"), tr("HIRED_D") % [tr(h["name"])]), UIKit.GREEN, 17, 50)
+		hb.disabled = float(Game.data["vault"]) < Game.hire_price(hid)
+		v.add_child(hb)
+		return p
 	if not Game.hero_unlocked(hid):
 		status = tr("LOCKED_BY_BOSS") % [tr(Defs.ENEMIES[Defs.DUNGEONS[int(h["unlock"])]["boss"]]["name"])]
 		col = UIKit.DIM

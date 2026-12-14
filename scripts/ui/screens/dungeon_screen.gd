@@ -1,8 +1,11 @@
 extends Screen
 ## Auswahl des Dungeons (Dungeon-Kette).
 
+func _init() -> void:
+	nav_tab = "dungeons"
+	nav_title = TranslationServer.translate("NAV_DUNGEON")
+
 func build() -> void:
-	root.add_child(UIKit.title(tr("DUNGEONS_T"), UIKit.RED, 48))
 	root.add_child(UIKit.label(tr("DUNGEONS_SUB"), 22, UIKit.GREY))
 	var list := scroll_area()
 	var unlocked := int(Game.data["unlocked"])
@@ -25,7 +28,6 @@ func build() -> void:
 			v.add_child(UIKit.accent_button(tr("BTN_ENTER"), func(): _enter(idx), dg["accent"], 28, 76))
 		elif dg["playable"]:
 			v.add_child(UIKit.label(tr("DG_LOCKED"), 20, UIKit.DIM))
-	root.add_child(UIKit.button(tr("BACK"), func(): go("hub")))
 
 func _enter(i: int) -> void:
 	var prob := Game.party_problem()

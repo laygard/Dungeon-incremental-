@@ -25,6 +25,10 @@ var _light: GradientTexture2D
 var _enemy_shape := "skeleton"
 var _boss_shape := "boss_crown"
 var _first := true
+var _fig_ids: Array = []              # Helden-ID je Figur
+var battle := {}                      # Combat.Unit -> Figure (während eines Auto-Kampfs)
+var _enemy_figs: Array = []
+var in_battle := false
 
 func setup(map: Dictionary, acc: Color, enemy_shape: String, boss_shape: String) -> void:
 	m = map
@@ -49,12 +53,112 @@ func _ready() -> void:
 	_light.height = 256
 	resized.connect(_on_resized)
 
-func add_hero(shape: String, acc: Color) -> void:
+func add_hero(hid: String, shape: String, acc: Color) -> void:
 	var f := HeroArt.make(shape, acc, 64)
 	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	f.size = Vector2(64, 64)
 	add_child(f)
 	_figs.append(f)
+	_fig_ids.append(hid)
+
+# --- Auto-Kampf im Raum ------------------------------------------------------------
+func start_battle(c: Combat) -> void:
+	in_battle = true
+	battle.clear()
+	for u in c.heroes:
+		var k := _fig_ids.find(u.id)
+		if k >= 0:
+			battle[u] = _figs[k]
+	for u in c.enemies:
+		var fs := 80.0 if u.boss else 64.0
+		var f := HeroArt.make(u.shape, u.accent, fs)
+		f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		f.size = Vector2(fs, fs)
+		f.flip = true
+		add_child(f)
+		_enemy_figs.append(f)
+		battle[u] = f
+		f.position = battle_pos(u) + Vector2(40, 0)
+		f.modulate.a = 0.0
+		f.create_tween().tween_property(f, "modulate:a", 1.0, 0.3)
+	layout_battle(true)
+
+func battle_pos(u: Combat.Unit) -> Vector2:
+	var rr := room_rect(int(m["pos"]))
+	var front := u.slot < 2
+	var lane := u.slot % 2
+	var fx := 0.37 if front else 0.14
+	if not u.is_hero:
+		fx = 1.0 - fx
+	var feet := Vector2(rr.position.x + rr.size.x * fx, rr.position.y + rr.size.y * (0.48 if lane == 0 else 0.90))
+	var f: Figure = battle[u]
+	return (feet - Vector2(f.size.x / 2.0, f.size.y)).round()
+
+func layout_battle(animated := false) -> void:
+	for u in battle.keys():
+		var f: Figure = battle[u]
+		f.z_index = int(battle_pos(u).y + f.size.y)
+		if u.is_hero:
+			f.flip = false
+		if animated:
+			f.create_tween().tween_property(f, "position", battle_pos(u), 0.25)
+		else:
+			f.position = battle_pos(u)
+
+func play_events(evs: Array) -> void:
+	for e in evs:
+		var u: Combat.Unit = e["unit"]
+		if u == null or not battle.has(u):
+			continue
+		var f: Figure = battle[u]
+		match e["kind"]:
+			"ability", "enemy_act":
+				f.lunge()
+			"dmg":
+				f.hit()
+				_pop(f, "-" + Fmt.num(e["amount"]), UIKit.RED if not u.is_hero else UIKit.ORANGE, 24 if e.get("crit", false) else 18)
+			"dot":
+				_pop(f, "-" + Fmt.num(e["amount"]), UIKit.LIME if e["text"] == "ST_POISON" else UIKit.ORANGE, 16)
+			"heal":
+				_pop(f, "+" + Fmt.num(e["amount"]), UIKit.GREEN, 18)
+			"block":
+				_pop(f, "+" + Fmt.num(e["amount"]), UIKit.BLUE, 16)
+			"blocked":
+				_pop(f, TranslationServer.translate("TXT_BLOCKED"), UIKit.BLUE, 15)
+			"gold":
+				_pop(f, "+" + Fmt.num(e["amount"]), UIKit.GOLD, 18)
+			"death":
+				f.set_dead(true)
+			"swap":
+				layout_battle(true)
+			"text":
+				if e["text"] == "TXT_REVIVE":
+					f.set_dead(false)
+	queue_redraw()
+
+func _pop(f: Control, text: String, col: Color, fs: int) -> void:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", UIKit.pixel_font())
+	l.add_theme_font_size_override("font_size", fs)
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_constant_override("outline_size", 8)
+	l.add_theme_color_override("font_outline_color", Color("1a1c2c"))
+	l.z_index = 4000
+	add_child(l)
+	l.position = f.position + Vector2(f.size.x / 2.0 - 16 + randf_range(-10, 10), -14)
+	var tw := l.create_tween()
+	tw.tween_property(l, "position:y", l.position.y - 36, 0.7)
+	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.7).set_delay(0.35)
+	tw.tween_callback(l.queue_free)
+
+func end_battle() -> void:
+	for f in _enemy_figs:
+		f.queue_free()
+	_enemy_figs.clear()
+	battle.clear()
+	in_battle = false
+	queue_redraw()
 
 # --- Geometrie --------------------------------------------------------------------
 func cell_size() -> Vector2:
@@ -67,7 +171,7 @@ func room_center(i: int) -> Vector2:
 
 func room_rect(i: int) -> Rect2:
 	var cs := cell_size()
-	var rs := Vector2(floor(cs.x * 0.62 / PX) * PX, floor(cs.y * 0.62 / PX) * PX)
+	var rs := Vector2(floor(cs.x * 0.74 / PX) * PX, floor(cs.y * 0.74 / PX) * PX)
 	return Rect2(room_center(i) - rs / 2.0 - Vector2(0, 8), rs)
 
 func _on_resized() -> void:
@@ -120,6 +224,8 @@ func _follow(delta: float, snap := false) -> void:
 func _process(delta: float) -> void:
 	_follow(delta, _first)
 	_first = false
+	if in_battle:
+		queue_redraw()
 	if not walking:
 		return
 	var lead := _trail[_trail.size() - 1]
@@ -195,7 +301,7 @@ func _draw() -> void:
 	var font := UIKit.font()
 	for i in m["rooms"].size():
 		var r: Dictionary = m["rooms"][i]
-		if not r["seen"]:
+		if not r["seen"] or (in_battle and i == int(m["pos"])):
 			continue
 		var shape := _icon_for(r)
 		if shape == "":
@@ -228,6 +334,17 @@ func _draw() -> void:
 			var tp := Vector2(c.x - tw / 2.0, c.y + 24)
 			draw_string_outline(font, tp, cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 6, Color("1a1c2c"))
 			draw_string(font, tp, cap, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, col)
+	# LP-Balken im Auto-Kampf
+	for u in battle.keys():
+		if not u.alive():
+			continue
+		var f: Figure = battle[u]
+		var bw := f.size.x - 16.0
+		var bp := f.position + Vector2(8, -6)
+		draw_rect(Rect2(bp - Vector2(1, 1), Vector2(bw + 2, 7)), Color("1a1c2c"))
+		draw_rect(Rect2(bp, Vector2(bw * clampf(u.hp / u.max_hp, 0.0, 1.0), 5)), UIKit.GREEN if u.is_hero else UIKit.RED)
+		if u.block > 0.0:
+			draw_rect(Rect2(bp + Vector2(0, -4), Vector2(bw, 2)), UIKit.BLUE)
 	# Licht um die Party
 	if not _trail.is_empty():
 		var lp := _trail[_trail.size() - 1]
@@ -274,7 +391,7 @@ func _render() -> Image:
 				vis[y * W + x] = maxi(vis[y * W + x], level)
 	for i in m["rooms"].size():
 		var r: Dictionary = m["rooms"][i]
-		if not r["seen"]:
+		if not r["seen"] or (in_battle and i == int(m["pos"])):
 			continue
 		var rr := room_rect(i)
 		var lvl := 2 if (r["done"] or i == int(m["pos"])) else 1

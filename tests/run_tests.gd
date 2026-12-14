@@ -7,6 +7,14 @@ var fails := 0
 var G
 var I
 
+## Frischer Spielstand mit klassischer 4er-Party (alle Start-Helden angeheuert).
+func _fresh() -> void:
+	G.data = G.default_data()
+	G.data["intro_seen"] = true
+	G.data["hired"] = ["finn", "mirabell", "lou", "sera"]
+	G.data["party"] = Defs.CLASSIC_PARTY.duplicate()
+	G.sync_recruits()
+
 func check(cond: bool, msg: String) -> void:
 	if cond:
 		print("  ok   ", msg)
@@ -20,11 +28,11 @@ func _initialize() -> void:
 	G = root.get_node("Game")
 	I = root.get_node("I18n")
 	G.persist = false
-	G.data = G.default_data()     # nie den echten Speicherstand nutzen
-	G.data["intro_seen"] = true
+	_fresh()     # nie den echten Speicherstand nutzen
 	_test_i18n()
 	_test_gamble()
 	_test_map()
+	_test_town()
 	_test_combat_sim()
 	_test_new_heroes()
 	_test_expeditions()
@@ -106,34 +114,8 @@ func _test_gamble() -> void:
 ## Einfache KI: jeder Held nutzt nacheinander die erste mögliche Fähigkeit auf das schwächste Ziel.
 func _ai_turn(c: Combat) -> void:
 	var guard := 0
-	var acted := true
-	while acted and c.result == "" and guard < 40:
-		acted = false
+	while guard < 40 and c.auto_step():
 		guard += 1
-		for slot in 4:
-			var h := c.hero_in_slot(slot)
-			if h == null or not h.alive():
-				continue
-			if not h.front() and h.cls == "warrior" and c.can_swap(h):
-				c.swap(h)
-			for ab in h.abilities:
-				if c.can_use(h, ab) != "":
-					continue
-				var t = null
-				if c.needs_target(ab):
-					var ts := c.valid_targets(h, ab)
-					if ts.is_empty():
-						continue
-					if Defs.ABILITIES[ab]["target"] == "ally":
-						ts.sort_custom(func(a, b): return a.hp / a.max_hp < b.hp / b.max_hp)
-						if ts[0].hp / ts[0].max_hp > 0.6:
-							continue
-					else:
-						ts.sort_custom(func(a, b): return a.hp < b.hp)
-					t = ts[0]
-				if c.use(h, ab, t):
-					acted = true
-					break
 	c.take_events()
 
 func _sim_fight(c: Combat) -> int:
@@ -163,35 +145,9 @@ func _sim_run(dungeon: int, _take := "fight") -> Dictionary:
 			return {}
 		var m: Dictionary = G.run.map
 		var pos: int = m["pos"]
-		var target := -1
-		var stairs := -1
-		var blockers: Array = []
-		for i in m["rooms"].size():
-			var r: Dictionary = m["rooms"][i]
-			if r["t"] == "stairs":
-				stairs = i
-			if not r["seen"] or r["done"] or i == pos:
-				continue
-			if FloorMap.find_path(m, pos, i).is_empty():
-				continue
-			if r["t"] in ["treasure", "shrine", "coins"] and target < 0:
-				target = i
-			elif r["t"] in ["fight", "elite", "boss"]:
-				blockers.append(i)
-		if target < 0 and stairs >= 0 and m["rooms"][stairs]["seen"] and not FloorMap.find_path(m, pos, stairs).is_empty():
-			target = stairs
+		var target: int = G.auto_target()
 		if target < 0:
-			blockers.sort_custom(func(x, y): return m["rooms"][x]["t"] == "fight" and m["rooms"][y]["t"] != "fight")
-			if blockers.is_empty():
-				# nichts erreichbar außer leeren Räumen → den nächsten unbesuchten Raum ansteuern
-				for i in m["rooms"].size():
-					if m["rooms"][i]["seen"] and i != pos and not FloorMap.find_path(m, pos, i).is_empty() and m["rooms"][i]["t"] in ["empty", "gamble"] and not m["rooms"][i]["done"]:
-						target = i
-						break
-				if target < 0:
-					return {"error": "stuck"}
-			else:
-				target = blockers[0]
+			return {"error": "stuck"}
 		var path := FloorMap.find_path(m, pos, target)
 		for k in range(1, path.size() - 1):
 			FloorMap.enter(m, int(path[k]))
@@ -213,6 +169,94 @@ func _sim_run(dungeon: int, _take := "fight") -> Dictionary:
 				return {"depth": d2, "died": false, "turns": float(turns_total) / maxi(1, fights)}
 			G.go_deeper()
 	return {}
+
+func _test_town() -> void:
+	print("[Stadt, Schmiede, Läden, Prestige]")
+	# Solo-Start
+	G.data = G.default_data()
+	G.sync_recruits()
+	check(G.data["party"] == ["brakka"] and G.party_problem() == "", "Neues Spiel startet allein mit Brakka")
+	check(not G.hero_unlocked("finn"), "Finn muss angeheuert werden")
+	G.data["vault"] = 100000.0
+	check(G.hire_hero("finn") and G.data["party"].size() == 2, "Finn angeheuert, kommt in die Party")
+	G.start_run(0)
+	var c: Combat = G.create_combat("fight")
+	check(c.enemies.size() <= 2 and G.max_energy() == 3, "Zu zweit: weniger Gegner (%d), 3 Energie" % c.enemies.size())
+	var solo_won := 0
+	for i in 10:
+		var cc: Combat = G.create_combat("fight")
+		G.run.in_combat = ""
+		_sim_fight(cc)
+		if cc.result == "win":
+			solo_won += 1
+	check(solo_won >= 7, "Zu zweit Etage-1-Kämpfe meist gewonnen (%d/10)" % solo_won)
+	G.end_run(false)
+	# Gebäude
+	check(G.building_level("store") == 0 and G.upgrade_building("store") and G.building_level("store") == 1, "Krämerladen freigeschaltet")
+	check(G.buy_item("potion") and G.item_count("potion") == 2, "Heiltrank gekauft")
+	G.upgrade_building("treasury")
+	G.time_offset += 3600.0 * 3
+	check(G.treasury_stored() > 0.0, "Schatzkammer produziert Gold (%s nach 3 h)" % Fmt.num(G.treasury_stored()))
+	G.time_offset = 0.0
+	# Gegenstände im Run
+	G.start_run(0)
+	G.run.hp["brakka"] = 1.0
+	check(G.use_map_item("potion") != "" and float(G.run.hp["brakka"]) > 1.0, "Heiltrank heilt auf der Karte")
+	G.upgrade_building("store")
+	G.buy_item("lantern")
+	G.use_map_item("lantern")
+	var all_seen := true
+	for r in G.run.map["rooms"]:
+		all_seen = all_seen and r["seen"]
+	check(all_seen, "Laterne deckt die Etage auf")
+	var cb: Combat = G.create_combat("fight")
+	G.buy_item("bomb")
+	var hp0 := 0.0
+	for e in cb.enemies:
+		hp0 += e.hp
+	G.use_bomb(cb)
+	var hp1 := 0.0
+	for e in cb.enemies:
+		hp1 += maxf(0.0, e.hp)
+	check(hp1 < hp0, "Feuerbombe trifft alle Gegner")
+	cb.mana = 10.0
+	check(cb.cast("frost") and cb.mana == 3.0, "Zauber kostet Mana (Frost)")
+	var stunned := true
+	for e in cb.living(cb.enemies):
+		stunned = stunned and int(e.st["stun"]) > 0
+	check(stunned, "Frost betäubt alle Gegner")
+	G.end_run(false)
+	# Schmiede: Kombinieren
+	for i in 3:
+		G.add_weapon({"uid": 0, "type": "sword", "rarity": 0, "level": 2 + i, "plus": i, "xp": 0.0})
+	var before: int = G.data["weapons"].size()
+	var w: Dictionary = G.merge("sword", 0)
+	check(not w.is_empty() and int(w["rarity"]) == 1 and G.data["weapons"].size() == before - 2, "3 Schwerter → 1 seltenes (%s)" % G.weapon_name(w))
+	check(not G.hero_weapon("brakka").is_empty(), "Brakka hat nach dem Kombinieren eine Waffe")
+	# Waffen-EP
+	var bw: Dictionary = G.hero_weapon("brakka")
+	var lv0 := int(bw["level"])
+	G.add_weapon_xp(bw, 10000.0)
+	check(int(bw["level"]) > lv0, "Waffen-EP heben die Waffenstufe (%d → %d)" % [lv0, int(bw["level"])])
+	# Händler & Gilde
+	G.upgrade_building("merchant")
+	var offers: Array = G.merchant_offers()
+	check(offers.size() >= 3 and G.buy_offer(0), "Händler verkauft Waffen (%d Angebote)" % offers.size())
+	G.upgrade_building("guild")
+	var rec: Array = G.guild_offers()
+	var hid: String = G.hire(0)
+	check(hid != "" and G.hero_unlocked(hid) and Defs.hero_def(hid).has("trait"), "Rekrut mit Eigenschaft angeheuert (%s, %s)" % [Defs.hero_def(hid).get("name", "?"), Defs.hero_def(hid).get("trait", "?")])
+	check(G.hero_stats(hid)["max_hp"] > 0.0, "Rekrut hat Werte")
+	var js: Dictionary = JSON.parse_string(JSON.stringify(G.data))
+	check(js["recruits"].size() == 1, "Rekrut wird gespeichert")
+	# Prestige
+	var h: Dictionary = G.hero("brakka")
+	var atk0: float = G.hero_stats("brakka")["atk"]
+	h["level"] = Defs.PRESTIGE_LEVEL
+	check(G.can_prestige("brakka") and G.prestige("brakka"), "Aufstieg ab Stufe %d möglich" % Defs.PRESTIGE_LEVEL)
+	check(int(h["level"]) == 1 and int(h["stars"]) == 1 and G.hero_stats("brakka")["atk"] > atk0, "Nach Aufstieg: Stufe 1, 1 Stern, stärker als vorher auf Stufe 1")
+	check(not G.can_prestige("brakka"), "Nächster Aufstieg erst später")
+	_fresh()
 
 func _test_map() -> void:
 	print("[Begehbare Karte]")
@@ -253,7 +297,7 @@ func _test_combat_sim() -> void:
 	var depths: Array = []
 	var turns: Array = []
 	for i in 30:
-		G.data = G.default_data()
+		_fresh()
 		var res := _sim_run(0)
 		depths.append(res["depth"])
 		turns.append(res["turns"])
@@ -267,7 +311,7 @@ func _test_combat_sim() -> void:
 	check(avg_t >= 2.0 and avg_t <= 8.0, "Kämpfe dauern 2–8 Züge")
 
 	# Progression: wiederholte Runs mit Sichern nach jeder Etage-Grenze, Gold in Waffen stecken
-	G.data = G.default_data()
+	_fresh()
 	var boss_run := -1
 	for run_i in 60:
 		var res2 := _sim_run(0)
@@ -295,7 +339,7 @@ func _spend_everything() -> void:
 
 func _test_new_heroes() -> void:
 	print("\n[Neue Helden]")
-	G.data = G.default_data()
+	_fresh()
 	check(G.hero_unlocked("sera") and not G.hero_unlocked("vex") and not G.hero_unlocked("grom"), "Sera frei, Vex/Grom gesperrt")
 	G.data["bosses"] = [0, 1]
 	check(G.hero_unlocked("vex") and G.hero_unlocked("grom"), "Vex/Grom nach Bossen frei")
@@ -333,11 +377,11 @@ func _test_new_heroes() -> void:
 
 func _test_expeditions() -> void:
 	print("\n[Expeditionen]")
-	G.data = G.default_data()
+	_fresh()
 	G.time_offset = 0.0
 	check(G.expedition_slots() == 2, "2 Expeditions-Plätze am Anfang")
 	check(not G.start_expedition("brakka", "scout", false) or true, "Party-Held kann losgeschickt werden (verlässt Party)")
-	G.data = G.default_data()
+	_fresh()
 	check(G.start_expedition("sera", "raid", true), "Sera auf riskante Plünderung")
 	check(G.hero_busy("sera"), "Sera ist beschäftigt")
 	check(G.claim_expedition(0).is_empty(), "Noch nicht abholbar")
@@ -354,7 +398,7 @@ func _test_expeditions() -> void:
 
 func _test_run_save() -> void:
 	print("\n[Run speichern]")
-	G.data = G.default_data()
+	_fresh()
 	G.start_run(0)
 	var c: Combat = G.create_combat("fight")
 	var names1: Array = c.enemies.map(func(u): return u.id + str(u.max_hp))
@@ -375,14 +419,14 @@ func _test_run_save() -> void:
 
 func _test_ui() -> void:
 	print("\n[UI-Durchlauf]")
-	G.data = G.default_data()
+	_fresh()
 	G.data["intro_seen"] = true
 	G.data["vault"] = 5000.0
 	G.data["souls"] = 100.0
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
-	for scr in ["hub", "dungeons", "heroes", "talents", "tavern"]:
+	for scr in ["hub", "dungeons", "heroes", "talents", "tavern", "forge", "store", "merchant", "guild"]:
 		main.go(scr)
 		await process_frame
 		await process_frame
