@@ -239,7 +239,7 @@ func _effect_text(id: String, lvl: int) -> String:
 		"merchant":
 			return tr("BLD_MERCHANT_D") % [3 + l / 2]
 		"guild":
-			return tr("BLD_GUILD_D") % [2 + l / 2]
+			return tr("BLD_GUILD_D") % [2 * (l - 1)]
 		"temple":
 			return tr("BLD_TEMPLE_D") % [10 * (l - 1)]
 		"treasury":

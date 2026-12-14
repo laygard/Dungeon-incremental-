@@ -34,7 +34,7 @@ func default_data() -> Dictionary:
 		"hired": [], "recruits": [], "buildings": {"tavern": 1, "forge": 1, "temple": 1},
 		"consumables": {"potion": 1}, "treasury_t": 0.0,
 		"merchant": {}, "guild": {},
-		"seals": 0, "pacts": 0, "pact": {}, "pact_paid": 0.0,
+		"seals": 0, "pacts": 0, "pact": {}, "pact_paid": 0.0, "pity": 0, "commissions": 0,
 	}
 	for h in Defs.HEROES:
 		var cls: Dictionary = Defs.CLASSES[h["class"]]
@@ -141,7 +141,7 @@ func hero_stats(hid: String) -> Dictionary:
 	var lvl := hero_level(hid)
 	var lm := pow(Defs.HERO_LEVEL_GROWTH, lvl - 1)
 	var w := hero_weapon(hid)
-	var star := (1.0 + Defs.STAR_BONUS * int(hero(hid).get("stars", 0))) * pact_mult("power")
+	var star := (1.0 + Defs.STAR_BONUS * int(hero(hid).get("stars", 0))) * pact_mult("power") * float(Defs.GRADE_MULT[clampi(Defs.hero_grade(hid), 0, 4)])
 	return {
 		"max_hp": ceilf(float(cls["hp"]) * lm * star * (1.0 + 0.08 * talent("hp") + tbonus("hp")) * (1.0 + trait_value(hid, "tough"))),
 		"atk": float(cls["atk"]) * lm * star * Defs.weapon_mult(w) * (1.0 + 0.08 * talent("atk") + tbonus("atk")) * (1.0 + trait_value(hid, "brutal")),
@@ -1489,6 +1489,68 @@ func _roll_guild() -> void:
 		offers.append({"name": nm, "class": classes[r.randi() % classes.size()], "trait": traits[r.randi() % traits.size()],
 			"tier": tier, "accent": acc.to_html(false), "hired": false})
 	data["guild"] = {"period": _period(), "offers": offers}
+
+# --- Heldenaufträge: Gold → zufälliger Held mit Grad ---------------------------------
+func commission_price(kind: String) -> float:
+	var c: Dictionary = Defs.COMMISSIONS[kind]
+	return ceilf(float(c["base"]) * pow(1.15, data["recruits"].size()) * pow(1.5, maxi(0, int(data["unlocked"]) - 1)))
+
+## Chancen je Grad in Prozent (Gildenstufe verschiebt etwas von Gewöhnlich nach oben).
+func commission_odds(kind: String) -> Array:
+	var o: Array = (Defs.COMMISSIONS[kind]["odds"] as Array).duplicate()
+	var shift := 2.0 * maxi(0, building_level("guild") - 1)
+	var take := minf(shift, float(o[0]) if float(o[0]) > 0.0 else float(o[1]) * 0.5)
+	if float(o[0]) > 0.0:
+		o[0] = float(o[0]) - take
+	else:
+		o[1] = float(o[1]) - take
+	o[2] = float(o[2]) + take * 0.6
+	o[3] = float(o[3]) + take * 0.3
+	o[4] = float(o[4]) + take * 0.1
+	var total := 0.0
+	for v in o:
+		total += float(v)
+	return o.map(func(v): return float(v) / total * 100.0)
+
+func can_commission(kind: String) -> bool:
+	return building_level("guild") > 0 and float(data["vault"]) >= commission_price(kind)
+
+## Auftrag aufgeben: kostet Gold, bringt einen zufälligen Helden (Klasse, Name, Eigenschaft, Grad).
+## Gibt die ID des neuen Helden zurück ("" wenn nicht möglich).
+func commission(kind: String, r: RandomNumberGenerator = rng) -> String:
+	if not can_commission(kind):
+		return ""
+	data["vault"] = float(data["vault"]) - commission_price(kind)
+	var odds := commission_odds(kind)
+	var roll := r.randf() * 100.0
+	var grade := 0
+	for i in odds.size():
+		roll -= float(odds[i])
+		if roll <= 0.0:
+			grade = i
+			break
+	data["pity"] = int(data.get("pity", 0)) + 1
+	if grade < 2 and int(data["pity"]) >= Defs.PITY:
+		grade = 2
+	if grade >= 2:
+		data["pity"] = 0
+	data["commissions"] = int(data.get("commissions", 0)) + 1
+	var classes: Array = Defs.CLASSES.keys()
+	var traits: Array = Defs.TRAITS.keys()
+	var nm: String = Defs.NAME_A[r.randi() % Defs.NAME_A.size()] + Defs.NAME_B[r.randi() % Defs.NAME_B.size()]
+	var acc: Color = Defs.RECRUIT_ACCENTS[r.randi() % Defs.RECRUIT_ACCENTS.size()]
+	var cls: String = classes[r.randi() % classes.size()]
+	var hid := "r%d" % int(data["next_uid"])
+	data["next_uid"] = int(data["next_uid"]) + 1
+	data["recruits"].append({"id": hid, "name": nm, "class": cls, "accent": acc.to_html(false), "trait": traits[r.randi() % traits.size()], "tier": grade})
+	var w := {"uid": 0, "type": Defs.CLASSES[cls]["weapon"], "rarity": mini(grade, 3), "level": 1, "plus": 0, "xp": 0.0}
+	add_weapon(w)
+	data["heroes"][hid] = {"level": 1, "xp": 0.0, "weapon": w["uid"], "stars": 0}
+	if data["party"].size() < 4:
+		data["party"].append(hid)
+	sync_recruits()
+	save_game()
+	return hid
 
 func recruit_price(o: Dictionary) -> float:
 	return Defs.recruit_price(int(o["tier"]), data["recruits"].size())

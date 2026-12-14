@@ -59,7 +59,34 @@ func _initialize() -> void:
 	await _shot(main, "12_forge", "forge")
 	await _shot(main, "13_store", "store")
 	await _shot(main, "14_merchant", "merchant")
+	# Heldenaufträge: ein paar angeworbene Helden, dann eine heroische Enthüllung
+	var keep_v: float = G.data["vault"]
+	var keep_party: Array = G.data["party"].duplicate()
+	var cr := RandomNumberGenerator.new()
+	cr.seed = 5
+	G.data["vault"] = 1.0e9
+	for i in 7:
+		G.commission("small", cr)
+	G.data["recruits"][2]["tier"] = 3
+	G.data["recruits"][4]["tier"] = 2
+	G.sync_recruits()
+	G.data["vault"] = keep_v
+	G.data["party"] = keep_party
 	await _shot(main, "15_guild", "guild")
+	G.data["vault"] = 1.0e9
+	var nh: String = G.commission("grand", cr)
+	for rr in G.data["recruits"]:
+		if rr["id"] == nh:
+			rr["tier"] = 4
+			rr["class"] = "paladin"
+	G.sync_recruits()
+	G.data["vault"] = keep_v
+	G.data["party"] = keep_party
+	main.go("guild", {"reveal": nh, "kind": "grand"})
+	await _frames(200)
+	_save("15b_guild_reveal")
+	for c in main.dialog_layer.get_children():
+		c.queue_free()
 	await _shot(main, "16_tavern", "tavern")
 	G.data["talents"]["atk"] = 3
 	G.data["talents"]["gold"] = 1

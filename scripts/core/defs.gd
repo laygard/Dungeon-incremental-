@@ -28,6 +28,11 @@ const CLASSES := {
 	"cleric": {"name": "CL_CLERIC", "hp": 46.0, "atk": 7.0, "abilities": ["smite", "prayer"], "weapon": "mace", "shape": "cleric"},
 	"ranger": {"name": "CL_RANGER", "hp": 38.0, "atk": 10.0, "abilities": ["aimed_shot", "mark"], "weapon": "bow", "shape": "ranger"},
 	"berserker": {"name": "CL_BERSERKER", "hp": 58.0, "atk": 10.0, "abilities": ["rage_strike", "blood_frenzy"], "weapon": "greataxe", "shape": "berserker"},
+	# Nur über Heldenaufträge der Gilde zu bekommen:
+	"paladin": {"name": "CL_PALADIN", "hp": 56.0, "atk": 8.0, "abilities": ["judgement", "aegis"], "weapon": "hammer", "shape": "paladin"},
+	"necro": {"name": "CL_NECRO", "hp": 32.0, "atk": 11.5, "abilities": ["soul_drain", "curse"], "weapon": "tome", "shape": "necro"},
+	"monk": {"name": "CL_MONK", "hp": 48.0, "atk": 9.5, "abilities": ["flurry", "meditate"], "weapon": "quarterstaff", "shape": "monk"},
+	"bard": {"name": "CL_BARD", "hp": 38.0, "atk": 8.5, "abilities": ["dissonance", "ballad"], "weapon": "lute", "shape": "bard"},
 }
 
 const HEROES := [
@@ -53,6 +58,10 @@ const WEAPON_TYPES := {
 	"mace": {"name": "WT_MACE", "abilities": ["holy_light", "sanctuary"]},
 	"bow": {"name": "WT_BOW", "abilities": ["volley", "snare"]},
 	"greataxe": {"name": "WT_GREATAXE", "abilities": ["whirlwind", "execute"]},
+	"hammer": {"name": "WT_HAMMER", "abilities": ["hammer_slam", "divine_shield"]},
+	"tome": {"name": "WT_TOME", "abilities": ["plague_cloud", "bone_wall"]},
+	"quarterstaff": {"name": "WT_QUARTERSTAFF", "abilities": ["sweep", "ki_strike"]},
+	"lute": {"name": "WT_LUTE", "abilities": ["anthem", "lullaby"]},
 }
 
 # --- Fähigkeiten -----------------------------------------------------------------
@@ -95,6 +104,42 @@ const ABILITIES := {
 		"fx": [{"t": "dice_dmg", "m": 0.4}]},
 	"double_or_nothing": {"name": "AB_DOUBLE_OR_NOTHING", "cost": 0, "cd": 3, "range": "ranged", "target": "self",
 		"fx": [{"t": "energy_gamble"}]},
+
+	"judgement": {"name": "AB_JUDGEMENT", "cost": 1, "cd": 0, "range": "melee", "target": "enemy",
+		"fx": [{"t": "dmg", "m": 0.8}, {"t": "heal_lowest", "m": 0.3}]},
+	"aegis": {"name": "AB_AEGIS", "cost": 2, "cd": 2, "range": "ranged", "target": "all_allies",
+		"fx": [{"t": "block", "m": 0.6}]},
+	"hammer_slam": {"name": "AB_HAMMER_SLAM", "cost": 2, "cd": 1, "range": "melee", "target": "front_enemies",
+		"fx": [{"t": "dmg", "m": 0.7}, {"t": "status", "s": "weak", "n": 1}]},
+	"divine_shield": {"name": "AB_DIVINE_SHIELD", "cost": 1, "cd": 1, "range": "ranged", "target": "ally",
+		"fx": [{"t": "block", "m": 1.2}]},
+
+	"soul_drain": {"name": "AB_SOUL_DRAIN", "cost": 1, "cd": 0, "range": "ranged", "target": "enemy",
+		"fx": [{"t": "dmg", "m": 0.8}, {"t": "heal_lowest", "m": 0.4}]},
+	"curse": {"name": "AB_CURSE", "cost": 1, "cd": 1, "range": "ranged", "target": "enemy",
+		"fx": [{"t": "status", "s": "vuln", "n": 2}, {"t": "poison", "m": 0.4}]},
+	"plague_cloud": {"name": "AB_PLAGUE_CLOUD", "cost": 2, "cd": 2, "range": "ranged", "target": "all_enemies",
+		"fx": [{"t": "poison", "m": 0.6}]},
+	"bone_wall": {"name": "AB_BONE_WALL", "cost": 2, "cd": 2, "range": "ranged", "target": "all_allies",
+		"fx": [{"t": "block", "m": 0.45}]},
+
+	"flurry": {"name": "AB_FLURRY", "cost": 1, "cd": 0, "range": "melee", "target": "enemy",
+		"fx": [{"t": "dmg", "m": 0.45}, {"t": "dmg", "m": 0.45, "crit": 0.3}]},
+	"meditate": {"name": "AB_MEDITATE", "cost": 1, "cd": 2, "range": "ranged", "target": "self",
+		"fx": [{"t": "heal", "m": 0.8}, {"t": "self_block", "m": 0.6}]},
+	"sweep": {"name": "AB_SWEEP", "cost": 2, "cd": 1, "range": "melee", "target": "front_enemies",
+		"fx": [{"t": "dmg", "m": 0.6}, {"t": "status", "s": "weak", "n": 1}]},
+	"ki_strike": {"name": "AB_KI_STRIKE", "cost": 2, "cd": 2, "range": "melee", "target": "enemy",
+		"fx": [{"t": "dmg", "m": 1.3}]},
+
+	"dissonance": {"name": "AB_DISSONANCE", "cost": 1, "cd": 0, "range": "ranged", "target": "enemy",
+		"fx": [{"t": "dmg", "m": 0.6}, {"t": "status", "s": "vuln", "n": 1}]},
+	"ballad": {"name": "AB_BALLAD", "cost": 2, "cd": 2, "range": "ranged", "target": "all_allies",
+		"fx": [{"t": "heal", "m": 0.5}]},
+	"anthem": {"name": "AB_ANTHEM", "cost": 2, "cd": 2, "range": "ranged", "target": "all_allies",
+		"fx": [{"t": "block", "m": 0.5}, {"t": "cleanse"}]},
+	"lullaby": {"name": "AB_LULLABY", "cost": 2, "cd": 3, "range": "ranged", "target": "all_enemies",
+		"fx": [{"t": "dmg", "m": 0.3}, {"t": "status", "s": "weak", "n": 2}]},
 
 	"smite": {"name": "AB_SMITE", "cost": 1, "cd": 0, "range": "melee", "target": "enemy",
 		"fx": [{"t": "dmg", "m": 0.8}, {"t": "heal_lowest", "m": 0.5}]},
@@ -470,8 +515,25 @@ const TRAITS := {
 	"blessed": {"name": "TR_BLESSED", "desc": "TR_BLESSED_D", "v": 0.06},
 	"smith": {"name": "TR_SMITH", "desc": "TR_SMITH_D", "v": 0.40},
 }
-const TIER_MULT := [1.0, 1.5, 2.0]
-const TIER_KEYS := ["RAR_0", "RAR_1", "RAR_2"]
+const TIER_MULT := [1.0, 1.5, 2.0, 2.6, 3.3]
+const TIER_KEYS := ["GR_0", "GR_1", "GR_2", "GR_3", "GR_4"]
+
+# --- Heldengrade: Gewöhnlich, Selten, Episch, Legendär, Heroisch ---------------------
+## Grad multipliziert Leben und Angriff (Selten = Grundwert) und die Eigenschaft (TIER_MULT).
+const GRADE_MULT := [0.85, 1.0, 1.25, 1.6, 2.1]
+const GRADE_COLORS := [Color("94b0c2"), Color("41a6f6"), Color("b55ce0"), Color("ffcd75"), Color("ff5a5a")]
+const GRADE_STARS := [1, 2, 3, 4, 5]
+
+## Heldenaufträge an der Gildenwand: Gold rein, zufälliger Held raus.
+## odds = Gewichte je Grad (Gewöhnlich … Heroisch); base = Grundpreis.
+const COMMISSIONS := {
+	"small": {"name": "CM_SMALL", "desc": "CM_SMALL_D", "base": 300.0, "odds": [60.0, 29.0, 9.0, 2.0, 0.0]},
+	"grand": {"name": "CM_GRAND", "desc": "CM_GRAND_D", "base": 2400.0, "odds": [0.0, 52.0, 33.0, 12.0, 3.0]},
+}
+const PITY := 10                      # spätestens jeder 10. Auftrag bringt mindestens Episch
+
+static func hero_grade(hero_id: String) -> int:
+	return int(hero_def(hero_id).get("tier", 1))
 const NAME_A := ["Bor", "Kal", "Mira", "Ten", "Ul", "Fen", "Rag", "Is", "Dor", "Vel", "Gra", "Sel", "Ash", "Nim", "Tor", "Yra"]
 const NAME_B := ["dor", "ka", "wen", "rik", "ma", "nar", "bert", "lin", "gar", "ia", "vik", "olf", "ena", "mund"]
 const RECRUIT_ACCENTS := [Color("ef7d57"), Color("41a6f6"), Color("a7f070"), Color("ffcd75"), Color("b13e53"), Color("73eff7"), Color("94b0c2")]

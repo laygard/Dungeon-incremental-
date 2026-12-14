@@ -22,7 +22,9 @@ func build() -> void:
 func _hero_card(h: Dictionary) -> Control:
 	var hid: String = h["id"]
 	var cls: Dictionary = Defs.CLASSES[h["class"]]
-	var p := UIKit.panel(h["accent"])
+	var grade := clampi(Defs.hero_grade(hid), 0, 4)
+	var gcol: Color = Defs.GRADE_COLORS[grade]
+	var p := UIKit.panel(gcol)
 	p.custom_minimum_size = Vector2(minf(550, UIKit.view_size().x - 56.0), 0)
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var hb := UIKit.hbox(12)
@@ -30,6 +32,9 @@ func _hero_card(h: Dictionary) -> Control:
 	var left := UIKit.vbox(2)
 	hb.add_child(left)
 	left.add_child(HeroArt.make(cls["shape"], h["accent"], 96))
+	var gl := UIKit.label("★".repeat(Defs.GRADE_STARS[grade]), 15, gcol)
+	left.add_child(gl)
+	left.add_child(UIKit.label(tr(Defs.TIER_KEYS[grade]), 13, gcol))
 	var stars := int(Game.hero(hid).get("stars", 0))
 	if stars > 0:
 		var sr := UIKit.hbox(0)
@@ -49,7 +54,7 @@ func _hero_card(h: Dictionary) -> Control:
 	if h.has("trait"):
 		var td: Dictionary = Defs.TRAITS[h["trait"]]
 		var val := Game.trait_value(hid, h["trait"])
-		v.add_child(UIKit.label(tr(td["name"]) + " +" + str(int(round(val * 100.0))) + " %", 17, Defs.RARITY_COLORS[int(h["tier"])], HORIZONTAL_ALIGNMENT_LEFT))
+		v.add_child(UIKit.label(tr(td["name"]) + " +" + str(int(round(val * 100.0))) + " %", 17, gcol, HORIZONTAL_ALIGNMENT_LEFT))
 	var st := Game.hero_stats(hid)
 	v.add_child(UIKit.label(tr("HERO_LINE") % [lvl, Fmt.num(st["max_hp"]), Fmt.num(st["atk"])] + ("   " + tr("STARS") % [stars] if stars > 0 else ""), 16, UIKit.BONE, HORIZONTAL_ALIGNMENT_LEFT))
 	v.add_child(UIKit.bar(float(hd["xp"]), Defs.xp_needed(lvl), UIKit.BLUE, 10))

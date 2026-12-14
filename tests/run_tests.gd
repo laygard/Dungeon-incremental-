@@ -38,6 +38,7 @@ func _initialize() -> void:
 	_test_daily()
 	_test_stairs()
 	_test_pact()
+	_test_commissions()
 	_test_town()
 	_test_combat_sim()
 	_test_new_heroes()
@@ -564,6 +565,75 @@ func _spend_everything() -> void:
 	for t in ["atk", "hp", "gold", "atk", "hp"]:
 		G.buy_talent(t)
 
+
+func _test_commissions() -> void:
+	print("\n[Heldenaufträge]")
+	_fresh()
+	check(not G.can_commission("small"), "Ohne Gildenhaus kein Auftrag")
+	G.data["buildings"]["guild"] = 1
+	G.data["vault"] = 1.0e30
+	for kind in ["small", "grand"]:
+		var o: Array = G.commission_odds(kind)
+		var sum := 0.0
+		for v in o:
+			sum += float(v)
+		check(absf(sum - 100.0) < 0.01, "%s: Chancen ergeben 100 %%" % kind)
+	var r := RandomNumberGenerator.new()
+	r.seed = 77
+	var counts := [0, 0, 0, 0, 0]
+	var classes := {}
+	var since_epic := 0
+	var worst := 0
+	var p0: float = G.commission_price("small")
+	for i in 120:
+		var hid: String = G.commission("small", r)
+		var g := Defs.hero_grade(hid)
+		counts[g] += 1
+		classes[Defs.class_of(hid)] = true
+		since_epic = 0 if g >= 2 else since_epic + 1
+		worst = maxi(worst, since_epic)
+	print("  120 einfache Aufträge: %s, Klassen: %d" % [str(counts), classes.size()])
+	check(counts[0] > counts[2] and counts[2] > 0, "Gewöhnlich häufiger als Episch, Episch kommt vor")
+	check(worst < Defs.PITY, "Spätestens jeder %d. Auftrag ist episch+ (längste Pause %d)" % [Defs.PITY, worst - 0])
+	check(classes.size() >= 9, "Viele verschiedene Klassen (%d)" % classes.size())
+	check(G.commission_price("small") > p0, "Aufträge werden mit jedem Helden teurer")
+	var grand_min := 9
+	for i in 30:
+		grand_min = mini(grand_min, Defs.hero_grade(G.commission("grand", r)))
+	check(grand_min >= 1, "Großer Aushang: mindestens Selten")
+	# Grad wirkt auf die Werte
+	var ids: Array = G.data["recruits"].map(func(x): return String(x["id"]))
+	var lo := ""
+	var hi := ""
+	for id in ids:
+		if Defs.class_of(id) == "warrior" and Defs.hero_grade(id) == 0 and lo == "":
+			lo = id
+		if Defs.class_of(id) == "warrior" and Defs.hero_grade(id) >= 2 and hi == "":
+			hi = id
+	if lo != "" and hi != "":
+		check(float(G.hero_stats(hi)["atk"]) > float(G.hero_stats(lo)["atk"]) * 1.3, "Höherer Grad = mehr Angriff")
+	# Neue Klassen kämpfen
+	for cls in ["paladin", "necro", "monk", "bard"]:
+		var hid2 := ""
+		for id in ids:
+			if Defs.class_of(id) == cls:
+				hid2 = id
+				break
+		if hid2 == "":
+			continue
+		G.data["party"] = [hid2, "brakka"]
+		var wins := 0
+		for k in 6:
+			G.start_run(0)
+			var c: Combat = G.create_combat("fight")
+			_sim_fight(c)
+			if c.result == "win":
+				wins += 1
+			G.run = null
+		check(wins >= 3, "%s kämpft mit (%d/6 Siege)" % [cls, wins])
+	var js: Dictionary = JSON.parse_string(JSON.stringify(G.data))
+	check(js["recruits"].size() == 150, "Alle Helden gespeichert")
+	_fresh()
 
 func _test_new_heroes() -> void:
 	print("\n[Neue Helden]")

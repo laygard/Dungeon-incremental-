@@ -14,7 +14,7 @@ Das vollständige Spielkonzept steht in [`KONZEPT.md`](KONZEPT.md).
 | **Helden & Prestige** | **Krämerladen** | **Kampf (manuell)** |
 | ![](docs/screenshots/03_heroes.png) | ![](docs/screenshots/13_store.png) | ![](docs/screenshots/06_combat_hit.png) |
 
-## Was der Prototyp kann (v0.10)
+## Was der Prototyp kann (v0.11)
 
 - **Auftragsbrett der Abenteurergilde:** Zettel an der Wand. Hauptaufträge führen durch ganze Dungeons, Gildenaufträge (alle 6 h neu) bringen **Feuer, Eis oder Gift** und Schwierigkeitsgrade von Normal bis Verdammnis – mit Anforderungen, empfohlener Kampfkraft und Belohnung.
 - **Tagesaufgaben:** Jeden Tag drei neue Aufgaben am Gildenbrett (Gegner besiegen, Level erreichen, Würfelspiele gewinnen …) mit Belohnung und Tagesbonus.
@@ -34,6 +34,7 @@ Das vollständige Spielkonzept steht in [`KONZEPT.md`](KONZEPT.md).
   - **Prestige:** Ab Level 15 steigt ein Held auf (zurück auf Level 1) und bekommt einen Stern (+25 % Werte).
   - **Tempel:** Seelen kaufen Talente in einem endlosen Fertigkeitsbaum. Alle 5 Talentstufen wächst eine neue Ebene, jede 5. Ebene ist ein Schlüsselknoten.
   - **Expeditionen:** Helden ziehen im Hintergrund los oder **trainieren**, um zu leveln.
+  - **Heldenaufträge (Gildenhaus, ab v0.11):** Du gibst gegen Gold einen Aushang auf und bekommst einen zufälligen Helden. Grade: Gewöhnlich ★, Selten ★★, Episch ★★★, Legendär ★★★★, Heroisch ★★★★★. Der Grad wirkt auf Werte (×0,85 bis ×2,1) und Eigenschaft. Der einfache Aushang ist günstig, der große bringt mindestens Selten. Spätestens jeder 10. Auftrag ist episch oder besser. Elf Klassen, davon vier nur über Aufträge: **Paladin, Nekromantin, Mönch, Bardin**.
   - **Pakt mit Vorrax (großes Prestige, ab v0.10):** Nach der ersten getilgten Schuld kannst du einen Pakt schließen. Dann gehen Gold, Seelen, Gebäude, Talente, Heldenstufen, Waffen und Gruften an Vorrax. Helden mit ihren Sternen und besiegte Bosse bleiben. Dafür gibt es **Siegel**: 3 × √(gezahltes Gold / 66.666) plus 1 je freigeschaltete Gruft. Siegel kaufen 8 dauerhafte **Paktsegen**: Goldgier, Seelenhunger, Dämonenkraft, Verbotenes Wissen, Bodenlose Gier, Blutgeld (Startgold), Kumpel des Schleppers und Schneller Abgang.
 - **Dungeon-Kette:** Aschekrypta (10 Level) und Unterstadt (12 Level), jeweils mit Boss. Danach geht es endlos in die Tiefe.
 - **Dämonenschuld:** Du schuldest Vorrax 66.666 Gold. Abbezahlte Zehntel bringen Gunst (+Gold).
