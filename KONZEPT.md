@@ -1,6 +1,8 @@
-# 🎲 GIER & GRUFT — Spielkonzept (v0.1)
+# 🎲 GIER & GRUFT — Spielkonzept (v0.2)
 
-*Arbeitstitel. Rundenbasiertes Dungeon-Incremental mit Push-your-Luck- und Gambling-Mechaniken für Android.*
+*Arbeitstitel. Rundenbasiertes, taktisches Dungeon-Incremental mit Push-your-Luck- und Gambling-Mechaniken für Android. Comic-Stil, Deutsch & Englisch, Godot 4.*
+
+> **v0.2 – Entscheidungen:** Comic-Stil statt Pixel-Art · Waffen-Leveling · „Mega-Progression“ · taktischer, **manueller** Kampf mit Fähigkeiten · mehrere Helden mit Klassen · Idle nur als Nebensystem (Expeditionen) · vorerst **keine Werbung / keine Monetarisierung** · Godot 4 · DE + EN.
 
 ---
 
@@ -24,7 +26,9 @@ Vorbilder (Mechanik, nicht Inhalt):
 | **Gier vs. Vernunft** | Jede Runde endet mit einer echten Entscheidung, bei der etwas auf dem Spiel steht. |
 | **Zahlen werden groß** | Incremental-Gefühl: 10 → 10K → 10 Mio → 1e30. Multiplikatoren stapeln sich sichtbar. |
 | **Kontrollierter Zufall** | Glück ist ein *Build-Werkzeug*: Upgrades verändern Quoten, Würfelseiten, Truhen-Inhalte. |
-| **30-Sekunden-Runden, 5-Minuten-Runs** | Perfekt fürs Handy: eine Runde = ein Kampf + eine Entscheidung. |
+| **Taktik zuerst** | Das Hauptspiel wird aktiv gespielt: Positionen, Fähigkeiten, Energie, Gegner-Absichten. Idle ist nur Beiwerk. |
+| **Mega-Progression** | Helden-Level, Waffen-Level, Sterne, Klassen-Talente, Meisterschaften, Prestige – ständig wird irgendetwas besser. |
+| **Kurze Runden, mittellange Runs** | Eine Runde = ein Kampf (1–2 min) + eine Entscheidung; ein Run 10–20 min, jederzeit pausierbar. |
 | **Immer Fortschritt** | Auch ein verlorener Run gibt Seelen (Meta-Währung) → kein „alles umsonst“-Frust. |
 
 ---
@@ -34,12 +38,12 @@ Vorbilder (Mechanik, nicht Inhalt):
 ```
         ┌──────────────────────────────────────────────┐
         │                 OBERWELT (Lager)              │
-        │  Gold ausgeben → Schmiede, Taverne, Altar...  │
+        │  Gold → Schmiede, Helden, Expeditionen...    │
         └───────────────┬──────────────────────────────┘
                         │ Run starten
                         ▼
    ┌────────────── RUNDE (= 1 Etage) ──────────────┐
-   │ 1. Begegnung (Auto-Kampf, 1–3 Taps Fähigkeiten) │
+   │ 1. Taktischer Kampf (3 Helden, manuell)        │
    │ 2. Beute → in den BEUTEL (ungesichert)          │
    │ 3. ENTSCHEIDUNG:                                │
    │    🏦 Sichern   – Beutel heim, Run endet        │
@@ -54,7 +58,7 @@ Vorbilder (Mechanik, nicht Inhalt):
 
 ### 3.1 Eine Runde im Detail
 1. **Etage betreten** – Karte zeigt 2–3 Türen (Kampf ⚔️, Elite 💀, Schatz 💰, Spielhölle 🎰, Schrein ⛩️). Spieler wählt.
-2. **Kampf** – rundenbasiert-automatisch; Spieler hat 1–3 aktive Fähigkeiten (Cooldown in Runden). Dauer 10–20 s.
+2. **Kampf** – rundenbasiert-taktisch und **manuell** (siehe §5.6). Dauer 1–2 Minuten.
 3. **Beute** – Gold × **Tiefen-Multiplikator** (z. B. ×1,15 pro Etage, multiplikativ) landet im **Beutel**.
 4. **Entscheidung** (siehe 4.) – das Herzstück.
 
@@ -112,7 +116,7 @@ Jede Entscheidungsansicht zeigt immer:
 
 ### 5.2 Das Lager (Oberwelt-Gebäude)
 - **Schmiede** – Angriff/HP (klassisch exponentielle Kosten: `Kosten = Basis × 1,15^Level`).
-- **Taverne** – Söldner: verdienen **offline** Gold (Idle-Komponente), max. 8–12 h Speicher.
+- **Taverne** – Helden anwerben, Party zusammenstellen, Helden auf **Expeditionen** schicken (Idle-Teil, siehe §5.7).
 - **Spielhalle der Goblins** – schaltet Minispiele frei, verbessert Quoten.
 - **Tresorkammer** – Zinsen auf gesichertes Gold (kleiner %-Satz pro Run) → belohnt Sichern.
 - **Altar** – Relikte ausrüsten (passive Run-Modifikatoren).
@@ -124,11 +128,62 @@ Jede Entscheidungsansicht zeigt immer:
 
 Jede Schicht öffnet **neue Mechaniken**, nicht nur größere Zahlen (gegen das „Prestige als Krücke“-Problem).
 
-### 5.4 Klassen (freischaltbar)
-- **Söldner** – solide Stats, Startklasse.
-- **Spieler** – +25 % Gambling-Gewinne, −20 % HP.
-- **Geizhals** – „Teilen“ sichert +10 % extra, aber kein „Alles setzen“.
-- **Berserker** – Gierzähler wächst doppelt, kann aber nicht teilen.
+### 5.4 Helden & Klassen
+Du führst eine **Party aus 3 Helden** in die Gruft. Helden sammelst du über die Taverne (feste Freischaltungen durch Fortschritt, Bosse und Erfolge – **kein** Gacha/Zufallskauf). Jeder Held hat eine **Klasse**, eine **persönliche Passive** und eine eigene Persönlichkeit (Comic-Sprüche!).
+
+| Klasse | Rolle | Lieblingswaffen | Klassen-Mechanik |
+|---|---|---|---|
+| **Krieger** | Tank, Front | Schwert & Schild, Axt | *Provokation*, Schaden abfangen, Konter |
+| **Schurke** | Burst, Kritisch | Dolche, Wurfmesser | *Stehlen* (Gold direkt in den Beutel), Combo-Punkte |
+| **Magier** | Flächenschaden | Stab, Zauberbuch | *Elemente* kombinieren (Feuer + Öl = Explosion) |
+| **Kleriker** | Heilung, Schutz | Streitkolben, Reliquie | *Segen* & *Wiederbelebung* (1× pro Run) |
+| **Waldläufer** | Fernkampf, Kontrolle | Bogen, Armbrust | *Markieren*, Fallen legen, hintere Reihe treffen |
+| **Berserker** | Risiko-DPS | Großwaffen | Stärker, je weniger HP – passt zum Gier-Thema |
+| **Glücksritter** | Gambling-Spezialist | Würfel-Handschuh, Kartenklinge | Fähigkeiten mit **Münzwurf/Würfel-Effekten**, +Gambling-Gewinne |
+| **Geizhals** (Spezial) | Ökonomie | Geldsack-Keule | „Teilen“ sichert +10 % extra; Schaden skaliert mit Beutel |
+
+**Beispiel-Helden:** *Brakka* (Krieger, Zwergin, Passive: +1 Konter pro Runde), *Finn Fingerflink* (Schurke, stiehlt doppelt bei Krits), *Mirabell* (Magierin, Feuer verbreitet sich), *Lucky Lou* (Glücksritter, 1 Neuwurf pro Kampf).
+
+**Helden-Progression (pro Held):**
+- **Level** 1 → ∞ (Erfahrung aus Kämpfen; Werte skalieren exponentiell, Incremental-typisch).
+- **Klassen-Talentbaum** (3 Äste je Klasse, z. B. Krieger: *Bollwerk / Klinge / Raserei*).
+- **Aufstieg (Sterne ★1–★6):** schaltet neue Fähigkeits-Slots und Passive frei – kostet Seelen + Klassen-Embleme.
+- **Synergien:** Party-Boni bei Kombinationen (z. B. Krieger + Kleriker = „Heilige Mauer“, Schurke + Glücksritter = „Gaunerpack“: +Gold).
+
+### 5.5 Waffen-Progression (Kernsystem)
+Waffen sind die **zweite große Progressionsachse** und bestimmen die Fähigkeiten.
+
+| Ebene | Beschreibung |
+|---|---|
+| **Seltenheit** | Gewöhnlich → Selten → Episch → Legendär → Mythisch → *Verflucht* (besonders stark, mit Nachteil) |
+| **Waffen-Level** | 1 → ∞, mit Gold in der Schmiede: `Kosten = 25 × 1,12^Level`, Schaden `×1,08` pro Level |
+| **Sterne** | Doppelte Waffen verschmelzen → ★1–★5, jeder Stern +50 % Basiswert und neuer Effekt |
+| **Verbesserung +1 … +15** | Schmiede-Glücksspiel: ab +7 Chance auf Fehlschlag (Stufe bleibt / sinkt). Schutzrunen verhindern Abstieg. **Nur Spielwährung.** |
+| **Waffenfähigkeiten** | Jede Waffe bringt 1–2 aktive Fähigkeiten mit; Legendäre verändern Klassen-Mechaniken |
+| **Runen-Sockel** | 1–3 Sockel für Runen (Feuer, Lebensraub, Gier: +Beute) |
+| **Meisterschaft** | Pro Waffentyp und Held – bleibt **auch nach Prestige** erhalten (permanente %-Boni) |
+
+Beispiel: *„Gierschlund“* (Legendäre Axt) – Fähigkeit *Fressen*: Schaden +1 % pro 1.000 Gold im Beutel. Passt perfekt zum „Tiefer oder Sichern?“-Dilemma.
+
+Waffen droppen in Elite- und Schatzräumen, bei Bossen (garantierte Seltenheit) und kommen von Expeditionen. Die Drop-Quoten sind im Spiel einsehbar.
+
+### 5.6 Taktischer Kampf (Hauptspiel, manuell)
+Inspiriert von Darkest Dungeon (Positionen) und Slay the Spire (angezeigte Gegner-Absichten) – aber schneller und für Touch gebaut.
+
+- **Rundenbasiert:** Pro Zug hast du **3 Energie** für die ganze Party. Jeder Held hat 4 Fähigkeiten (2 von Klasse, 2 von Waffe) mit Energiekosten 0–3 und Abklingzeiten.
+- **Positionen:** Vordere & hintere Reihe. Manche Fähigkeiten treffen nur vorne, Fernkampf trifft hinten; Helden können tauschen (kostet 1 Energie).
+- **Gegner-Absichten sichtbar:** Über jedem Gegner steht, was er als Nächstes tut (Angriff 12, Blocken, Fluch…). → Planen statt Glück.
+- **Statuseffekte & Combos:** Brennen, Gift, Betäubung, Markiert, Verwundbar. Elemente kombinieren (Öl + Feuer, Wasser + Blitz).
+- **Ultimative Fähigkeit:** Füllt sich durch Treffer; pro Held ein großer Comic-Moment mit Vollbild-Panel („KA-BLAMM!“).
+- **Kampf-Wette (optional):** Vor einem Kampf kannst du eine Wette annehmen („Gewinne in ≤ 3 Zügen → Beute ×2“). Verbindet Taktik und Gambling.
+- **Schnellkampf** ist erst für Etagen freigeschaltet, die du schon deutlich überlevelt hast – das Hauptspiel bleibt aktiv.
+
+### 5.7 Expeditionen (Idle-/Hintergrund-Teil)
+Helden, die nicht in deiner Party sind, kannst du auf **Expeditionen** schicken – sie laufen in Echtzeit, auch wenn die App geschlossen ist.
+- Dauer 30 min – 12 h; Belohnungen: Gold, Erz für die Schmiede, Waffen-Splitter, Helden-EP.
+- Erfolgschance hängt von Klassen-Kombination und Level ab (Kleriker senkt Risiko, Schurke erhöht Gold).
+- **Riskante Expedition:** höhere Belohnung, aber Held kann „verwundet“ zurückkommen (6 h Pause) – kleines Push-your-Luck auch im Idle-Teil.
+- Bewusst **gedeckelt**: Idle liefert Material und Komfort, die großen Sprünge gibt es nur im aktiven Dungeon.
 
 ---
 
@@ -151,7 +206,8 @@ Synergien sind das Ziel („Gambler-Build“, „Turtle/Sicher-Build“, „Tief
 | **Near-Miss & Fast-Gewonnen** | Truhen/Würfel zeigen nach Verlust, was gewesen wäre. |
 | **„Nur noch eine Etage“** | Gierzähler + sichtbare Prognose für die nächste Etage. |
 | **Juice** | Zahlen-Popups, Screen-Shake, Münzregen, Haptik-Feedback bei Jackpots. |
-| **Offline-Gewinne** | „Während du weg warst: +2,3 Mio Gold“ beim Öffnen. |
+| **Expeditionen kehren zurück** | „Brakka ist zurück: +2,3 Mio Gold, 1 epische Axt!“ beim Öffnen. |
+| **Ständiges Level-Up** | Held, Waffe, Meisterschaft – fast jeder Kampf füllt irgendeine Leiste. |
 | **Tägliche Gruft** | Täglicher Seed mit festen Modifikatoren + Bestenliste. |
 | **Wöchentliche Herausforderung** | Spezielle Regeln (z. B. „Kein Sichern erlaubt“). |
 | **Sammeln** | Relikt-Kodex, Monster-Bestiarium, Erfolge. |
@@ -164,15 +220,14 @@ Synergien sind das Ziel („Gambler-Build“, „Turtle/Sicher-Build“, „Tief
 
 ---
 
-## 8. Monetarisierung (Vorschlag)
+## 8. Monetarisierung
 
-Empfehlung: **Premium-light / faire F2P** – ähnlich Melvor Idle.
-- **Rewarded Ads** (optional): Offline-Gewinn ×2, ein Gratis-Neuwurf pro Tag, Beutel-Rettung nach Tod 1×/Tag.
-- **Einmalkauf „Gruftschlüssel“** (~3–5 €): Werbung weg, permanenter ×1,5 Offline-Bonus, zusätzliche Relikt-Slots.
-- **Kosmetik**: Würfel-Skins, Truhen-Skins, Helden-Skins.
-- **Keine** käuflichen Lootboxen und **keine** Echtgeld-Währung, die in Glücksspiele eingesetzt werden kann.
+**Entscheidung v0.2: vorerst keine Werbung und keine Käufe.** Das Spiel wird zuerst als reines, faires Spiel entwickelt.
 
-Begründung: siehe §9 – vermeidet PEGI-16/-18-Pflichten durch „paid random items“ und Konflikte mit Google-Play-Richtlinien.
+Spätere Optionen (nur falls gewünscht), die mit §9 vereinbar sind:
+- Einmalkauf / Premium-Version oder Unterstützer-Paket.
+- Kosmetik (Helden-Skins, Comic-Effekte, Würfel-Designs).
+- **Niemals:** käufliche Lootboxen/Gacha, Echtgeld-Währung für Glücksspiele.
 
 ---
 
@@ -200,12 +255,14 @@ Recherche-Ergebnisse (vor Release unbedingt aktuelle Texte prüfen):
 | Bereich | Empfehlung | Warum |
 |---|---|---|
 | Engine | **Godot 4** (GDScript) | Kostenlos, leichtgewichtig, sehr gut für 2D & Android-Export. |
-| Alternative | Kotlin + Jetpack Compose | Falls rein UI-basiert ohne Animationen. |
 | Große Zahlen | Eigene `BigNumber`-Klasse (Mantisse + Exponent) | Incrementals brauchen Werte > 1e308. |
 | Zufall | Seeded RNG pro Run | Tägliche Gruft, Reproduzierbarkeit, Anti-Cheat. |
 | Speicherung | Lokal (JSON, verschlüsselt) + optional Cloud-Save (Play Games Services) | |
 | Offline-Fortschritt | Zeitstempel-Differenz beim Start, gedeckelt | |
-| Grafik | Pixel-Art 32×32, Hochformat, Einhand-Bedienung | Günstig produzierbar, Genre-typisch |
+| Grafik | **Comic-Stil**: dicke Outlines, Cel-Shading, kräftige Farben, Sprechblasen & Lautmalerei („BAM!“, „KLIRR!“). 2D-Skelett-Animation (Godot `Skeleton2D` oder Spine) für Helden | Ausdrucksstark, eigenständig, Animationen wiederverwendbar |
+| UI | Hochformat, Kampf im oberen Drittel, Fähigkeiten-Leiste unten (Daumen-Zone) | Einhand-Bedienung |
+| Lokalisierung | **Deutsch & Englisch** von Anfang an über Godot-Übersetzungen (`.csv`/`.po`), keine festen Texte im Code; Zahlenformat je Sprache (1.000 vs. 1,000) | Nachträgliches Übersetzen ist teuer |
+| Daten | Helden, Waffen, Gegner, Fähigkeiten als Godot-`Resource`-Dateien | Balancing ohne Code-Änderungen |
 
 ---
 
@@ -219,38 +276,54 @@ Seelen bei Run-Ende    = floor(Etage^1.3 / 3)
 Schmiede-Kosten        = 50 × 1.15^Level
 Goblin-Würfel          = 45 % ×2   (EV 0.90; mit Upgrades bis 60 % → EV 1.20)
 Mimik-Truhen           = ×3 / ×1.5 / ×0   (EV 1.50)
+Helden-EP bis Level n  = 100 × 1.10^n
+Helden-Werte           = Basis × 1.07^Level × (1 + 0.5 × Sterne)
+Waffen-Level-Kosten    = 25 × 1.12^Level      (Schaden ×1.08 pro Level)
+Verbesserung +n        = Erfolg 100 % bis +6, dann −8 % pro Stufe (+15: 28 %)
+Meisterschaft          = +1 % Waffentyp-Schaden pro Stufe, permanent
 ```
 *Mimik-Truhen EV = (3 + 1,5 + 0)/3 = 1,5 — absichtlich positiv, dafür nur 1× pro Run verfügbar (Schatzraum).*
 
 Ziel-Pacing:
-- Run 1: Tod auf Etage ~5–8, 2–4 Minuten.
+- Run 1: Tod auf Etage ~5–8, 8–12 Minuten.
 - Nach 30 Minuten: Etage 15–20, erste Prestige-Option sichtbar.
 - Nach 1 Woche: Prestige 2 freigeschaltet.
 
 ---
 
-## 12. MVP-Umfang (Prototyp, 4–6 Wochen)
+## 12. MVP-Umfang (Prototyp, 6–8 Wochen)
 
-- [ ] 1 Klasse, 1 Biom, 10 Gegnertypen, 1 Boss alle 10 Etagen
+- [ ] Taktischer Kampf: 3er-Party, Energie, Positionen, Gegner-Absichten, 4 Statuseffekte
+- [ ] 3 Klassen (Krieger, Schurke, Magier) + Glücksritter, je 1 Held
+- [ ] Waffen: 4 Waffentypen, 3 Seltenheiten, Level + Verbesserung (+1…+10)
+- [ ] 1 Biom, 10 Gegnertypen, 1 Boss alle 10 Etagen
 - [ ] Runden-Loop mit allen 4 Entscheidungen (Sichern / Teilen / Alles setzen / Tiefer)
 - [ ] 2 Minispiele: Goblin-Würfel, Mimik-Truhen
-- [ ] 3 Lager-Gebäude: Schmiede, Taverne (Offline), Spielhalle
-- [ ] Seelen + 10 permanente Talente
+- [ ] Lager: Schmiede, Taverne, Expeditionen (Idle)
+- [ ] Seelen + Helden-Level + 1 Talentbaum pro Klasse
 - [ ] 15 Relikte
-- [ ] BigNumber, Speichern/Laden, Offline-Gewinne
-- [ ] Juice: Partikel, Zahlen-Popups, Vibration
+- [ ] BigNumber, Speichern/Laden, DE/EN-Übersetzung
+- [ ] Comic-Juice: Lautmalerei-Popups, Screen-Shake, Vibration
 
-**Später:** Prestige-Schichten, weitere Klassen & Biome, Tägliche Gruft, Bestenliste, Cloud-Save, Monetarisierung.
+**Später:** weitere Klassen & Helden, Sterne/Aufstieg, Runen, Meisterschaften, Prestige-Schichten, weitere Biome, Tägliche Gruft, Bestenliste, Cloud-Save.
 
 ---
 
-## 13. Offene Fragen an dich
+## 13. Entscheidungen & nächste offene Fragen
 
-1. **Grafikstil:** Pixel-Art, handgezeichnet-2D oder minimalistisch/UI-lastig?
-2. **Kampf:** vollautomatisch (mehr Idle) oder taktisch mit Fähigkeiten (mehr aktiv)?
-3. **Monetarisierung:** komplett kostenlos/Hobby, Einmalkauf oder F2P mit Werbung?
-4. **Engine:** Godot 4 ok, oder hast du Vorerfahrung mit Unity/Kotlin/Flutter?
-5. **Sprache:** Deutsch, Englisch oder beides?
+| Thema | Entscheidung |
+|---|---|
+| Grafik | Comic-Stil (kein Pixel-Art) |
+| Kampf | Taktisch & manuell; Idle nur über Expeditionen |
+| Progression | Helden, Klassen, Waffen-Leveling, Sterne, Meisterschaft, Prestige |
+| Monetarisierung | Vorerst keine (keine Werbung) |
+| Engine | Godot 4 |
+| Sprache | Deutsch & Englisch |
+
+Noch offen:
+1. **Setting/Ton:** eher humorvoll (à la Comic-Fantasy) oder düster-cool (Comic-Noir)?
+2. **Partygröße:** 3 Helden ok oder lieber 4?
+3. **Grafik-Assets:** selbst zeichnen, Asset-Packs kaufen oder vorerst Platzhalter?
 
 ---
 
@@ -258,5 +331,6 @@ Ziel-Pacing:
 - Push-your-Luck-Design: [noobfeed.com](https://www.noobfeed.com/articles/push-luck-risk-reward-loops-modern-games), [seeles.ai](https://www.seeles.ai/resources/blogs/how-to-make-a-push-your-luck-game-with-ai), [Magpie Games](https://magpiegames.com/blogs/news/gametech-push-your-luck), [Risk'Em All (itch.io)](https://bayblok.itch.io/riskm-all), [CloverPit Review](https://clouddosage.com/cloverpit-game-review/)
 - Idle/Incremental-Design: [GameAnalytics – Idle Games](https://www.gameanalytics.com/blog/how-to-make-an-idle-game-adjust), [Adjust – How to make an idle game](https://www.adjust.com/blog/how-to-make-an-idle-game), [GameAnalytics – Engagement](https://www.gameanalytics.com/blog/how-to-keep-players-engaged-and-coming-back-to-your-idle-game), [Math of Idle Games III](https://gamedeveloper.com/design/the-math-of-idle-games-part-iii), [Doomscroll Devlog](https://dev.to/tanishpaul1106/the-idle-game-loop-that-keeps-players-coming-back-a-doomscroll-2077-devlog-3j91)
 - Balatro-Analysen: [Game Wisdom](https://game-wisdom.com/analysis/balatro), [Mechanics of Magic](https://mechanicsofmagic.com/2026/05/22/critical-play-on-games-of-chance-and-addiction-balatro/), [Shacknews Review](https://www.shacknews.com/article/138994/balatro-review-score?amphtml=1)
+- Taktik-Vorbilder: Darkest Dungeon (Positionen), Slay the Spire (Gegner-Absichten)
 - Beispiele Idle-RPG: [Android Authority](https://www.androidauthority.com/best-idle-rpgs-android-3263720/), [Pocket Tactics](https://www.pockettactics.com/best-idle-games-mobile)
 - Compliance: [Google Play Gambling Policy](https://support.google.com/googleplay/android-developer/answer/9877032), [Luck be a Landlord geblockt](https://gamedeveloper.com/business/-i-luck-be-a-landlord-i-gets-evicted-from-13-countries-on-google-play-store), [PEGI-Labels](https://www.pegi.info/what-do-the-labels-mean), [PEGI 18 bei Glücksspiel](https://gamedeveloper.com/business/gambling-in-your-game-will-now-automatically-land-it-a-pegi-18-rating), [Osborne Clarke – PEGI 2026](https://www.osborneclarke.com/insights/games-loot-boxes-get-16-plus-age-rating-europe-under-pegi-overhaul), [GT Law – PEGI Update](https://www.gtlaw.com/en/insights/2026/3/pegi-updates-eu-video-game-age-rating-system)
