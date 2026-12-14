@@ -45,27 +45,18 @@ func _hero_card(h: Dictionary) -> Control:
 	var hd := Game.hero(hid)
 	var lvl := int(hd["level"])
 	var head := tr(h["name"]) + " – " + tr(cls["name"])
-	v.add_child(UIKit.label(head, 21, h["accent"], HORIZONTAL_ALIGNMENT_LEFT))
+	v.add_child(UIKit.label(head, 24, h["accent"], HORIZONTAL_ALIGNMENT_LEFT))
 	if h.has("trait"):
 		var td: Dictionary = Defs.TRAITS[h["trait"]]
 		var val := Game.trait_value(hid, h["trait"])
-		v.add_child(UIKit.label(tr(td["name"]) + ": " + tr(td["desc"]) % [int(round(val * 100.0))], 14, Defs.RARITY_COLORS[int(h["tier"])], HORIZONTAL_ALIGNMENT_LEFT))
+		v.add_child(UIKit.label(tr(td["name"]) + " +" + str(int(round(val * 100.0))) + " %", 17, Defs.RARITY_COLORS[int(h["tier"])], HORIZONTAL_ALIGNMENT_LEFT))
 	var st := Game.hero_stats(hid)
 	v.add_child(UIKit.label(tr("HERO_LINE") % [lvl, Fmt.num(st["max_hp"]), Fmt.num(st["atk"])] + ("   " + tr("STARS") % [stars] if stars > 0 else ""), 16, UIKit.BONE, HORIZONTAL_ALIGNMENT_LEFT))
-	v.add_child(UIKit.bar(float(hd["xp"]), Defs.xp_needed(lvl), UIKit.BLUE, 8))
+	v.add_child(UIKit.bar(float(hd["xp"]), Defs.xp_needed(lvl), UIKit.BLUE, 10))
 	var w := Game.hero_weapon(hid)
 	v.add_child(UIKit.label(Game.weapon_name(w), 16, Defs.RARITY_COLORS[int(w["rarity"])], HORIZONTAL_ALIGNMENT_LEFT))
-	var abil: Array = cls["abilities"].duplicate()
-	abil.append_array(Defs.WEAPON_TYPES[cls["weapon"]]["abilities"])
-	var names: Array = []
-	for a in abil:
-		names.append(tr(Defs.ABILITIES[a]["name"]))
-	v.add_child(UIKit.label(", ".join(names), 13, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT))
-	var need := Game.prestige_level(hid)
 	if Game.can_prestige(hid):
 		v.add_child(UIKit.accent_button(tr("BTN_PRESTIGE") % [int(Defs.STAR_BONUS * 100)], func():
 			Game.prestige(hid)
 			go("heroes", {"info": tr("PRESTIGE_OK") % [tr(h["name"]), int(Game.hero(hid)["stars"])]}), UIKit.GOLD, 16, 50))
-	else:
-		v.add_child(UIKit.label(tr("PRESTIGE_AT") % [need], 14, UIKit.DIM, HORIZONTAL_ALIGNMENT_LEFT))
 	return p

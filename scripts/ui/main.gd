@@ -36,7 +36,8 @@ func _ready() -> void:
 	if not Game.data.get("intro_seen", false):
 		message(tr("STORY_INTRO_T"), tr("STORY_INTRO"), func():
 			Game.data["intro_seen"] = true
-			Game.save_game())
+			Game.save_game()
+			go("hub"))
 
 ## Speichern, wenn Android die App pausiert oder schließt.
 func _notification(what: int) -> void:
@@ -66,6 +67,8 @@ func go(screen: String, p := {}) -> void:
 	current.main = self
 	current.params = p
 	add_child(current)
+	if screen in ["heroes", "talents", "forge", "tavern", "guild", "store", "merchant", "gamble", "combat"]:
+		Tutorial.offer(current, [{"id": "scr_" + screen}])
 	if dialog_layer:
 		move_child(dialog_layer, -1)
 

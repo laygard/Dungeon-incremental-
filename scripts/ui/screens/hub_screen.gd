@@ -29,10 +29,9 @@ func build() -> void:
 	var cta: Button
 	if Game.run:
 		var dg: Dictionary = Defs.DUNGEONS[Game.run.dungeon]
-		cta = UIKit.accent_button(tr("BTN_RESUME") + "\n" + tr("RESUME_INFO") % [tr(dg["name"]), Game.run.depth, Fmt.num(Game.run.bag)], func(): main.resume_run(), UIKit.GOLD, 22, 110)
+		cta = CryptGate.make(tr("BTN_RESUME"), tr("RESUME_INFO") % [tr(dg["name"]), Game.run.depth, Fmt.num(Game.run.bag)], func(): main.resume_run())
 	else:
-		cta = UIKit.accent_button(tr("BTN_DESCEND"), func(): go("dungeons"), UIKit.RED, 30, 110)
-	cta.custom_minimum_size.x = 380
+		cta = CryptGate.make(tr("BTN_DESCEND"), "", func(): go("dungeons"))
 	top.add_child(cta)
 
 	# Gebäude
@@ -41,18 +40,43 @@ func build() -> void:
 	grid.add_theme_constant_override("h_separation", 14)
 	grid.add_theme_constant_override("v_separation", 14)
 	root.add_child(grid)
+	var cards := {}
 	for id in Defs.BUILDING_ORDER:
-		grid.add_child(_building_card(id))
+		cards[id] = _building_card(id)
+		grid.add_child(cards[id])
 
 	var bottom := UIKit.hbox(10)
 	root.add_child(bottom)
 	var lang := UIKit.button(tr("BTN_LANG"), _toggle_lang, 18, 52)
 	bottom.add_child(lang)
+	bottom.add_child(UIKit.button(tr("BTN_TUT_RESET"), func():
+		Game.data["tut"] = {}
+		Game.data["tut_off"] = false
+		Game.save_game()
+		go("hub"), 18, 52))
 	var reset := UIKit.button(tr("BTN_RESET"), _reset, 18, 52)
 	bottom.add_child(reset)
 	var runs := UIKit.label(tr("HUB_RUNS") % [int(d["runs"])], 16, UIKit.DIM, HORIZONTAL_ALIGNMENT_RIGHT)
 	runs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(runs)
+	_tutorial(dp, cta, grid, cards)
+
+func _tutorial(dp: Control, cta: Control, grid: Control, cards: Dictionary) -> void:
+	if not Game.data.get("intro_seen", false):
+		return     # erst nach dem Story-Intro
+	var d: Dictionary = Game.data
+	var steps: Array = [{"id": "welcome"}, {"id": "debt", "target": dp}]
+	if int(d["runs"]) == 0 and Game.run == null:
+		steps.append({"id": "descend", "target": cta, "tap": true})
+	if int(d["runs"]) >= 1:
+		steps.append({"id": "town", "target": grid})
+		if not d["hired"].has("finn"):
+			steps.append({"id": "hire", "target": cards["tavern"], "tap": true})
+	if float(d["souls"]) > 0.0:
+		steps.append({"id": "temple", "target": cards["temple"]})
+	if int(d["runs"]) >= 2:
+		steps.append({"id": "forge", "target": cards["forge"]})
+	Tutorial.offer(self, steps)
 
 ## Gebäude-Karte: Symbol, Name, Stufe + Balken, Effekt, Betreten / Ausbauen.
 func _building_card(id: String) -> Control:
@@ -77,8 +101,7 @@ func _building_card(id: String) -> Control:
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(nm)
 	head.add_child(UIKit.label(tr("LVL_OF") % [lvl, int(b["max"])] if not locked else tr("LOCKED"), 17, UIKit.GOLD if not locked else UIKit.DIM, HORIZONTAL_ALIGNMENT_RIGHT))
-	v.add_child(UIKit.bar(lvl, int(b["max"]), UIKit.GOLD, 8))
-	v.add_child(UIKit.label(_effect_text(id, lvl), 15, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT))
+	v.add_child(UIKit.label(_effect_text(id, lvl), 16, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT))
 	var row := UIKit.hbox(8)
 	v.add_child(row)
 	if not locked and b["screen"] != "":

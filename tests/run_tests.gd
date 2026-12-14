@@ -11,6 +11,7 @@ var I
 func _fresh() -> void:
 	G.data = G.default_data()
 	G.data["intro_seen"] = true
+	G.data["tut_off"] = true
 	G.data["hired"] = ["finn", "mirabell", "lou", "sera"]
 	G.data["party"] = Defs.CLASSIC_PARTY.duplicate()
 	G.sync_recruits()
@@ -467,6 +468,7 @@ func _test_ui() -> void:
 	print("\n[UI-Durchlauf]")
 	_fresh()
 	G.data["intro_seen"] = true
+	G.data["tut_off"] = true
 	G.data["vault"] = 5000.0
 	G.data["souls"] = 100.0
 	var main = load("res://scenes/main.tscn").instantiate()

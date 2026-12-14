@@ -15,6 +15,8 @@ var mana_lbl: Label
 var spell_btns := {}
 var item_row: HBoxContainer
 var busy := false
+var choice_box: PanelContainer
+var vp_ref: Control
 
 func _init() -> void:
 	scrollable = false
@@ -36,6 +38,7 @@ func build() -> void:
 	var front: Array = dg.get("front", ["skeleton"])
 	map_view.setup(r.map, accent, Defs.ENEMIES[front[0]]["shape"], Defs.ENEMIES[dg.get("boss", "ash_lord")]["shape"])
 	vp.add_child(map_view)
+	vp_ref = vp
 	for hid in _party_order():
 		var hd := Defs.hero_def(hid)
 		map_view.add_hero(hid, Defs.CLASSES[hd["class"]]["shape"], hd["accent"])
@@ -96,13 +99,13 @@ func build() -> void:
 	for sp in Defs.SPELL_ORDER:
 		var spell: String = sp
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(104, 52)
+		b.custom_minimum_size = Vector2(118, 60)
 		b.tooltip_text = tr(Defs.SPELLS[spell]["desc"])
 		b.text = str(int(Defs.SPELLS[spell]["cost"]))
 		b.icon = Figure.texture_for(Defs.SPELLS[spell]["icon"], UIKit.BLUE)
-		b.expand_icon = false
-		b.add_theme_font_size_override("font_size", 16)
-		b.add_theme_constant_override("icon_max_width", 32)
+		b.expand_icon = true
+		b.add_theme_font_size_override("font_size", 20)
+		b.add_theme_constant_override("icon_max_width", 44)
 		b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		UIKit.paint_button(b, Color("29366f"))
 		UIKit.juice(b)
@@ -117,6 +120,7 @@ func build() -> void:
 	flee.custom_minimum_size.x = 170
 	bottom.add_child(flee)
 	_show_battle_ui(false)
+	Tutorial.offer(self, [{"id": "map", "target": frame}, {"id": "goal"}, {"id": "toggles", "target": tog}, {"id": "flee", "target": flee}])
 
 	# Beute des letzten Raums kurz einblenden
 	if not r.last_reward.is_empty():
@@ -127,9 +131,91 @@ func build() -> void:
 		_auto_battle.call_deferred(r.in_combat)
 	elif _explore():
 		_auto_next.call_deferred()
+	else:
+		_show_choices.call_deferred()
 
 func _explore() -> bool:
-	return bool(Game.data.get("auto_explore", true))
+	return bool(Game.data.get("auto_explore", false))
+
+## Erreichbare, noch offene Räume – sortiert nach Weglänge (höchstens 4).
+func _choices() -> Array:
+	var m: Dictionary = Game.run.map
+	var pos := int(m["pos"])
+	var opts: Array = []
+	for i in m["rooms"].size():
+		var r: Dictionary = m["rooms"][i]
+		if i == pos or not r["seen"] or r["done"]:
+			continue
+		var path := FloorMap.find_path(m, pos, i)
+		if path.is_empty():
+			continue
+		opts.append([path.size(), i])
+	opts.sort_custom(func(a, b): return a[0] < b[0])
+	var out: Array = []
+	for o in opts.slice(0, 4):
+		out.append(o[1])
+	return out
+
+## Nach jedem Raum: „Wohin als Nächstes?“ – markierte Räume + große Wahl-Buttons.
+func _show_choices() -> void:
+	if not is_inside_tree() or busy or map_view.walking:
+		return
+	_hide_choices()
+	var list := _choices()
+	if list.is_empty():
+		return
+	map_view.set_choices(list)
+	_hint(tr("CHOOSE_HINT"), UIKit.GOLD)
+	choice_box = UIKit.panel(UIKit.GOLD, Color(0.05, 0.05, 0.09, 0.92), 12)
+	vp_ref.add_child(choice_box)
+	var v := UIKit.vbox(8)
+	choice_box.add_child(v)
+	v.add_child(UIKit.label(tr("CHOOSE_T"), 20, UIKit.GOLD))
+	var row := UIKit.hbox(10)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(row)
+	var m: Dictionary = Game.run.map
+	for i in list:
+		var r: Dictionary = m["rooms"][i]
+		var t := String(r["t"])
+		var col := UIKit.FACE
+		match t:
+			"fight":
+				col = Color("5a2a35")
+			"elite", "boss":
+				col = Color("7a1f30")
+			"treasure", "coins", "stairs":
+				col = Color("6a5320")
+			"shrine":
+				col = Color("1f4a6e")
+			"gamble":
+				col = Color("1f5a35")
+		var b := Button.new()
+		b.text = tr("DOOR_" + t.to_upper())
+		var shape := map_view._icon_for(r)
+		if shape != "":
+			b.icon = Figure.texture_for(shape, accent)
+		b.expand_icon = true
+		b.add_theme_constant_override("icon_max_width", 48)
+		b.add_theme_font_size_override("font_size", 19)
+		b.custom_minimum_size = Vector2(190, 70)
+		b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		UIKit.paint_button(b, col)
+		UIKit.juice(b)
+		var idx: int = i
+		b.pressed.connect(func(): _on_room_tapped(idx))
+		row.add_child(b)
+	await get_tree().process_frame
+	if choice_box:
+		choice_box.position = Vector2((vp_ref.size.x - choice_box.size.x) / 2.0, vp_ref.size.y - choice_box.size.y - 12).round()
+	if Game.run.depth == 1:
+		Tutorial.offer(self, [{"id": "choose", "target": choice_box}])
+
+func _hide_choices() -> void:
+	if choice_box:
+		choice_box.queue_free()
+		choice_box = null
+	map_view.set_choices([])
 
 ## Auto-Erkunden: nach kurzer Pause selbst zum nächsten Raum laufen.
 func _auto_next() -> void:
@@ -163,10 +249,10 @@ func _party_strip() -> Control:
 		var mx: float = Game.hero_stats(hid)["max_hp"]
 		var cur := float(Game.run.hp[hid])
 		var v := UIKit.vbox(2)
-		v.custom_minimum_size = Vector2(92, 0)
-		var n := UIKit.label(tr(hd["name"]).split(" ")[0], 14, hd["accent"] if cur > 0.0 else UIKit.DIM)
+		v.custom_minimum_size = Vector2(96, 0)
+		var n := UIKit.label(tr(hd["name"]).split(" ")[0], 17, hd["accent"] if cur > 0.0 else UIKit.DIM)
 		v.add_child(n)
-		v.add_child(UIKit.bar(cur, mx, UIKit.GREEN, 8))
+		v.add_child(UIKit.bar(cur, mx, UIKit.GREEN, 12))
 		v.add_child(UIKit.label(Fmt.num(ceilf(cur)) + "/" + Fmt.num(mx), 13, UIKit.GREY))
 		h.add_child(v)
 	return h
@@ -181,12 +267,13 @@ func _build_items() -> void:
 			continue
 		var item: String = id
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(96, 44)
+		b.custom_minimum_size = Vector2(118, 56)
+		b.expand_icon = true
 		b.text = "×%d" % n
 		b.tooltip_text = tr(it["name"]) + ": " + tr(it["desc"])
 		b.icon = Figure.texture_for(it["icon"], UIKit.RED)
-		b.add_theme_constant_override("icon_max_width", 28)
-		b.add_theme_font_size_override("font_size", 15)
+		b.add_theme_constant_override("icon_max_width", 40)
+		b.add_theme_font_size_override("font_size", 19)
 		b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		UIKit.juice(b)
 		b.pressed.connect(func(): _use_item(item))
@@ -218,6 +305,7 @@ func _on_room_tapped(i: int) -> void:
 		_hint(tr("MAP_BLOCKED"), UIKit.RED)
 		return
 	_hint(tr("MAP_HINT"), UIKit.GREY)
+	_hide_choices()
 	if toast:
 		toast.queue_free()
 		toast = null
@@ -245,6 +333,8 @@ func _on_arrived(i: int) -> void:
 		go("gamble", {"room": true})
 	elif res == "" and _explore():
 		_auto_next()
+	elif res == "":
+		_show_choices()
 	elif res == "decision":
 		go("decision")
 	elif res == "reward":
@@ -253,13 +343,18 @@ func _on_arrived(i: int) -> void:
 # --- Auto-Kampf im Raum ----------------------------------------------------------------
 func _wait(t: float) -> void:
 	await get_tree().create_timer(t / float(_speed())).timeout
+	# Während das Tutorial erklärt, steht alles still
+	while Tutorial.active and is_inside_tree():
+		await get_tree().process_frame
 
 func _auto_battle(kind: String) -> void:
 	busy = true
+	_hide_choices()
 	combat = Game.create_combat(kind)
 	_hint(tr("BATTLE_HINT"), UIKit.GOLD)
 	_show_battle_ui(true)
 	map_view.start_battle(combat)
+	Tutorial.offer(self, [{"id": "battle", "target": spell_bar.get_parent()}])
 	await _wait(0.6)
 	var turns := 0
 	while combat.result == "" and turns < 80:

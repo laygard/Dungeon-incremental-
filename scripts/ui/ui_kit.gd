@@ -157,13 +157,17 @@ static func build_theme() -> Theme:
 	t.set_stylebox("panel", "ScrollContainer", StyleBoxEmpty.new())
 	return t
 
+## Lesbarkeit auf dem Handy: keine Schrift unter MIN_FONT, keine Touch-Fläche unter MIN_BUTTON_H.
+const MIN_FONT := 16
+const MIN_BUTTON_H := 54
+
 static func label(text: String, size := 26, color := BONE, align := HORIZONTAL_ALIGNMENT_CENTER) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.horizontal_alignment = align
 	# Kurze Texte nie umbrechen (sonst werden sie in HBoxen senkrecht gestapelt)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if text.length() > 28 else TextServer.AUTOWRAP_OFF
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", maxi(size, MIN_FONT))
 	l.add_theme_color_override("font_color", color)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
@@ -177,8 +181,8 @@ static func title(text: String, color := RED, size := 56) -> Label:
 static func button(text: String, cb: Callable, size := 26, min_h := 72) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(0, min_h)
-	b.add_theme_font_size_override("font_size", size)
+	b.custom_minimum_size = Vector2(0, maxi(min_h, MIN_BUTTON_H))
+	b.add_theme_font_size_override("font_size", maxi(size, MIN_FONT + 1))
 	# Nur lange Beschriftungen umbrechen – kurze würden in HBoxen senkrecht gestapelt
 	var longest := 0
 	for line in text.split("\n"):

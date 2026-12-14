@@ -79,10 +79,9 @@ func _weapon_card(hid: String) -> Control:
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_child(v)
 	v.add_child(UIKit.label(Game.weapon_name(w), 19, rc, HORIZONTAL_ALIGNMENT_LEFT))
-	v.add_child(UIKit.label(tr("WIELDER") % [tr(h["name"]), Fmt._dec(Defs.weapon_mult(w), 2)], 15, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT))
 	var need := Defs.weapon_xp_needed(int(w["level"]))
-	v.add_child(UIKit.bar(float(w.get("xp", 0.0)), need, UIKit.BLUE, 8))
-	v.add_child(UIKit.label(tr("WEAPON_XP") % [Fmt.num(float(w.get("xp", 0.0))), Fmt.num(need)], 13, UIKit.BLUE, HORIZONTAL_ALIGNMENT_LEFT))
+	v.add_child(UIKit.label(tr(h["name"]).split(" ")[0] + "  ·  ×" + Fmt._dec(Defs.weapon_mult(w), 2) + "  ·  " + tr("EP_SHORT") % [Fmt.num(float(w.get("xp", 0.0))), Fmt.num(need)], 17, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT))
+	v.add_child(UIKit.bar(float(w.get("xp", 0.0)), need, UIKit.BLUE, 10))
 	var row := UIKit.hbox(6)
 	v.add_child(row)
 	var lc := Game.weapon_level_cost(w)

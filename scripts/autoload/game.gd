@@ -28,7 +28,7 @@ func default_data() -> Dictionary:
 		"heroes": {}, "weapons": [],
 		"talents": {"hp": 0, "atk": 0, "gold": 0, "dice": 0, "energy": 0, "xp": 0, "loot": 0, "mana": 0, "spell": 0, "pouch": 0, "vaultx": 0},
 		"unlocked": 1, "best": {},
-		"locale": "", "intro_seen": false, "next_uid": 1, "runs": 0,
+		"locale": "", "intro_seen": false, "tut": {}, "tut_off": false, "next_uid": 1, "runs": 0,
 		"party": Defs.START_PARTY.duplicate(), "bosses": [],
 		"expeditions": [], "wounded": {}, "run": null,
 		"hired": [], "recruits": [], "buildings": {"tavern": 1, "forge": 1, "temple": 1},

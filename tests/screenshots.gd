@@ -25,6 +25,7 @@ func _initialize() -> void:
 	G.data["buildings"] = {"tavern": 2, "forge": 3, "temple": 1, "store": 1, "merchant": 1, "guild": 1, "treasury": 0}
 	G.data["consumables"] = {"potion": 2, "bomb": 1, "lantern": 1}
 	G.data["auto_explore"] = false
+	G.data["tut_off"] = true
 	for i in 3:
 		G.add_weapon({"uid": 0, "type": "sword", "rarity": 0, "level": 2, "plus": 0, "xp": 0.0})
 	G.sync_recruits()
@@ -95,6 +96,19 @@ func _initialize() -> void:
 	main.go("run_end", {"died": true, "depth": 7, "lost": 1234.0, "souls": 4.0, "items": 2})
 	await _frames(4)
 	_save("11_run_end")
+	# Tutorial
+	G.run = null
+	G.data["tut"] = {}
+	G.data["tut_off"] = false
+	main.go("hub")
+	await _frames(8)
+	_save("20_tutorial")
+	for c in main.current.get_children():
+		if c.has_method("_skip_all"):
+			c._next()
+	await _frames(8)
+	_save("21_tutorial_spot")
+	G.data["tut_off"] = true
 	G.data["intro_seen"] = false
 	main.queue_free()
 	await _frames(2)

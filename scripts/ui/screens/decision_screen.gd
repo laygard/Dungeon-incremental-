@@ -67,6 +67,8 @@ func build() -> void:
 	var deeper := UIKit.accent_button(deeper_txt + "\n" + tr("BTN_DEEPER_D") % [r.greed + (2 if r.depth >= r.floors() else 1)], _deeper, UIKit.RED, 26, 96)
 	deeper.disabled = not Game.party_alive()
 	root.add_child(deeper)
+	Tutorial.offer(self, [{"id": "decide", "target": info}, {"id": "bank", "target": bank}, {"id": "share", "target": sp},
+		{"id": "allin", "target": gamble}, {"id": "deeper", "target": deeper}])
 
 func _update_share() -> void:
 	var p := share_slider.value / 100.0

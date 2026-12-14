@@ -29,6 +29,8 @@ var _fig_ids: Array = []              # Helden-ID je Figur
 var battle := {}                      # Combat.Unit -> Figure (während eines Auto-Kampfs)
 var _enemy_figs: Array = []
 var in_battle := false
+var choices: Array = []               # Räume, die nach dem aktuellen Raum zur Wahl stehen
+var _pulse := 0.0
 var _shots: Array = []                # Geschosse im Auto-Kampf: {a, b, t, col}
 const RANGED := {"mage": Color("ef7d57"), "ranger": Color("f4f4f4"), "cleric": Color("ffcd75"), "gambler": Color("ffcd75"), "cultist": Color("b13e53"), "plague": Color("a7f070"), "boss_crown": Color("b13e53")}
 
@@ -207,7 +209,12 @@ func rebuild() -> void:
 	queue_redraw()
 
 # --- Laufen ------------------------------------------------------------------------
+func set_choices(list: Array) -> void:
+	choices = list
+	queue_redraw()
+
 func walk(path: Array) -> void:
+	choices = []
 	_route = PackedVector2Array()
 	for i in path:
 		_route.append(room_center(int(i)))
@@ -235,6 +242,9 @@ func _follow(delta: float, snap := false) -> void:
 func _process(delta: float) -> void:
 	_follow(delta, _first)
 	_first = false
+	if not choices.is_empty():
+		_pulse += delta
+		queue_redraw()
 	if in_battle:
 		for sh in _shots:
 			sh["t"] += delta * 3.2
@@ -359,6 +369,13 @@ func _draw() -> void:
 		draw_rect(Rect2(bp, Vector2(bw * clampf(u.hp / u.max_hp, 0.0, 1.0), 5)), UIKit.GREEN if u.is_hero else UIKit.RED)
 		if u.block > 0.0:
 			draw_rect(Rect2(bp + Vector2(0, -4), Vector2(bw, 2)), UIKit.BLUE)
+	# Wahl des nächsten Raums: pulsierende Rahmen
+	if not walking:
+		for i in choices:
+			var rr := room_rect(int(i)).grow(-6)
+			var a := 0.45 + 0.45 * sin(_pulse * 5.0)
+			draw_rect(rr, Color(UIKit.GOLD, a), false, 4.0)
+			draw_rect(rr.grow(4), Color(UIKit.GOLD, a * 0.4), false, 2.0)
 	# Geschosse (Feuerball / Pfeil) zwischen Fernkämpfer und Ziel
 	for sh in _shots:
 		var t: float = sh["t"]
