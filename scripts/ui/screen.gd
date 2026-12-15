@@ -19,6 +19,7 @@ var nav_tab := ""
 var nav_title := ""
 var scroller: ScrollContainer = null
 var building_id := ""          # Gebäude-Bildschirm: oben erscheint die Ausbau-Leiste
+var full_bleed := false        # Inhalt ohne Seitenränder (Stadtkarte)
 
 ## Nach Neuaufbau desselben Bildschirms die Scrollposition wiederherstellen.
 func restore_scroll(v: int) -> void:
@@ -31,17 +32,25 @@ func restore_scroll(v: int) -> void:
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var ins := UIKit.safe_insets()
 	var outer := UIKit.vbox(0)
 	outer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# Kamera-Loch / Statusleiste: seitlich einrücken; oben/unten polstern die Leisten selbst
+	outer.offset_left = ins.x
+	outer.offset_right = -ins.z
+	if nav_tab == "":
+		outer.offset_top = ins.y
+		outer.offset_bottom = -ins.w
 	add_child(outer)
 	if nav_tab != "":
-		outer.add_child(Chrome.top_bar(nav_title))
+		outer.add_child(Chrome.top_bar(nav_title, ins.y))
 	var m := MarginContainer.new()
 	m.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var side_m := 0 if full_bleed else 28
 	for side in ["left", "right"]:
-		m.add_theme_constant_override("margin_" + side, 28)
-	m.add_theme_constant_override("margin_top", 14)
-	m.add_theme_constant_override("margin_bottom", 14)
+		m.add_theme_constant_override("margin_" + side, side_m)
+	m.add_theme_constant_override("margin_top", 0 if full_bleed else 14)
+	m.add_theme_constant_override("margin_bottom", 0 if full_bleed else 14)
 	outer.add_child(m)
 	root = UIKit.vbox(10)
 	if scrollable:
@@ -63,7 +72,7 @@ func _ready() -> void:
 			main.toast.call_deferred(String(params["info"]), params.get("col", UIKit.GOLD))
 	build()
 	if nav_tab != "":
-		outer.add_child(Chrome.nav_bar(nav_tab, self))
+		outer.add_child(Chrome.nav_bar(nav_tab, self, ins.w))
 	_unblock_scroll.call_deferred(self, false)
 
 ## Reine Control/ColorRect/Panel-Knoten (Abstandhalter, Zeichenflächen) fangen

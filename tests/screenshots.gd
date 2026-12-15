@@ -36,6 +36,14 @@ func _initialize() -> void:
 	await _frames(4)
 	await _shot(main, "01_hub", "hub")
 	await _shot(main, "01b_town_forge", "hub", {"open": "treasury"})
+	# Handy mit Kamera-Loch oben und Gestenleiste unten, laufender Run
+	UIKit.fake_insets = Vector4(0, 64, 0, 28)
+	G.start_run(1)
+	G.run.depth = 14
+	await _shot(main, "01e_hub_cutout", "hub")
+	await _shot(main, "01f_forge_cutout", "forge")
+	G.run = null
+	UIKit.fake_insets = Vector4(-1, -1, -1, -1)
 	await _shot(main, "22_settings", "settings")
 	load("res://scripts/ui/chrome.gd").show_mats(main)
 	await _frames(24)

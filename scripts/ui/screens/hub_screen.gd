@@ -5,6 +5,7 @@ func _init() -> void:
 	nav_tab = "hub"
 	scrollable = false
 	nav_title = TranslationServer.translate("TOWN_T")
+	full_bleed = true
 
 var town: TownMap
 var sheet: Control = null
@@ -30,13 +31,16 @@ func build() -> void:
 		if id == "treasury" and lvl > 0 and Game.treasury_stored() >= 1.0:
 			txt += "  +" + Fmt.num(Game.treasury_stored())
 			col = UIKit.GOLD
-		town.add_plate(id, txt, col)
+		var pl := town.add_plate(id, txt, col)
+		if lvl <= 0:
+			pl.add_theme_font_size_override("font_size", 13)
+			pl.modulate.a = 0.8
 	var cta_txt := tr("BTN_DESCEND")
 	if Game.run:
-		var dg: Dictionary = Defs.DUNGEONS[Game.run.dungeon]
-		cta_txt = tr("BTN_RESUME") + " · " + tr(dg["name"]) + " " + str(Game.run.depth)
+		# Kurz halten: „Weiter · Level 14“ – der Dungeon steht in der Kopfzeile der Erkundung
+		cta_txt = tr("BTN_RESUME") + " · " + tr("LV") + " " + str(Game.run.depth)
 	var cta := town.add_plate("crypt", cta_txt, UIKit.RED, _descend)
-	cta.add_theme_font_size_override("font_size", 22)
+	cta.add_theme_font_size_override("font_size", 18 if UIKit.portrait() else 20)
 	var csb := UIKit.box(Color("5a1f2e"), UIKit.RED, 2, 0, 10)
 	csb.set_corner_radius_all(10)
 	for st in ["normal", "hover", "pressed", "focus"]:

@@ -124,18 +124,23 @@ static func show_mats(main) -> void:
 	v.add_child(UIKit.button(TranslationServer.translate("OK"), func(): shade.queue_free(), 18, 54))
 	main.pop_in(shade, p)
 
-static func top_bar(title_text: String) -> Control:
+static func top_bar(title_text: String, inset_top := 0.0) -> Control:
 	var bar := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.02, 0.02, 0.05, 0.85)
-	sb.content_margin_left = 24
-	sb.content_margin_right = 24
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
-	sb.border_color = Color(1, 1, 1, 0.06)
+	sb.bg_color = Color("0d0e17")
+	var por := UIKit.portrait()
+	sb.content_margin_left = 16 if por else 24
+	sb.content_margin_right = 16 if por else 24
+	# Hintergrund reicht unter das Kamera-Loch, der Inhalt beginnt darunter
+	sb.content_margin_top = 10 + inset_top
+	sb.content_margin_bottom = 10
+	sb.border_color = Color(UIKit.GOLD, 0.35)
 	sb.border_width_bottom = 2
+	sb.shadow_color = Color(0, 0, 0, 0.5)
+	sb.shadow_size = 6
+	sb.shadow_offset = Vector2(0, 3)
 	bar.add_theme_stylebox_override("panel", sb)
-	var h := UIKit.hbox(14)
+	var h := UIKit.hbox(8 if por else 14)
 	bar.add_child(h)
 	h.add_child(_counter(pill("coins", "", UIKit.GOLD), "vault"))
 	h.add_child(_counter(pill("skull", "", UIKit.BLUE), "souls"))
@@ -151,21 +156,23 @@ static func top_bar(title_text: String) -> Control:
 				ml = mp.get_tree().current_scene
 			show_mats(ml))
 	h.add_child(mp)
-	var t := UIKit.title(title_text, UIKit.BONE, 30)
+	var t := UIKit.title(title_text, UIKit.GOLD, 22 if por else 28)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	t.autowrap_mode = TextServer.AUTOWRAP_OFF
+	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	t.clip_text = true
 	h.add_child(t)
 	return bar
 
-static func nav_bar(active: String, screen: Screen) -> Control:
+static func nav_bar(active: String, screen: Screen, inset_bottom := 0.0) -> Control:
 	var bar := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.02, 0.02, 0.05, 0.92)
-	sb.border_color = Color(1, 1, 1, 0.06)
+	sb.bg_color = Color("0d0e17")
+	sb.border_color = Color(UIKit.GOLD, 0.25)
 	sb.border_width_top = 2
 	sb.content_margin_top = 4
-	sb.content_margin_bottom = 4
+	sb.content_margin_bottom = 4 + inset_bottom
 	bar.add_theme_stylebox_override("panel", sb)
 	var h := UIKit.hbox(0)
 	h.alignment = BoxContainer.ALIGNMENT_CENTER

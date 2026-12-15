@@ -59,6 +59,23 @@ static func view_size() -> Vector2:
 	var tree := Engine.get_main_loop() as SceneTree
 	return tree.root.get_visible_rect().size if tree else Vector2(1280, 720)
 
+## Sichere Ränder (Kamera-Loch, Statusleiste, Gestenleiste) in Viewport-Einheiten:
+## Vector4(links, oben, rechts, unten). Auf dem Desktop alles 0.
+static var fake_insets := Vector4(-1, -1, -1, -1)   # nur für Screenshots/Tests
+
+static func safe_insets() -> Vector4:
+	if fake_insets.x >= 0.0:
+		return fake_insets
+	if not OS.has_feature("mobile"):
+		return Vector4.ZERO
+	var safe := DisplayServer.get_display_safe_area()
+	var scr := DisplayServer.screen_get_size()
+	if scr.x <= 0 or scr.y <= 0 or safe.size.x <= 0:
+		return Vector4.ZERO
+	var k := view_size() / Vector2(scr)
+	return Vector4(safe.position.x * k.x, safe.position.y * k.y,
+		(scr.x - safe.end.x) * k.x, (scr.y - safe.end.y) * k.y)
+
 static func portrait() -> bool:
 	var s := view_size()
 	return s.y > s.x

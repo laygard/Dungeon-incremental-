@@ -99,7 +99,7 @@ func add_plate(id: String, text: String, col: Color, action := Callable()) -> Bu
 	var b := Button.new()
 	b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	b.text = text
-	b.add_theme_font_size_override("font_size", 16)
+	b.add_theme_font_size_override("font_size", 15 if UIKit.portrait() else 16)
 	b.add_theme_color_override("font_color", col)
 	b.add_theme_color_override("font_hover_color", col.lightened(0.2))
 	b.add_theme_color_override("font_pressed_color", col)
