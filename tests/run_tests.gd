@@ -48,6 +48,7 @@ func _initialize() -> void:
 	_test_element_foes()
 	_test_board()
 	_test_weapon_drops()
+	_test_transfer()
 	_test_town()
 	_test_combat_sim()
 	_test_new_heroes()
@@ -987,3 +988,29 @@ func _test_weapon_drops() -> void:
 	G.run.depth = 9
 	G.run.dungeon = 1
 	check(G.drop_level("bow") >= 14, "Tiefer & schwerer: höhere Fundstufe")
+
+func _test_transfer() -> void:
+	print("\n[Verbesserungen übertragen]")
+	_fresh()
+	G.run = null
+	var hid: String = G.data["party"][0]
+	var old: Dictionary = G.hero_weapon(hid)
+	old["plus"] = 4
+	var nw := {"uid": 0, "type": String(old["type"]), "rarity": 2, "level": 5, "plus": 0, "xp": 0.0}
+	G.add_weapon(nw)
+	G.data["vault"] = 0.0
+	check(not G.equip_weapon(hid, nw, true), "Ohne Gold kein Übertragen")
+	check(int(old["plus"]) == 4, "Alte Waffe unverändert")
+	G.data["vault"] = 1e9
+	var cost: float = G.transfer_cost(old)
+	check(cost > 0.0, "Übertragen kostet Gold (%s)" % cost)
+	check(G.equip_weapon(hid, nw, true), "Übertragen klappt")
+	check(int(nw["plus"]) == 4 and int(old["plus"]) == 0, "+4 wandert auf die neue Waffe, alte auf +0")
+	check(int(G.hero(hid)["weapon"]) == int(nw["uid"]), "Neue Waffe angelegt")
+	check(is_equal_approx(float(G.data["vault"]), 1e9 - cost), "Gold abgezogen")
+	# Ohne Übertragen: einfach anlegen, nichts wandert
+	old["plus"] = 2
+	nw["plus"] = 0
+	check(G.equip_weapon(hid, old, false), "Zurückwechseln ohne Übertragen")
+	check(int(old["plus"]) == 2, "Plus bleibt beim einfachen Wechsel")
+	check(not G.can_transfer(old, {"plus": 5}), "Kein Übertragen auf eine bessere Verbesserung")

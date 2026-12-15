@@ -119,10 +119,24 @@ func _page_store(spare: Array) -> Control:
 	v.add_child(grid)
 	for w in list:
 		var rc: Color = Defs.RARITY_COLORS[int(w["rarity"])]
-		var c := PanelContainer.new()
+		# Ganze Karte antippbar → Dialog „Waffe anlegen“ (mit Übertragen)
+		var c := Button.new()
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		c.add_theme_stylebox_override("panel", UIKit.box(Color(rc.r, rc.g, rc.b, 0.10), Color(rc.r, rc.g, rc.b, 0.6), 2, 0, 8))
+		c.focus_mode = Control.FOCUS_NONE
+		c.mouse_filter = Control.MOUSE_FILTER_PASS
+		var cbox := UIKit.box(Color(rc.r, rc.g, rc.b, 0.10), Color(rc.r, rc.g, rc.b, 0.6), 2, 0, 8)
+		for st in ["normal", "hover", "pressed", "focus"]:
+			c.add_theme_stylebox_override(st, cbox)
+		var wref: Dictionary = w
+		c.pressed.connect(func(): _equip_dialog(wref))
+		UIKit.juice(c)
 		var h := UIKit.hbox(8)
+		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		h.offset_left = 8
+		h.offset_right = -8
+		h.offset_top = 6
+		h.offset_bottom = -6
 		c.add_child(h)
 		h.add_child(Chrome.icon("w_" + String(w["type"]), 36))
 		var tv := UIKit.vbox(0)
@@ -141,9 +155,88 @@ func _page_store(spare: Array) -> Control:
 			var gl := UIKit.label(tr("W_BETTER") % int(round(gain * 100.0)), 14, UIKit.GREEN, HORIZONTAL_ALIGNMENT_LEFT)
 			gl.autowrap_mode = TextServer.AUTOWRAP_OFF
 			tv.add_child(gl)
-			c.add_theme_stylebox_override("panel", UIKit.box(Color(0.2, 0.6, 0.3, 0.16), UIKit.GREEN, 2, 0, 8))
+			var gbox := UIKit.box(Color(0.2, 0.6, 0.3, 0.16), UIKit.GREEN, 2, 0, 8)
+			for st in ["normal", "hover", "pressed", "focus"]:
+				c.add_theme_stylebox_override(st, gbox)
+		# Button kennt die Größe seines Inhalts nicht → Mindesthöhe aus dem Inhalt
+		h.minimum_size_changed.connect(func(): c.custom_minimum_size.y = h.get_combined_minimum_size().y + 12)
+		c.custom_minimum_size.y = 64
 		grid.add_child(c)
 	return v
+
+## Dialog: diese Waffe einem Helden anlegen – wahlweise mit Übertragen der Verbesserungen.
+func _equip_dialog(w: Dictionary) -> void:
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0, 0, 0.7)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	main.dialog_layer.add_child(shade)
+	var cc := CenterContainer.new()
+	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.add_child(cc)
+	var rc: Color = Defs.RARITY_COLORS[int(w["rarity"])]
+	var p := UIKit.panel(rc, UIKit.PANEL, 18)
+	p.custom_minimum_size = Vector2(minf(640.0, UIKit.view_size().x - 30.0), 0)
+	cc.add_child(p)
+	var v := UIKit.vbox(10)
+	p.add_child(v)
+	v.add_child(UIKit.title(tr("EQ_T"), UIKit.GOLD, 28))
+	var head := UIKit.hbox(10)
+	head.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(head)
+	head.add_child(Chrome.icon("w_" + String(w["type"]), 44))
+	head.add_child(UIKit.label(Game.weapon_name(w) + "   ×" + Fmt._dec(Defs.weapon_mult(w), 2), 20, rc))
+	var heroes: Array = Game.heroes_for_type(String(w["type"]))
+	if heroes.is_empty():
+		v.add_child(UIKit.label(tr("EQ_NONE"), 17, UIKit.GREY))
+	for hid in heroes:
+		var old := Game.hero_weapon(hid)
+		var hp := UIKit.panel(Defs.hero_def(hid)["accent"], Color(0.05, 0.05, 0.09, 0.9), 10)
+		v.add_child(hp)
+		var hv := UIKit.vbox(6)
+		hp.add_child(hv)
+		var who := tr(Defs.hero_def(hid)["name"]).split(" ")[0]
+		var ol := UIKit.label(tr("EQ_FOR") % [who, Game.weapon_name(old) + "  ×" + Fmt._dec(Defs.weapon_mult(old), 2)], 16, UIKit.BONE, HORIZONTAL_ALIGNMENT_LEFT)
+		ol.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hv.add_child(ol)
+		# Vergleich: so stark wäre die neue Waffe – ohne und mit Übertragen
+		var nm := Defs.weapon_mult(w)
+		var om := maxf(0.01, Defs.weapon_mult(old))
+		var tw := w.duplicate()
+		tw["plus"] = maxi(int(w["plus"]), int(old.get("plus", 0)))
+		var tm := Defs.weapon_mult(tw)
+		var row := UIKit.hbox(8)
+		hv.add_child(row)
+		var busy: bool = Game.run != null and Game.run.party.has(hid)
+		if busy:
+			hv.add_child(UIKit.label(who + " " + tr("EQ_BUSY"), 15, UIKit.ORANGE, HORIZONTAL_ALIGNMENT_LEFT))
+			continue
+		var hid_c: String = hid
+		var b1 := UIKit.accent_button(tr("EQ_BTN") + "\n" + _pct(nm / om - 1.0), func():
+			Game.equip_weapon(hid_c, w, false)
+			shade.queue_free()
+			_reload({"tab": "store", "info": tr("EQ_OK") % [Game.weapon_name(w)]}), UIKit.GOLD, 16, 60)
+		b1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(b1)
+		if int(old.get("plus", 0)) > int(w["plus"]):
+			var cost := Game.transfer_cost(old)
+			var b2 := UIKit.accent_button(tr("EQ_TRANSFER") % ["+%d" % int(old["plus"]), Fmt.num(cost)] + "\n" + _pct(tm / om - 1.0), func():
+				if Game.equip_weapon(hid_c, w, true):
+					shade.queue_free()
+					_reload({"tab": "store", "info": tr("EQ_OK_T") % [Game.weapon_name(w)]}), UIKit.BLUE, 15, 60)
+			b2.disabled = not Game.can_transfer(old, w)
+			b2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(b2)
+			var note := UIKit.label(tr("EQ_TRANSFER_D"), 13, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT)
+			note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			hv.add_child(note)
+	v.add_child(UIKit.button(tr("CANCEL"), func(): shade.queue_free(), 18, 54))
+	main.pop_in(shade, p)
+
+## „▲ +25 %“ / „▼ −10 %“
+func _pct(f: float) -> String:
+	var n := int(round(f * 100.0))
+	return ("▲ +%d %%" % n) if n >= 0 else ("▼ %d %%" % n)
 
 ## Eine Zeile im Amboss: Symbol, Art + Seltenheit → nächste, Knopf mit Preis.
 func _merge_row(g: Dictionary) -> Control:

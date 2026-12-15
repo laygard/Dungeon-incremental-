@@ -91,6 +91,17 @@ func _initialize() -> void:
 	await _shot(main, "12b_forge_info", "forge", {"info": "Verbessert auf +2!"})
 	G.add_weapon({"type": "daggers", "rarity": 2, "level": 12, "plus": 0, "xp": 0.0})
 	await _shot(main, "12c_forge_store", "forge", {"tab": "store"})
+	var bw: Dictionary = G.hero_weapon("finn")
+	if not bw.is_empty():
+		bw["plus"] = 3
+	var rw: Array = G.data["weapons"].filter(func(x): return String(x["type"]) == String(bw.get("type", "daggers")) and int(x["rarity"]) == 2)
+	if not rw.is_empty():
+		main.current._equip_dialog(rw[0])
+		await _frames(24)
+		_save("12d_forge_transfer")
+		for ch in main.dialog_layer.get_children():
+			ch.queue_free()
+		await _frames(2)
 	await _shot(main, "13_store", "store")
 	await _shot(main, "14_merchant", "merchant")
 	# Heldenaufträge: ein paar angeworbene Helden, dann eine heroische Enthüllung

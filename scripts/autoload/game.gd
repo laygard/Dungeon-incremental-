@@ -233,6 +233,35 @@ func cycle_weapon(hid: String) -> void:
 	hero(hid)["weapon"] = int(list[(idx + 1) % list.size()]["uid"])
 	save_game()
 
+## Helden (freigeschaltet), die diese Waffenart führen.
+func heroes_for_type(wtype: String) -> Array:
+	return unlocked_heroes().filter(func(hid): return String(Defs.CLASSES[Defs.class_of(hid)]["weapon"]) == wtype)
+
+## Verbesserungen übertragen kostet die Hälfte der nächsten Verbesserung der alten Waffe.
+func transfer_cost(old_w: Dictionary) -> float:
+	if old_w.is_empty() or int(old_w["plus"]) <= 0:
+		return 0.0
+	return ceilf(Defs.upgrade_cost(old_w) * 0.5)
+
+func can_transfer(old_w: Dictionary, new_w: Dictionary) -> bool:
+	return not old_w.is_empty() and int(old_w["plus"]) > int(new_w["plus"]) and float(data["vault"]) >= transfer_cost(old_w)
+
+## Waffe einem Helden anlegen; mit transfer wandern die Verbesserungen (+n) der bisherigen
+## Waffe auf die neue (die alte fällt auf +0 zurück).
+func equip_weapon(hid: String, w: Dictionary, transfer := false) -> bool:
+	if run and run.party.has(hid):
+		return false
+	var old := hero_weapon(hid)
+	if transfer:
+		if not can_transfer(old, w):
+			return false
+		data["vault"] = float(data["vault"]) - transfer_cost(old)
+		w["plus"] = int(old["plus"])
+		old["plus"] = 0
+	hero(hid)["weapon"] = int(w["uid"])
+	save_game()
+	return true
+
 func equip_best_all() -> void:
 	for h in Defs.all_heroes():
 		var wtype: String = Defs.CLASSES[h["class"]]["weapon"]
