@@ -9,7 +9,7 @@ signal arrived(index: int)
 const PX := 4
 const SPEED := 360.0
 const GAP := 40.0                     # Abstand der Helden in der Kette
-const ZOOM := 1.8                     # Karte ist größer als der Ausschnitt → Kamera folgt der Party
+const ZOOM := 2.5                     # Karte ist größer als der Ausschnitt → Kamera folgt der Party
 
 var m: Dictionary
 var accent := Color("b13e53")
@@ -260,8 +260,8 @@ func room_size_class(i: int) -> int:
 		k = maxi(k, 1)
 	return k
 
-const _SIZE_BASE := [0.56, 0.68, 0.82]
-const _SIZE_SPAN := [0.08, 0.1, 0.08]
+const _SIZE_BASE := [0.5, 0.6, 0.72]
+const _SIZE_SPAN := [0.06, 0.08, 0.08]
 func _room_scale(i: int) -> Vector2:
 	var h := _room_hash(i) / 195
 	var k := room_size_class(i)
@@ -318,7 +318,7 @@ func room_rect(i: int) -> Rect2:
 	var r := Rect2(room_center(i) - rs / 2.0 - Vector2(0, 8), rs)
 	var t := String(m["rooms"][i]["t"])
 	if t == "boss":
-		r = _grow_into_free(i, r, 0.55, 0.5)
+		r = _grow_into_free(i, r, 0.6, 0.55)
 	elif FloorMap.BLOCKING.has(t):
 		r = _grow_into_free(i, r, 0.28, 0.26)
 	return r
@@ -423,8 +423,8 @@ func _follow(delta: float, snap := false) -> void:
 		# Hochformat: 3 Spalten füllen die Breite, die Kamera folgt nach unten
 		# Hochformat: 3 Spalten etwas breiter als der Schirm, Zeilen höher → Platz für Gänge,
 		# die Kamera folgt der Party nach unten
-		cell = vp.size.x / float(dims().x) * 1.1
-	var want := (Vector2(dims()) * Vector2(cell, cell * (1.25 if transposed else 0.92))).floor()
+		cell = vp.size.x / float(dims().x) * 1.6
+	var want := (Vector2(dims()) * Vector2(cell, cell * (1.3 if transposed else 0.92))).floor()
 	if size != want:
 		size = want
 	if _trail.is_empty():
