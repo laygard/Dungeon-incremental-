@@ -59,7 +59,7 @@ func _page_weapons() -> Control:
 		return Defs.weapon_mult(Game.hero_weapon(a)) > Defs.weapon_mult(Game.hero_weapon(b)))
 	var por := UIKit.portrait()
 	v.add_child(UIKit.paged("forge_w", heroes, func(hid): return _weapon_card(hid, party.has(hid)),
-		5 if por else 4, 1 if por else 2))
+		4 if por else 4, 1 if por else 2))
 	return v
 
 func _page_anvil(groups: Array) -> Control:
