@@ -238,7 +238,7 @@ func _on_end_turn() -> void:
 
 
 # --- Effekte ----------------------------------------------------------------------------
-const RANGED := {"mage": Color("ef7d57"), "ranger": Color("f4f4f4"), "necro": Color("a7f070"), "bard": Color("73eff7"), "cleric": Color("ffcd75"), "gambler": Color("ffcd75"), "cultist": Color("b13e53"), "plague": Color("a7f070"), "boss_crown": Color("b13e53"), "choir": Color("73eff7"), "alchemist": Color("a7f070"), "foreman": Color("ef7d57"), "banker": Color("ffcd75"), "witch_mirror": Color("c9a0ef"), "lasher": Color("b13e53")}
+const RANGED := {"mage": Color("ef7d57"), "ranger": Color("f4f4f4"), "necro": Color("a7f070"), "bard": Color("73eff7"), "cleric": Color("ffcd75"), "gambler": Color("ffcd75"), "cultist": Color("b13e53"), "plague": Color("a7f070"), "boss_crown": Color("b13e53"), "choir": Color("73eff7"), "alchemist": Color("a7f070"), "foreman": Color("ef7d57"), "banker": Color("ffcd75"), "witch_mirror": Color("c9a0ef"), "lasher": Color("b13e53"), "hunter": Color("c2c3c7"), "shaman": Color("73eff7"), "druid": Color("a7f070")}
 
 func _play(evs: Array) -> void:
 	var big_hit := false

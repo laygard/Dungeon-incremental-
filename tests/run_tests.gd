@@ -48,6 +48,7 @@ func _initialize() -> void:
 	_test_element_foes()
 	_test_new_dungeons()
 	_test_paths_auto()
+	_test_new_classes()
 	_test_board()
 	_test_weapon_drops()
 	_test_transfer()
@@ -759,7 +760,7 @@ func _test_commissions() -> void:
 	if lo != "" and hi != "":
 		check(float(G.hero_stats(hi)["atk"]) > float(G.hero_stats(lo)["atk"]) * 1.3, "Höherer Grad = mehr Angriff")
 	# Neue Klassen kämpfen
-	for cls in ["paladin", "necro", "monk", "bard"]:
+	for cls in ["paladin", "necro", "monk", "bard", "druid", "hunter", "shaman", "dancer"]:
 		var hid2 := ""
 		for id in ids:
 			if Defs.class_of(id) == cls:
@@ -903,6 +904,33 @@ func _test_ui() -> void:
 	check(TranslationServer.translate("BTN_BANK") == "SICHERN", "Deutsch aktiv")
 	main.queue_free()
 	await process_frame
+
+func _test_new_classes() -> void:
+	print("\n[Neue Klassen]")
+	_fresh()
+	for cls in ["druid", "hunter", "shaman", "dancer"]:
+		var cd: Dictionary = Defs.CLASSES[cls]
+		check(PixelSprites.SPRITES.has(cd["shape"]) and PixelSprites.SPRITES.has("w_" + cd["weapon"]), "%s: Figur + Waffenbild" % cls)
+		check(tr(cd["name"]) != cd["name"] and tr(Defs.WEAPON_TYPES[cd["weapon"]]["name"]) != Defs.WEAPON_TYPES[cd["weapon"]]["name"], "%s: Namen übersetzt" % cls)
+		for ab in (cd["abilities"] as Array) + (Defs.WEAPON_TYPES[cd["weapon"]]["abilities"] as Array) + [Defs.PATH_SIG[cls]]:
+			check(Defs.ABILITIES.has(ab) and tr(Defs.ABILITIES[ab]["name"] + "_D") != Defs.ABILITIES[ab]["name"] + "_D", "%s: Fähigkeit %s mit Text" % [cls, ab])
+	# Benannte Helden: Boss des Dungeons schaltet sie frei
+	var map := {"elowen": 2, "kaspar": 3, "yara": 4, "liora": 5}
+	for hid in map.keys():
+		check(not G.hero_unlocked(hid), "%s anfangs gesperrt" % hid)
+		G.data["bosses"].append(map[hid])
+		check(G.hero_unlocked(hid) and tr(Defs.hero_def(hid)["name"]) != Defs.hero_def(hid)["name"], "%s nach Boss %d frei" % [hid, map[hid]])
+	# Kampf mit allen vier neuen Helden
+	G.data["party"] = ["elowen", "kaspar", "yara", "liora"]
+	var wins := 0
+	for k in 6:
+		G.start_run(0)
+		var c: Combat = G.create_combat("fight")
+		_sim_fight(c)
+		if c.result == "win":
+			wins += 1
+	G.run = null
+	check(wins >= 4, "Neue Klassen gewinnen Kämpfe (%d/6)" % wins)
 
 func _test_paths_auto() -> void:
 	print("\n[Heldenpfade & Auto-Upgrade]")

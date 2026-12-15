@@ -33,6 +33,10 @@ const CLASSES := {
 	"necro": {"name": "CL_NECRO", "hp": 32.0, "atk": 11.5, "abilities": ["soul_drain", "curse"], "weapon": "tome", "shape": "necro"},
 	"monk": {"name": "CL_MONK", "hp": 48.0, "atk": 9.5, "abilities": ["flurry", "meditate"], "weapon": "quarterstaff", "shape": "monk"},
 	"bard": {"name": "CL_BARD", "hp": 38.0, "atk": 8.5, "abilities": ["dissonance", "ballad"], "weapon": "lute", "shape": "bard"},
+	"druid": {"name": "CL_DRUID", "hp": 46.0, "atk": 9.0, "abilities": ["thorn_lash", "regrowth"], "weapon": "sickle", "shape": "druid"},
+	"hunter": {"name": "CL_HUNTER", "hp": 44.0, "atk": 10.5, "abilities": ["silver_bolt", "witch_brand"], "weapon": "crossbow", "shape": "hunter"},
+	"shaman": {"name": "CL_SHAMAN", "hp": 42.0, "atk": 9.0, "abilities": ["spirit_bolt", "storm_call"], "weapon": "totem", "shape": "shaman"},
+	"dancer": {"name": "CL_DANCER", "hp": 44.0, "atk": 10.0, "abilities": ["dance_strike", "evade"], "weapon": "glaive", "shape": "dancer"},
 }
 
 const HEROES := [
@@ -43,6 +47,10 @@ const HEROES := [
 	{"id": "sera", "name": "HERO_SERA", "class": "cleric", "slot": 3, "accent": Color(0.95, 0.90, 0.55), "price": 1600.0},
 	{"id": "vex", "name": "HERO_VEX", "class": "ranger", "slot": 2, "accent": Color(0.35, 0.75, 0.70), "unlock": 0},
 	{"id": "grom", "name": "HERO_GROM", "class": "berserker", "slot": 0, "accent": Color(0.85, 0.30, 0.10), "unlock": 1},
+	{"id": "elowen", "name": "HERO_ELOWEN", "class": "druid", "slot": 2, "accent": Color(0.40, 0.70, 0.30), "unlock": 2},
+	{"id": "kaspar", "name": "HERO_KASPAR", "class": "hunter", "slot": 2, "accent": Color(0.60, 0.20, 0.25), "unlock": 3},
+	{"id": "yara", "name": "HERO_YARA", "class": "shaman", "slot": 3, "accent": Color(0.25, 0.60, 0.75), "unlock": 4},
+	{"id": "liora", "name": "HERO_LIORA", "class": "dancer", "slot": 1, "accent": Color(0.75, 0.25, 0.55), "unlock": 5},
 ]
 ## unlock = Index des Dungeons, dessen Boss besiegt sein muss; price = in der Taverne anheuern.
 ## Man startet allein mit Brakka und baut die Gruppe nach und nach auf.
@@ -62,6 +70,10 @@ const WEAPON_TYPES := {
 	"tome": {"name": "WT_TOME", "abilities": ["plague_cloud", "bone_wall"]},
 	"quarterstaff": {"name": "WT_QUARTERSTAFF", "abilities": ["sweep", "ki_strike"]},
 	"lute": {"name": "WT_LUTE", "abilities": ["anthem", "lullaby"]},
+	"sickle": {"name": "WT_SICKLE", "abilities": ["vine_snare", "barkskin"]},
+	"crossbow": {"name": "WT_CROSSBOW", "abilities": ["piercing_bolt", "net_trap"]},
+	"totem": {"name": "WT_TOTEM", "abilities": ["ancestral_ward", "earth_shock"]},
+	"glaive": {"name": "WT_GLAIVE", "abilities": ["whirl", "riposte"]},
 }
 
 # --- Fähigkeiten -----------------------------------------------------------------
@@ -69,6 +81,50 @@ const WEAPON_TYPES := {
 # target: enemy | ally | self | all_enemies | front_enemies | all_allies
 # fx:     Liste von Effekten; m = Multiplikator auf ATK
 const ABILITIES := {
+	# Druidin: Dornen, Gift und Heilung über Zeit
+	"thorn_lash": {"name": "AB_THORN_LASH", "cost": 1, "cd": 0, "range": "ranged", "target": "enemy",
+		"fx": [{"t": "dmg", "m": 0.7}, {"t": "poison", "m": 0.4}]},
+	"regrowth": {"name": "AB_REGROWTH", "cost": 2, "cd": 2, "range": "ranged", "target": "all_allies",
+		"fx": [{"t": "heal", "m": 0.35}]},
+	"vine_snare": {"name": "AB_VINE_SNARE", "cost": 2, "cd": 1, "range": "ranged", "target": "front_enemies",
+		"fx": [{"t": "dmg", "m": 0.5}, {"t": "status", "s": "weak", "n": 1}]},
+	"barkskin": {"name": "AB_BARKSKIN", "cost": 1, "cd": 1, "range": "ranged", "target": "ally",
+		"fx": [{"t": "block", "m": 1.0}]},
+	"nature_wrath": {"name": "AB_NATURE_WRATH", "cost": 2, "cd": 3, "range": "ranged", "target": "all_enemies",
+		"fx": [{"t": "poison", "m": 0.6}, {"t": "status", "s": "weak", "n": 1}]},
+	# Hexenjäger: markieren und hinrichten
+	"silver_bolt": {"name": "AB_SILVER_BOLT", "cost": 1, "cd": 0, "range": "ranged", "target": "enemy",
+		"fx": [{"t": "dmg", "m": 0.9, "marked": 1.0}]},
+	"witch_brand": {"name": "AB_WITCH_BRAND", "cost": 1, "cd": 1, "range": "ranged", "target": "enemy",
+		"fx": [{"t": "status", "s": "vuln", "n": 2}, {"t": "burn", "m": 0.4, "n": 2}]},
+	"piercing_bolt": {"name": "AB_PIERCING_BOLT", "cost": 2, "cd": 1, "range": "ranged", "target": "all_enemies",
+		"fx": [{"t": "dmg", "m": 0.45}]},
+	"net_trap": {"name": "AB_NET_TRAP", "cost": 1, "cd": 3, "range": "ranged", "target": "enemy",
+		"fx": [{"t": "status", "s": "stun", "n": 1}]},
+	"purge": {"name": "AB_PURGE", "cost": 2, "cd": 2, "range": "ranged", "target": "enemy",
+		"fx": [{"t": "dmg", "m": 1.3, "marked": 1.0, "execute": 2.0}]},
+	# Schamanin: Geister, Sturm und Schutz
+	"spirit_bolt": {"name": "AB_SPIRIT_BOLT", "cost": 1, "cd": 0, "range": "ranged", "target": "enemy",
+		"fx": [{"t": "dmg", "m": 0.8}, {"t": "heal_lowest", "m": 0.3}]},
+	"storm_call": {"name": "AB_STORM_CALL", "cost": 2, "cd": 2, "range": "ranged", "target": "all_enemies",
+		"fx": [{"t": "dmg", "m": 0.55, "crit": 0.15}]},
+	"ancestral_ward": {"name": "AB_ANCESTRAL_WARD", "cost": 2, "cd": 2, "range": "ranged", "target": "all_allies",
+		"fx": [{"t": "block", "m": 0.35}]},
+	"earth_shock": {"name": "AB_EARTH_SHOCK", "cost": 2, "cd": 1, "range": "ranged", "target": "front_enemies",
+		"fx": [{"t": "dmg", "m": 0.6}, {"t": "status", "s": "weak", "n": 1}]},
+	"thunderstorm": {"name": "AB_THUNDERSTORM", "cost": 3, "cd": 3, "range": "ranged", "target": "all_enemies",
+		"fx": [{"t": "dmg", "m": 0.9, "crit": 0.25}]},
+	# Klingentänzerin: schnelle Doppelschläge, ausweichen, kontern
+	"dance_strike": {"name": "AB_DANCE_STRIKE", "cost": 1, "cd": 0, "range": "melee", "target": "enemy",
+		"fx": [{"t": "dmg", "m": 0.5, "crit": 0.25}, {"t": "dmg", "m": 0.5, "crit": 0.25}]},
+	"evade": {"name": "AB_EVADE", "cost": 1, "cd": 1, "range": "ranged", "target": "self",
+		"fx": [{"t": "self_block", "m": 1.2}]},
+	"whirl": {"name": "AB_WHIRL", "cost": 2, "cd": 1, "range": "melee", "target": "front_enemies",
+		"fx": [{"t": "dmg", "m": 0.7}]},
+	"riposte": {"name": "AB_RIPOSTE", "cost": 1, "cd": 1, "range": "melee", "target": "enemy",
+		"fx": [{"t": "dmg", "m": 0.6}, {"t": "self_block", "m": 0.8}, {"t": "self_taunt", "n": 1}]},
+	"blade_storm": {"name": "AB_BLADE_STORM", "cost": 2, "cd": 2, "range": "melee", "target": "all_enemies",
+		"fx": [{"t": "dmg", "m": 0.55}, {"t": "dmg", "m": 0.55, "crit": 0.2}]},
 	# Signatur-Fähigkeiten aus den Heldenpfaden des Tempels (je Klasse eine)
 	"warcry": {"name": "AB_WARCRY", "cost": 2, "cd": 3, "range": "ranged", "target": "all_allies",
 		"fx": [{"t": "block", "m": 0.5}, {"t": "self_taunt", "n": 1}]},
@@ -626,12 +682,14 @@ static func talent_def(id: String) -> Dictionary:
 # Signatur-Fähigkeit → Verstärkung der Fähigkeit → Meisterschaft.
 const PATH_SIG := {"warrior": "warcry", "rogue": "shadow_strike", "mage": "chain_lightning", "gambler": "jackpot",
 	"cleric": "sanctum", "ranger": "arrow_storm", "berserker": "rampage", "paladin": "radiance",
-	"necro": "death_coil", "monk": "palm_strike", "bard": "hero_anthem"}
+	"necro": "death_coil", "monk": "palm_strike", "bard": "hero_anthem",
+	"druid": "nature_wrath", "hunter": "purge", "shaman": "thunderstorm", "dancer": "blade_storm"}
 ## Passiv je Klasse: start_block (Schild zu Kampfbeginn), thorns (Dornen: Schaden zurück),
 ## lifesteal (heilt sich beim Treffen), crit (zusätzliche Krit-Chance).
 const PATH_PASSIVE := {"warrior": "start_block", "rogue": "crit", "mage": "crit", "gambler": "crit",
 	"cleric": "start_block", "ranger": "crit", "berserker": "lifesteal", "paladin": "thorns",
-	"necro": "lifesteal", "monk": "thorns", "bard": "start_block"}
+	"necro": "lifesteal", "monk": "thorns", "bard": "start_block",
+	"druid": "thorns", "hunter": "crit", "shaman": "start_block", "dancer": "lifesteal"}
 const PASSIVE_PER := {"start_block": 0.06, "thorns": 0.08, "lifesteal": 0.05, "crit": 0.04}
 const PASSIVE_ICON := {"start_block": "sp_ward", "thorns": "w_mace", "lifesteal": "sp_heal", "crit": "w_daggers"}
 const PATH_KEYS := ["power", "passive", "sig", "sigup", "master"]

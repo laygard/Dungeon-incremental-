@@ -339,6 +339,32 @@ func _initialize() -> void:
 	main.current.scroller.scroll_vertical = 2000
 	await _frames(4)
 	_save("11c_run_report2")
+	# Neue Klassen im Kampf + in der Heldenübersicht
+	var pb: Array = G.data["party"].duplicate()
+	var bb: Array = G.data["bosses"].duplicate()
+	for bi in [2, 3, 4, 5]:
+		if not G.data["bosses"].has(bi):
+			G.data["bosses"].append(bi)
+	G.data["party"] = ["elowen", "kaspar", "yara", "liora"]
+	G.data["talents"]["p_dancer_sig"] = 1
+	G.data["talents"]["p_dancer_power"] = 1
+	G.start_run(0)
+	G.run.depth = 3
+	main.go("combat", {"kind": "fight"})
+	await _frames(10)
+	var cs2 = main.current
+	for hu in cs2.combat.heroes:
+		if hu.cls == "dancer":
+			cs2.selected = hu
+	cs2.refresh()
+	await _frames(4)
+	_save("05n_new_classes")
+	G.run.in_combat = ""
+	await _shot(main, "03b_heroes_new", "heroes")
+	G.data["talents"].erase("p_dancer_sig")
+	G.data["talents"].erase("p_dancer_power")
+	G.data["party"] = pb
+	G.data["bosses"] = bb
 	# Tutorial
 	G.run = null
 	G.data["tut"] = {}
