@@ -202,6 +202,13 @@ func _initialize() -> void:
 			if G.talent_rows() > r:
 				G.data["talents"][id] = 1 + r % 3
 	await _shot(main, "19_talents_deep", "talents", {"sel": Defs.tree_row(9)[0], "scroll": 420})
+	G.data["talents"]["p_warrior_power"] = 4
+	G.data["talents"]["p_warrior_passive"] = 2
+	G.data["talents"]["p_warrior_sig"] = 1
+	await _shot(main, "18b_paths", "talents", {"mode": "paths", "cls": "warrior", "sel": "p_warrior_sig"})
+	G.data["talents"].erase("p_warrior_power")
+	G.data["talents"].erase("p_warrior_passive")
+	G.data["talents"].erase("p_warrior_sig")
 	G.start_run(0)
 	G.run.depth = 4
 	G.run.greed = 3
@@ -249,7 +256,7 @@ func _initialize() -> void:
 	G.run.mission["element"] = "none"
 	G.run.dungeon = 1
 	await _shot(main, "04t_floor_sewer", "floor")
-	for di in [2, 3, 4]:
+	for di in [2, 3, 4, 5, 6]:
 		G.run.dungeon = di
 		var did := String(Defs.DUNGEONS[di]["id"])
 		await _shot(main, "04t_floor_" + did, "floor")

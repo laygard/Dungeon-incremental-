@@ -185,6 +185,17 @@ func _apply_theme(img: Image, fy: int) -> void:
 							c = Color("8f1d21") if (y / 3) % 4 != 0 else Color("ffcd75")
 							if absi(cx) >= W / 5 - 2:
 								c = Color("ffcd75")
+					"glass":
+						# spiegelnder Boden: helle Kanten und Scherben
+						if (x + y) % 17 == 0 and _h(x / 8, y / 8) % 5 == 0:
+							c = Color("dfe6ee")
+						elif _h(x / 4, y / 3) % 11 == 0:
+							c = c.lerp(Color("c9a0ef"), 0.35)
+					"flesh":
+						if _h(x / 3, y) % 19 == 0:
+							c = Color("b13e53").darkened(0.2)
+						elif _h(x / 2, y / 2) % 67 == 0:
+							c = Color("ffcd75")
 					"gold":
 						c = c.lerp(Color("5a4420"), 0.45)
 						if _h(x / 2, y / 2) % 29 == 0:
@@ -199,6 +210,10 @@ func _apply_theme(img: Image, fy: int) -> void:
 					c = Color("b13e53")
 				if deco == "ore" and _h(x / 2, y / 2) % 29 == 0:
 					c = Color("ffcd75") if (x + y) % 2 else Color("ef7d57")
+				if deco == "flesh" and y % 8 < 2 and _h(x, y / 8) % 37 == 0:
+					c = Color("f4f4f4")   # Zähne an der Decke
+				if deco == "glass" and (x * 2 + y) % 23 == 0 and _h(x / 6, y / 6) % 5 == 0:
+					c = Color("dfe6ee")
 				if deco == "gold" and _h(x, y) % 41 == 0:
 					c = Color("f4f4f4")
 				if deco == "flood" and y % 8 < 2 and _h(x, y / 8) % 19 == 0:

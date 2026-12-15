@@ -69,6 +69,29 @@ const WEAPON_TYPES := {
 # target: enemy | ally | self | all_enemies | front_enemies | all_allies
 # fx:     Liste von Effekten; m = Multiplikator auf ATK
 const ABILITIES := {
+	# Signatur-Fähigkeiten aus den Heldenpfaden des Tempels (je Klasse eine)
+	"warcry": {"name": "AB_WARCRY", "cost": 2, "cd": 3, "range": "ranged", "target": "all_allies",
+		"fx": [{"t": "block", "m": 0.5}, {"t": "self_taunt", "n": 1}]},
+	"shadow_strike": {"name": "AB_SHADOW_STRIKE", "cost": 2, "cd": 2, "range": "melee", "target": "enemy",
+		"fx": [{"t": "dmg", "m": 1.5, "crit": 0.5, "execute": 2.0}]},
+	"chain_lightning": {"name": "AB_CHAIN_LIGHTNING", "cost": 2, "cd": 2, "range": "ranged", "target": "all_enemies",
+		"fx": [{"t": "dmg", "m": 0.75}, {"t": "status", "s": "vuln", "n": 1}]},
+	"jackpot": {"name": "AB_JACKPOT", "cost": 2, "cd": 3, "range": "ranged", "target": "enemy",
+		"fx": [{"t": "dice_dmg", "m": 0.7}, {"t": "steal", "m": 0.5}]},
+	"sanctum": {"name": "AB_SANCTUM", "cost": 2, "cd": 3, "range": "ranged", "target": "all_allies",
+		"fx": [{"t": "heal", "m": 0.6}, {"t": "cleanse"}]},
+	"arrow_storm": {"name": "AB_ARROW_STORM", "cost": 2, "cd": 2, "range": "ranged", "target": "all_enemies",
+		"fx": [{"t": "dmg", "m": 0.7, "crit": 0.2}]},
+	"rampage": {"name": "AB_RAMPAGE", "cost": 2, "cd": 2, "range": "melee", "target": "front_enemies",
+		"fx": [{"t": "dmg", "m": 1.0, "rage": 1.5}]},
+	"radiance": {"name": "AB_RADIANCE", "cost": 2, "cd": 2, "range": "ranged", "target": "enemy",
+		"fx": [{"t": "dmg", "m": 1.0}, {"t": "heal_lowest", "m": 0.8}]},
+	"death_coil": {"name": "AB_DEATH_COIL", "cost": 2, "cd": 2, "range": "ranged", "target": "enemy",
+		"fx": [{"t": "dmg", "m": 1.1, "execute": 2.5}, {"t": "heal_lowest", "m": 0.3}]},
+	"palm_strike": {"name": "AB_PALM_STRIKE", "cost": 2, "cd": 3, "range": "melee", "target": "enemy",
+		"fx": [{"t": "dmg", "m": 1.0}, {"t": "status", "s": "stun", "n": 1}]},
+	"hero_anthem": {"name": "AB_HERO_ANTHEM", "cost": 2, "cd": 3, "range": "ranged", "target": "all_allies",
+		"fx": [{"t": "block", "m": 0.4}, {"t": "heal", "m": 0.3}]},
 	"slash": {"name": "AB_SLASH", "cost": 1, "cd": 0, "range": "melee", "target": "enemy",
 		"fx": [{"t": "dmg", "m": 1.0}]},
 	"bulwark": {"name": "AB_BULWARK", "cost": 2, "cd": 2, "range": "ranged", "target": "all_allies",
@@ -260,6 +283,31 @@ const ENEMIES := {
 		"pattern": [["poison_all", 0.4], ["heal_allies", 1.3], ["attack", 0.9]]},
 	"fence": {"name": "EN_FENCE", "hp": 300.0, "atk": 11.0, "row": "front", "shape": "boss_fence", "boss": true, "loot": 4.0,
 		"pattern": [["rob_all", 0.5], ["attack", 1.5], ["vuln", 2], ["attack_all", 0.9]]},
+	# Dungeon 6 – Spiegelabgrund: Spiegelwesen werfen einen Teil des Schadens zurück (reflect),
+	# Spiegelbilder sehen aus wie deine eigenen Helden (mirror_hero)
+	"shard_wraith": {"name": "EN_SHARD", "hp": 18.0, "atk": 7.0, "row": "front", "shape": "shard", "reflect": 0.25,
+		"pattern": [["attack", 1.2], ["vuln", 1], ["attack", 1.0]]},
+	"mirror_knight": {"name": "EN_MIRROR_KNIGHT", "hp": 40.0, "atk": 6.0, "row": "front", "shape": "knight_mirror", "reflect": 0.2,
+		"pattern": [["block", 1.6], ["attack", 1.4], ["guard_all", 0.8]]},
+	"doppelganger": {"name": "EN_DOPPEL", "hp": 26.0, "atk": 7.0, "row": "front", "shape": "warrior", "mirror_hero": true,
+		"pattern": [["attack", 1.3], ["weak", 1], ["attack", 1.1]]},
+	"glass_golem": {"name": "EN_GLASS_GOLEM", "hp": 34.0, "atk": 6.0, "row": "front", "shape": "golem_glass", "reflect": 0.4,
+		"pattern": [["block", 1.2], ["attack", 1.5]]},
+	"mirror_witch": {"name": "EN_MIRROR_WITCH", "hp": 18.0, "atk": 5.0, "row": "back", "shape": "witch_mirror", "reflect": 0.15,
+		"pattern": [["attack_all", 0.55], ["heal_allies", 1.3], ["vuln", 2]]},
+	"narcis": {"name": "EN_NARCIS", "hp": 300.0, "atk": 11.0, "row": "front", "shape": "boss_mirror", "boss": true, "reflect": 0.2,
+		"pattern": [["attack_all", 0.8], ["vuln", 2], ["attack", 1.6], ["guard_all", 1.5]]},
+	# Dungeon 7 – Der Gierschlund: Gegner fressen sich stärker (devour) und verschlingen Beute
+	"maw_worm": {"name": "EN_MAW_WORM", "hp": 30.0, "atk": 6.0, "row": "front", "shape": "worm",
+		"pattern": [["attack", 1.1], ["devour", 0.15], ["attack", 1.2]]},
+	"coin_wraith": {"name": "EN_COIN_WRAITH", "hp": 16.0, "atk": 6.0, "row": "front", "shape": "wraith_coin", "flees": 4,
+		"pattern": [["rob", 0.6], ["attack", 1.1]]},
+	"greed_demon": {"name": "EN_GREED_DEMON", "hp": 36.0, "atk": 8.0, "row": "front", "shape": "demon",
+		"pattern": [["attack", 1.4], ["devour", 0.2], ["burn", 0.6]]},
+	"lasher": {"name": "EN_LASHER", "hp": 20.0, "atk": 6.0, "row": "back", "shape": "lasher",
+		"pattern": [["attack_all", 0.6], ["vuln", 1], ["heal_allies", 1.2]]},
+	"greedmaw": {"name": "EN_GREEDMAW", "hp": 340.0, "atk": 11.0, "row": "front", "shape": "boss_maw", "boss": true, "loot": 6.0,
+		"pattern": [["devour", 0.15], ["attack_all", 0.9], ["rob_all", 0.5], ["attack", 1.7]]},
 	# Goldene Schatzkammer (ganz selten): Goldgoblins fliehen mit ihrer Beute, wenn man zu langsam ist
 	"gold_goblin": {"name": "EN_GOLD_GOBLIN", "hp": 20.0, "atk": 4.0, "row": "front", "shape": "goblin_gold", "flees": 3, "loot": 3.0,
 		"pattern": [["attack", 0.8], ["block", 1.0]]},
@@ -317,8 +365,14 @@ const DUNGEONS := [
 		"accent": Color(0.60, 0.25, 0.70),
 		"front": ["pickpocket", "mimic", "assassin"], "back": ["alchemist"],
 		"boss": "fence", "boss_adds": ["pickpocket", "alchemist", "assassin"]},
-	{"id": "mirror", "name": "DG_MIRROR", "desc": "DG_SOON", "floors": 15, "playable": false, "accent": Color(0.70, 0.75, 0.80)},
-	{"id": "maw", "name": "DG_MAW", "desc": "DG_SOON", "floors": 15, "playable": false, "accent": Color(0.85, 0.65, 0.15)},
+	{"id": "mirror", "name": "DG_MIRROR", "desc": "DG_MIRROR_D", "floors": 15, "playable": true,
+		"accent": Color(0.70, 0.75, 0.80),
+		"front": ["shard_wraith", "mirror_knight", "doppelganger", "glass_golem"], "back": ["mirror_witch"],
+		"boss": "narcis", "boss_adds": ["doppelganger", "mirror_witch", "shard_wraith"]},
+	{"id": "maw", "name": "DG_MAW", "desc": "DG_MAW_D", "floors": 15, "playable": true,
+		"accent": Color(0.85, 0.65, 0.15),
+		"front": ["maw_worm", "coin_wraith", "greed_demon"], "back": ["lasher"],
+		"boss": "greedmaw", "boss_adds": ["greed_demon", "lasher", "maw_worm"]},
 ]
 
 # --- Talente (Seelen-Altar) ---------------------------------------------------------
@@ -558,10 +612,61 @@ static func tree_row(r: int) -> Array:
 static func talent_def(id: String) -> Dictionary:
 	if TALENTS.has(id):
 		return TALENTS[id]
+	if id.begins_with("p_"):
+		if not _gen_defs.has(id):
+			_gen_defs[id] = _path_def(id)
+		return _gen_defs[id]
 	if not _gen_defs.has(id):
 		var r := int(id.substr(1).split("_")[0])
 		tree_row(r)
 	return _gen_defs.get(id, {})
+
+# --- Heldenpfade (Tempel) -------------------------------------------------------------
+# Jede Klasse hat einen eigenen kleinen Ast: Pfad (Angriff+Leben) → Passiv-Talent und
+# Signatur-Fähigkeit → Verstärkung der Fähigkeit → Meisterschaft.
+const PATH_SIG := {"warrior": "warcry", "rogue": "shadow_strike", "mage": "chain_lightning", "gambler": "jackpot",
+	"cleric": "sanctum", "ranger": "arrow_storm", "berserker": "rampage", "paladin": "radiance",
+	"necro": "death_coil", "monk": "palm_strike", "bard": "hero_anthem"}
+## Passiv je Klasse: start_block (Schild zu Kampfbeginn), thorns (Dornen: Schaden zurück),
+## lifesteal (heilt sich beim Treffen), crit (zusätzliche Krit-Chance).
+const PATH_PASSIVE := {"warrior": "start_block", "rogue": "crit", "mage": "crit", "gambler": "crit",
+	"cleric": "start_block", "ranger": "crit", "berserker": "lifesteal", "paladin": "thorns",
+	"necro": "lifesteal", "monk": "thorns", "bard": "start_block"}
+const PASSIVE_PER := {"start_block": 0.06, "thorns": 0.08, "lifesteal": 0.05, "crit": 0.04}
+const PASSIVE_ICON := {"start_block": "sp_ward", "thorns": "w_mace", "lifesteal": "sp_heal", "crit": "w_daggers"}
+const PATH_KEYS := ["power", "passive", "sig", "sigup", "master"]
+const PATH_POWER := 0.05      # +5 % ANG & LP je Stufe des Pfads
+const PATH_MASTER := 0.12     # +12 % ANG & LP je Meisterschaftsstufe
+const PATH_SIGUP := 0.20      # +20 % Wirkung der Signatur je Stufe
+
+static func path_ids(cls: String) -> Array:
+	var out: Array = []
+	for k in PATH_KEYS:
+		out.append("p_%s_%s" % [cls, k])
+	return out
+
+static func _path_def(id: String) -> Dictionary:
+	var parts := id.split("_")
+	if parts.size() != 3 or not CLASSES.has(parts[1]):
+		return {}
+	var cls := parts[1]
+	var key := parts[2]
+	var d := {"path": true, "cls": cls, "key": key, "gen": false}
+	match key:
+		"power":
+			d.merge({"name": "TP_POWER", "desc": "TP_POWER_D", "icon": CLASSES[cls]["shape"], "base": 3.0, "growth": 1.5, "max": 10, "pos": Vector2i(1, 0), "parent": ""})
+		"passive":
+			var pk: String = PATH_PASSIVE[cls]
+			d.merge({"name": "TP_" + pk.to_upper(), "desc": "TP_" + pk.to_upper() + "_D", "icon": PASSIVE_ICON[pk], "base": 6.0, "growth": 1.7, "max": 5, "pos": Vector2i(0, 1), "parent": "p_%s_power" % cls, "per": PASSIVE_PER[pk]})
+		"sig":
+			d.merge({"name": ABILITIES[PATH_SIG[cls]]["name"], "desc": "TP_SIG_D", "icon": "sp_frost", "base": 15.0, "growth": 1.0, "max": 1, "pos": Vector2i(2, 1), "parent": "p_%s_power" % cls})
+		"sigup":
+			d.merge({"name": "TP_SIGUP", "desc": "TP_SIGUP_D", "icon": "sp_fire", "base": 10.0, "growth": 1.8, "max": 5, "pos": Vector2i(2, 2), "parent": "p_%s_sig" % cls})
+		"master":
+			d.merge({"name": "TP_MASTER", "desc": "TP_MASTER_D", "icon": "w_greataxe", "base": 40.0, "growth": 2.5, "max": 3, "pos": Vector2i(1, 3), "parent": "p_%s_sigup" % cls})
+		_:
+			return {}
+	return d
 
 ## Angeheuerte Rekruten (vom Spielstand gefüllt) – gleiche Felder wie HEROES + "trait", "tier".
 static var RECRUITS: Array = []

@@ -26,3 +26,7 @@ static func unit(u, size := 96.0) -> Figure:
 		f.accent = u.accent
 		return f
 	return Figure.new(u.shape, u.accent, size)
+
+## Bild einer Klasse (für Klassen-Auswahl und Pfad-Knoten).
+static func class_texture(cls: String) -> Texture2D:
+	return Figure.texture_for(String(Defs.CLASSES[cls]["shape"]), Color("b13e53"))

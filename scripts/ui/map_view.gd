@@ -39,7 +39,7 @@ var _glow_layer: Control
 var _shots: Array = []                # Geschosse im Auto-Kampf: {a, b, t, col}
 var _space := 0.0                     # Abstand der Helden in der Reihe (0 = GAP)
 var transposed := false               # Hochformat: Karte gedreht (Spalten ↔ Zeilen)
-const RANGED := {"mage": Color("ef7d57"), "ranger": Color("f4f4f4"), "necro": Color("a7f070"), "bard": Color("73eff7"), "cleric": Color("ffcd75"), "gambler": Color("ffcd75"), "cultist": Color("b13e53"), "plague": Color("a7f070"), "boss_crown": Color("b13e53"), "witch_ice": Color("73eff7"), "pyro": Color("ef7d57"), "witch_bog": Color("a7f070"), "choir": Color("73eff7"), "alchemist": Color("a7f070"), "foreman": Color("ef7d57"), "banker": Color("ffcd75")}
+const RANGED := {"mage": Color("ef7d57"), "ranger": Color("f4f4f4"), "necro": Color("a7f070"), "bard": Color("73eff7"), "cleric": Color("ffcd75"), "gambler": Color("ffcd75"), "cultist": Color("b13e53"), "plague": Color("a7f070"), "boss_crown": Color("b13e53"), "witch_ice": Color("73eff7"), "pyro": Color("ef7d57"), "witch_bog": Color("a7f070"), "choir": Color("73eff7"), "alchemist": Color("a7f070"), "foreman": Color("ef7d57"), "banker": Color("ffcd75"), "witch_mirror": Color("c9a0ef"), "lasher": Color("b13e53")}
 
 func setup(map: Dictionary, acc: Color, enemy_shape: String, boss_shape: String) -> void:
 	m = map
@@ -469,6 +469,10 @@ func draw_glow(ci: Control) -> void:
 					light.call(lp, 46.0, Color("ef7d57"), 0.32 * (0.7 + 0.3 * sin(_time * 2.0 + k2 + i)))
 			"ice":
 				light.call(tc, rs.x * 0.45, Color("73eff7"), 0.10 * (0.85 + 0.15 * sin(_time * 1.3 + i)))
+			"glass":
+				light.call(tc + Vector2(sin(_time * 0.7 + i) * rs.x * 0.25, 0), rs.x * 0.35, Color("c9a0ef"), 0.14)
+			"flesh":
+				light.call(tc, rs.x * 0.5, Color("b13e53"), 0.12 * (0.7 + 0.3 * sin(_time * 1.6 + i)))
 			"flood":
 				light.call(tc, rs.x * 0.5, Color("41a6f6"), 0.10 * (0.8 + 0.2 * sin(_time * 0.9 + i)))
 			"ore":
@@ -798,6 +802,16 @@ func _theme_floor(deco: String, x: int, y: int, c: Color, mortar: Color) -> Colo
 				c = Color("8f1d21") if (x / 2) % 3 else Color("ffcd75")
 			elif _hash(x, y) % 89 == 0:
 				c = Color("b06cd6")
+		"glass":
+			if (x + y) % 19 == 0 and _hash(x / 8, y / 8) % 3 == 0:
+				c = Color("dfe6ee")
+			elif _hash(x / 5, y / 4) % 13 == 0:
+				c = c.lerp(Color("c9a0ef"), 0.3)
+		"flesh":
+			if _hash(x / 3, y / 2) % 13 == 0:
+				c = Color("b13e53").darkened(0.25)
+			elif _hash(x, y) % 97 == 0:
+				c = Color("ffcd75")
 		"gold":
 			var hg := _hash(x / 3, y / 3)
 			if hg % 9 == 0:
@@ -937,6 +951,12 @@ func _render() -> Image:
 					"ore":    # Erzadern im Fels
 						if _hash(x / 2, (y + 50) / 2) % 23 == 0:
 							c = Color("ffcd75") if (x + y) % 2 else Color("ef7d57")
+					"glass":  # Spiegelkanten
+						if (x + y) % 9 == 0:
+							c = Color("dfe6ee")
+					"flesh":  # Zähne an der Mauerkrone
+						if bl >= 4 and x % 3 != 0:
+							c = Color("f4f4f4")
 					"gold":   # Goldmauer mit Glitzern
 						if _hash(x, y) % 17 == 0:
 							c = Color("f4f4f4")

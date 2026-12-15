@@ -159,12 +159,37 @@ func hero_weapon(hid: String) -> Dictionary:
 func talent(id: String) -> int:
 	return int(data["talents"].get(id, 0))
 
+## Heldenpfad einer Klasse: Multiplikator auf Angriff und Leben.
+func path_mult(cls: String) -> float:
+	return 1.0 + Defs.PATH_POWER * talent("p_%s_power" % cls) + Defs.PATH_MASTER * talent("p_%s_master" % cls)
+
+## Heldenpfad-Boni auf eine Kampfeinheit übertragen (Signatur, Passiv, Verstärkung).
+func apply_path(u: Combat.Unit, cls: String) -> void:
+	if not Defs.PATH_SIG.has(cls):
+		return
+	var sig: String = Defs.PATH_SIG[cls]
+	if talent("p_%s_sig" % cls) >= 1 and not u.abilities.has(sig):
+		u.abilities.insert(0, sig)
+		u.ab_boost[sig] = 1.0 + Defs.PATH_SIGUP * talent("p_%s_sigup" % cls)
+	var pl := talent("p_%s_passive" % cls)
+	if pl > 0:
+		var v := float(Defs.PASSIVE_PER[Defs.PATH_PASSIVE[cls]]) * pl
+		match String(Defs.PATH_PASSIVE[cls]):
+			"start_block":
+				u.start_block = v
+			"thorns":
+				u.reflect = v
+			"lifesteal":
+				u.lifesteal = v
+			"crit":
+				u.crit_bonus = v
+
 func hero_stats(hid: String) -> Dictionary:
 	var cls: Dictionary = Defs.CLASSES[Defs.class_of(hid)]
 	var lvl := hero_level(hid)
 	var lm := pow(Defs.HERO_LEVEL_GROWTH, lvl - 1)
 	var w := hero_weapon(hid)
-	var star := (1.0 + Defs.STAR_BONUS * int(hero(hid).get("stars", 0))) * pact_mult("power") * float(Defs.GRADE_MULT[clampi(Defs.hero_grade(hid), 0, 4)])
+	var star := (1.0 + Defs.STAR_BONUS * int(hero(hid).get("stars", 0))) * pact_mult("power") * float(Defs.GRADE_MULT[clampi(Defs.hero_grade(hid), 0, 4)]) * path_mult(Defs.class_of(hid))
 	return {
 		"max_hp": ceilf(float(cls["hp"]) * lm * star * (1.0 + 0.08 * talent("hp") + tbonus("hp")) * (1.0 + trait_value(hid, "tough"))),
 		"atk": float(cls["atk"]) * lm * star * Defs.weapon_mult(w) * (1.0 + 0.08 * talent("atk") + tbonus("atk")) * (1.0 + trait_value(hid, "brutal")),
@@ -319,6 +344,37 @@ func level_weapon(w: Dictionary) -> bool:
 	track("forge")
 	save_game()
 	return true
+
+## Auto-Upgrade: Waffen der Party reihum aufwerten (immer die schwächste zuerst),
+## solange Gold und Material reichen. Nur sichere Stufen, kein riskantes +n.
+## Gibt [Stufen, ausgegebenes Gold] zurück.
+func auto_level_weapons(max_steps := 500) -> Array:
+	var steps := 0
+	var spent := 0.0
+	var ws: Array = []
+	for hid in data["party"]:
+		var w := hero_weapon(hid)
+		if not w.is_empty():
+			ws.append(w)
+	while steps < max_steps and not ws.is_empty():
+		ws.sort_custom(func(a, b): return weapon_level_cost(a) < weapon_level_cost(b))
+		var done := false
+		for w in ws:
+			var cost := weapon_level_cost(w)
+			if float(data["vault"]) >= cost and has_mats(Defs.weapon_level_mats(w)):
+				pay_mats(Defs.weapon_level_mats(w))
+				data["vault"] = float(data["vault"]) - cost
+				w["level"] = int(w["level"]) + 1
+				spent += cost
+				steps += 1
+				done = true
+				break
+		if not done:
+			break
+	if steps > 0:
+		track("forge", mini(steps, 2))
+		save_game()
+	return [steps, spent]
 
 ## Verbessern +n: "ok", "fail", "down" oder "" (zu wenig Gold).
 func upgrade_weapon(w: Dictionary) -> String:
@@ -562,6 +618,42 @@ func buy_talent(id: String) -> bool:
 	data["talents"][id] = lvl + 1
 	save_game()
 	return true
+
+## Auto-Lernen im Tempel: immer das günstigste erlernbare Talent kaufen, solange Seelen reichen.
+## Heldenpfade zählen mit, aber nur für Klassen, die in der Party sind.
+func auto_talents(max_steps := 500) -> Array:
+	var steps := 0
+	var spent := 0.0
+	while steps < max_steps:
+		var best := ""
+		var best_cost := INF
+		var ids: Array = []
+		for r in talent_rows():
+			ids.append_array(Defs.tree_row(r))
+		for c in party_classes():
+			ids.append_array(Defs.path_ids(c))
+		for id in ids:
+			var lvl := talent(id)
+			if lvl >= int(Defs.talent_def(id)["max"]) or not talent_available(id):
+				continue
+			var cost := Defs.talent_cost(id, lvl)
+			if cost < best_cost:
+				best_cost = cost
+				best = id
+		if best == "" or float(data["souls"]) < best_cost:
+			break
+		buy_talent(best)
+		spent += best_cost
+		steps += 1
+	return [steps, spent]
+
+func party_classes() -> Array:
+	var out: Array = []
+	for hid in data["party"]:
+		var c := Defs.class_of(hid)
+		if not out.has(c):
+			out.append(c)
+	return out
 
 ## Energie wächst mit der Gruppe: allein 2, zu zweit 3, ab drei Helden 4.
 func max_energy() -> int:
@@ -949,6 +1041,12 @@ func _make_enemy(eid: String, slot: int, elite := false) -> Combat.Unit:
 	u.pattern = d["pattern"]
 	u.loot = float(d.get("loot", 0.0))
 	u.flee_at = int(d.get("flees", 0))
+	u.reflect = float(d.get("reflect", 0.0))
+	if d.get("mirror_hero", false) and run and not run.party.is_empty():
+		# Spiegelbild eines eigenen Helden: gleiche Gestalt, kaltes Spiegelglas
+		var hid: String = run.party[run.rng.randi_range(0, run.party.size() - 1)]
+		u.shape = String(Defs.CLASSES[Defs.hero_def(hid)["class"]]["shape"])
+		u.accent = Color("c2c3c7")
 	var hm := Defs.enemy_hp_mult(run.dungeon, run.depth, run.floors()) * run.hp_mult()
 	var am := Defs.enemy_atk_mult(run.dungeon, run.depth, run.floors()) * run.atk_mult()
 	if elite:
@@ -1015,6 +1113,7 @@ func build_heroes() -> Array:
 		u.slot = int(run.slots[hid])
 		u.abilities = cls["abilities"].duplicate()
 		u.abilities.append_array(Defs.WEAPON_TYPES[cls["weapon"]]["abilities"])
+		apply_path(u, h["class"])
 		list.append(u)
 	return list
 

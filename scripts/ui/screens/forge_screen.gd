@@ -42,6 +42,13 @@ func _reload(extra := {}) -> void:
 
 func _page_weapons() -> Control:
 	var v := UIKit.vbox(10)
+	var auto := UIKit.accent_button(tr("AUTO_WEAPONS"), func():
+		var res: Array = Game.auto_level_weapons()
+		if int(res[0]) == 0:
+			_reload({"info": tr("AUTO_NONE"), "col": UIKit.ORANGE})
+		else:
+			_reload({"info": tr("AUTO_WEAPONS_OK") % [int(res[0]), Fmt.num(float(res[1]))]}), UIKit.GOLD, 18, 58)
+	v.add_child(auto)
 	var grid := GridContainer.new()
 	grid.columns = 1 if UIKit.portrait() else 2
 	grid.add_theme_constant_override("h_separation", 12)

@@ -119,7 +119,7 @@ func refresh(c: Combat, selected: bool, targetable: bool) -> void:
 	if not u.is_hero and u.alive():
 		var kind: String = u.intent[0]
 		var val := c.intent_value(u)
-		intent_lbl.text = tr("IN_" + kind.to_upper()) + (" " + Fmt.num(val) if not ["weak", "vuln", "flee"].has(kind) else "")
+		intent_lbl.text = tr("IN_" + kind.to_upper()) + (" " + Fmt.num(val) if not ["weak", "vuln", "flee", "devour"].has(kind) else "")
 	else:
 		intent_lbl.text = ""
 	var stt := status_text(u)
@@ -147,6 +147,8 @@ static func status_text(u: Combat.Unit) -> String:
 		parts.append(TranslationServer.translate("ST_WEAK") + str(int(s["weak"])))
 	if int(s["taunt"]) > 0:
 		parts.append(TranslationServer.translate("ST_TAUNT"))
+	if u.reflect > 0.0 and u.alive():
+		parts.append(TranslationServer.translate("ST_REFLECT") + " %d%%" % int(round(u.reflect * 100.0)))
 	if u.revive and u.alive():
 		parts.append(TranslationServer.translate("ST_UNDEAD"))
 	return " ".join(parts)

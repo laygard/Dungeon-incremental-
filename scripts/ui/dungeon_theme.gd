@@ -44,6 +44,16 @@ const THEMES := {
 		"stone": "5d4a6a", "stone_hi": "8f7aa0", "stone_dk": "322640",
 		"flame_out": "b13e53", "flame_in": "ef7d57", "flame_core": "ffcd75", "light": "b06cd6", "deco": "rugs",
 	},
+	"mirror": {
+		"bg": "0c0d14", "floor_a": "3c4256", "floor_b": "343a4d", "mortar": "22273a",
+		"stone": "7c8698", "stone_hi": "dfe6ee", "stone_dk": "414a60",
+		"flame_out": "b06cd6", "flame_in": "dfe6ee", "flame_core": "ffffff", "light": "c9a0ef", "deco": "glass",
+	},
+	"maw": {
+		"bg": "140608", "floor_a": "4a1f24", "floor_b": "411a1f", "mortar": "2a0e12",
+		"stone": "7a2e36", "stone_hi": "b4505a", "stone_dk": "3e1218",
+		"flame_out": "b13e53", "flame_in": "ffcd75", "flame_core": "ffffff", "light": "ef7d57", "deco": "flesh",
+	},
 	"gold": {
 		"bg": "141005", "floor_a": "5a4420", "floor_b": "4e3b1c", "mortar": "33260f",
 		"stone": "a07a30", "stone_hi": "ffcd75", "stone_dk": "5e4518",

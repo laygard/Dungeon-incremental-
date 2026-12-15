@@ -31,6 +31,11 @@ class Unit:
 	var flee_at := 0          # flieht in dieser Runde mit seiner Beute (0 = nie)
 	var robbed := 0.0         # von Dieben geklautes Gold (zurück, wenn man sie besiegt)
 	var fled := false
+	var reflect := 0.0        # Anteil des erlittenen Schadens, der auf den Angreifer zurückfällt
+	var start_block := 0.0    # Heldenpfad: Schild zu Kampfbeginn (Anteil der max. LP)
+	var lifesteal := 0.0      # Heldenpfad: heilt sich um diesen Anteil des Schadens
+	var crit_bonus := 0.0     # Heldenpfad: zusätzliche Krit-Chance
+	var ab_boost := {}        # Fähigkeit → Wirkungsfaktor (Signatur-Verstärkung)
 	var st := {}
 
 	func _init() -> void:
@@ -78,6 +83,11 @@ func _init(hero_units: Array, enemy_units: Array, r: RandomNumberGenerator, max_
 		e.pattern_idx = rng.randi_range(0, maxi(0, e.pattern.size() - 1))
 		_roll_intent(e, 1)
 	_start_player_turn()
+	for h in heroes:
+		if h.alive() and h.start_block > 0.0:
+			var sb := ceilf(h.max_hp * h.start_block)
+			h.block += sb
+			_ev("block", h, sb)
 
 
 # --- Helfer ----------------------------------------------------------------------
@@ -183,8 +193,12 @@ func use(h: Unit, ab_id: String, target: Unit = null) -> bool:
 	if cd > 0:
 		h.cooldowns[ab_id] = cd + 1
 	_ev("ability", h, 0.0, ab["name"])
+	var boost := float(h.ab_boost.get(ab_id, 1.0))
+	var base_atk := h.atk
+	h.atk *= boost
 	for fx in ab["fx"]:
 		_apply_fx(h, fx, targets)
+	h.atk = base_atk
 	actor = null
 	_check_end()
 	return true
@@ -223,7 +237,7 @@ func _apply_fx(src: Unit, fx: Dictionary, targets: Array) -> void:
 			for t in targets:
 				if not t.alive():
 					continue
-				var crit := rng.randf() < float(fx.get("crit", 0.0))
+				var crit := rng.randf() < float(fx.get("crit", 0.0)) + src.crit_bonus
 				var m2 := mult * (2.0 if crit else 1.0)
 				if fx.has("marked") and t.st["vuln"] > 0:
 					m2 *= 1.0 + float(fx["marked"])
@@ -402,6 +416,17 @@ func _damage(t: Unit, amount: float, crit := false) -> void:
 		return
 	t.hp -= amount
 	_ev("dmg", t, amount, "", {"crit": crit})
+	# Spiegelwesen: ein Teil des Schadens trifft den angreifenden Helden
+	if t.reflect > 0.0 and amount > 0.0 and actor != null and actor.is_hero != t.is_hero and actor.alive():
+		var rf := ceilf(amount * t.reflect)
+		var src := actor
+		actor = t
+		_ev("text", src, rf, "TXT_REFLECT")
+		_damage(src, rf)
+		actor = src
+	# Heldenpfad: Lebensraub
+	if not t.is_hero and actor != null and actor.is_hero and actor.lifesteal > 0.0 and amount > 0.0 and actor.alive():
+		_heal(actor, amount * actor.lifesteal)
 	if not t.is_hero and t.loot >= 2.0 and t.hp > 0.0:
 		# Goldgoblins verlieren bei jedem Treffer ein paar Münzen
 		var sp := steal_base * t.loot * 0.06
@@ -595,6 +620,11 @@ func _do_intent(e: Unit) -> void:
 			for o2 in living(enemies):
 				if o2.hp < o2.max_hp:
 					_heal(o2, e.atk * v)
+		"devour":
+			# frisst sich satt: stärker und etwas geheilt
+			e.atk *= 1.0 + v
+			_ev("text", e, 0.0, "TXT_DEVOUR")
+			_heal(e, e.max_hp * 0.08)
 		"vuln":
 			var t5 := _pick_hero_target(e)
 			if t5:

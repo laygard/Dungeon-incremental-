@@ -47,6 +47,7 @@ func _initialize() -> void:
 	_test_mats()
 	_test_element_foes()
 	_test_new_dungeons()
+	_test_paths_auto()
 	_test_board()
 	_test_weapon_drops()
 	_test_transfer()
@@ -903,10 +904,57 @@ func _test_ui() -> void:
 	main.queue_free()
 	await process_frame
 
+func _test_paths_auto() -> void:
+	print("\n[Heldenpfade & Auto-Upgrade]")
+	_fresh()
+	for c in Defs.CLASSES.keys():
+		check(Defs.ABILITIES.has(Defs.PATH_SIG[c]) and tr(Defs.ABILITIES[Defs.PATH_SIG[c]]["name"] + "_D") != Defs.ABILITIES[Defs.PATH_SIG[c]]["name"] + "_D", "%s: Signatur-Fähigkeit mit Text" % c)
+		for id in Defs.path_ids(c):
+			var t: Dictionary = Defs.talent_def(id)
+			check(not t.is_empty() and (t["parent"] == "" or Defs.talent_def(t["parent"]).size() > 0), "Pfadknoten %s gültig" % id)
+	var hid: String = G.data["party"][0]
+	var cls: String = Defs.class_of(hid)
+	var atk0: float = G.hero_stats(hid)["atk"]
+	G.data["souls"] = 100000.0
+	check(not G.talent_available("p_%s_sig" % cls), "Signatur braucht zuerst den Pfad")
+	check(G.buy_talent("p_%s_power" % cls), "Pfad kaufbar")
+	check(float(G.hero_stats(hid)["atk"]) > atk0 * 1.04, "Pfad erhöht Angriff")
+	check(G.buy_talent("p_%s_sig" % cls) and G.buy_talent("p_%s_passive" % cls), "Signatur + Passiv kaufbar")
+	G.data["talents"]["p_warrior_passive"] = 3
+	G.data["talents"]["p_warrior_sig"] = 1
+	G.start_run(0)
+	var hs: Array = G.build_heroes()
+	var u: Combat.Unit = hs[0]
+	check(u.abilities.has(Defs.PATH_SIG[cls]), "Signatur-Fähigkeit im Kampf")
+	var warrior: Combat.Unit = null
+	for x in hs:
+		if x.cls == "warrior":
+			warrior = x
+	if warrior:
+		var c := Combat.new(hs, G.build_enemies("fight"), G.run.rng, 4, 10.0)
+		check(warrior.block >= warrior.max_hp * 0.17, "Schutzhaltung: Schild zu Kampfbeginn (%.0f)" % warrior.block)
+	G.run = null
+	# Auto-Lernen
+	G.data["souls"] = 500.0
+	var tl: int = G.talent_total()
+	var res: Array = G.auto_talents()
+	check(int(res[0]) > 0 and G.talent_total() == tl + int(res[0]) and float(G.data["souls"]) < 500.0, "Auto-Lernen kauft Talente (%d)" % int(res[0]))
+	check(float(G.data["souls"]) >= 0.0, "Auto-Lernen überzieht nicht")
+	# Auto-Upgrade der Waffen
+	G.data["vault"] = 5000.0
+	var lv0 := 0
+	for h in G.data["party"]:
+		lv0 += int(G.hero_weapon(h)["level"])
+	var wr: Array = G.auto_level_weapons()
+	var lv1 := 0
+	for h in G.data["party"]:
+		lv1 += int(G.hero_weapon(h)["level"])
+	check(int(wr[0]) > 0 and lv1 - lv0 == int(wr[0]) and float(G.data["vault"]) >= 0.0, "Auto-Upgrade levelt Party-Waffen (%d)" % int(wr[0]))
+
 func _test_new_dungeons() -> void:
 	print("\n[Neue Dungeons & Goldkammer]")
 	_fresh()
-	check(Defs.playable_dungeons() >= 5, "5 spielbare Dungeons")
+	check(Defs.playable_dungeons() == 7, "Alle 7 Dungeons spielbar")
 	for i in Defs.playable_dungeons():
 		var dg: Dictionary = Defs.DUNGEONS[i]
 		for k in (dg["front"] as Array) + (dg["back"] as Array) + [dg["boss"]] + (dg["boss_adds"] as Array):
@@ -976,6 +1024,37 @@ func _test_new_dungeons() -> void:
 	check(c3.stolen < 0.0 and th.robbed > 0.0, "Taschendieb klaut Gold")
 	c3._damage(th, th.max_hp * 10.0)
 	check(c3.stolen >= 0.0, "Dieb erwischt → Gold zurück")
+	G.run = null
+	# Spiegelabgrund: Spiegelwesen werfen Schaden zurück, Spiegelbilder tragen Heldengestalt
+	G.start_run(5)
+	G.run.depth = 3
+	var shapes := {}
+	for k in 30:
+		for u in G.build_enemies("fight"):
+			if u.id == "doppelganger":
+				shapes[u.shape] = true
+	var hero_shapes := []
+	for hid in G.run.party:
+		hero_shapes.append(Defs.CLASSES[Defs.hero_def(hid)["class"]]["shape"])
+	check(not shapes.is_empty() and shapes.keys().all(func(x): return hero_shapes.has(x)), "Spiegelbild sieht aus wie ein eigener Held %s" % [shapes.keys()])
+	var gl: Combat.Unit = G._make_enemy("glass_golem", 0)
+	var hs: Array = G.build_heroes()
+	var c4 := Combat.new(hs, [gl], G.run.rng, 4, 100.0)
+	var h0: Combat.Unit = hs[0]
+	var hp0 := h0.hp
+	c4.actor = h0
+	c4._damage(gl, 20.0)
+	check(h0.hp < hp0 and absf((hp0 - h0.hp) - 8.0) < 0.01, "Glasgolem spiegelt 40 %% zurück (%.0f)" % (hp0 - h0.hp))
+	# Gierschlund: Fressen macht stärker
+	G.start_run(6)
+	G.run.depth = 3
+	var wm: Combat.Unit = G._make_enemy("maw_worm", 0)
+	wm.pattern = [["devour", 0.15]]
+	var c5 := Combat.new(G.build_heroes(), [wm], G.run.rng, 4, 100.0)
+	var a0 := wm.atk
+	c5.begin_enemy_phase()
+	c5.enemy_act(0)
+	check(absf(wm.atk - a0 * 1.15) < 0.01, "Schlundwurm frisst sich stärker")
 	G.run = null
 	# Auswertung: Kampfwerte je Held landen in der Run-Zusammenfassung
 	G.start_run(0)

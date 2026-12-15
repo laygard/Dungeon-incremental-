@@ -14,8 +14,16 @@ Das vollständige Spielkonzept steht in [`KONZEPT.md`](KONZEPT.md).
 | **Helden & Prestige** | **Krämerladen** | **Kampf (manuell)** |
 | ![](docs/screenshots/03_heroes.png) | ![](docs/screenshots/13_store.png) | ![](docs/screenshots/06_combat_hit.png) |
 
-## Was der Prototyp kann (v0.16)
+## Was der Prototyp kann (v0.17)
 
+- **Alle sieben Dungeons spielbar:** Im *Spiegelabgrund* werfen Spiegelwesen einen Teil des Schadens auf den Angreifer zurück, und Spiegelbilder sehen aus wie deine eigenen Helden. Der Boss ist Narziss, Herr der Scherben. Im *Gierschlund* fressen sich Schlundwürmer und Gierdämonen jede Runde stärker, Münzgespenster klauen Beute. Der Boss ist der Gierschlund selbst.
+- **Heldenpfade im Tempel:** Neuer Reiter neben dem Talentbaum. Jede der 11 Klassen hat einen eigenen Ast:
+  - Pfad: Angriff und Leben
+  - Passiv: Schutzhaltung, Dornenpanzer, Lebensraub oder Krit
+  - eine neue Signatur-Fähigkeit, z. B. Schlachtruf, Schattenstoß, Kettenblitz, Jackpot oder Zitterpalme
+  - Verstärkung dieser Fähigkeit
+  - Meisterschaft
+- **Auto-Upgrade:** In der Schmiede levelt „Auto-Upgrade“ die Waffen der Party reihum, solange Gold und Material reichen. Riskantes +n-Schmieden macht es nicht. Im Tempel steckt „Auto-Lernen“ die Seelen in die jeweils günstigsten Talente.
 - **Fünf spielbare Dungeons:** Neu sind die *Ertrunkene Kathedrale* (Ertrunkene, Tiefenaale, Geisterchor, Boss: die Ertrunkene Äbtissin), die *Glutminen von Karrag* (Koboldhauer, Amok-Loren, Glutgeister, Boss: Karrag der Glutschmied) und der *Schwarzmarkt der Verdammten* (Taschendiebe klauen Beute und geben sie zurück, wenn man sie erwischt; dazu Mimik-Truhen, Meuchler, Giftmischer und als Boss Hehlerfürst Morvan). Jeder Dungeon hat sein eigenes Aussehen: Flutwasser, Erzadern oder Teppiche.
 - **Goldene Schatzkammer (ganz selten):** Hängt nur in manchen Stunden funkelnd am Gildenbrett. Sie hat 5 Level, bringt ×3,5 Gold und viele Schätze. Goldgoblins verlieren bei jedem Treffer Münzen und fliehen nach 3 Runden mit ihrer Beute. Boss ist Goblinkönig Klunker.
 - **Auswertung am Run-Ende:** Gold nach Quelle (Kämpfe, Schätze, Ereignisse), Zähler für Kämpfe, Elite, Bosse und Truhen sowie die gefundenen Waffen. Für jeden Helden stehen Schaden, Kills, Heilung, erlittener und geblockter Schaden da; der stärkste Held wird als MVP markiert.
