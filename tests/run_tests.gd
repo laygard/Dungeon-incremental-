@@ -46,6 +46,8 @@ func _initialize() -> void:
 	_test_events()
 	_test_mats()
 	_test_element_foes()
+	_test_board()
+	_test_weapon_drops()
 	_test_town()
 	_test_combat_sim()
 	_test_new_heroes()
@@ -330,8 +332,9 @@ func _test_missions() -> void:
 	check(G.mission_board() == board, "Brett ist innerhalb einer Periode stabil")
 	var ok := true
 	for m in contracts:
-		if not Defs.ELEMENT_ORDER.has(m["element"]) or int(m["floors"]) < 3 or float(m["gold"]) <= 0.0 or int(m["tier"]) > 1:
+		if not (Defs.ELEMENT_ORDER.has(m["element"]) or m["element"] == "none") or int(m["floors"]) < 3 or float(m["gold"]) <= 0.0 or int(m["tier"]) > 1:
 			ok = false
+	check(contracts.filter(func(m): return m["element"] != "none").size() >= 4, "Meiste Gildenaufträge mit Element")
 	check(ok, "Gildenaufträge haben Element, Tiefe ≥ 3, Belohnung, Stufe ≤ freigeschaltet+1")
 	# Gegnerstärke: Feuer + Schwer gegenüber normal
 	G.start_run(0)
@@ -925,3 +928,62 @@ func _test_element_foes() -> void:
 	G.start_run(0)
 	G.run.mission = {"tier": 0, "element": "none", "floors": 10}
 	check(G.build_enemies("boss")[0].id == "ash_lord", "Ohne Element: Aschefürst bleibt Boss")
+
+func _test_board() -> void:
+	print("\n[Auftragsbrett & Tagesaufgaben]")
+	_fresh()
+	G.data["daily"] = {}
+	var d: Dictionary = G.daily()
+	check(d["quests"].size() == 6, "6 Tagesaufgaben (%d)" % d["quests"].size())
+	for q in d["quests"]:
+		check(tr("DQ_" + String(q["k"]).to_upper()) != "DQ_" + String(q["k"]).to_upper(), "Text für Aufgabe %s" % q["k"])
+	# Jede Art lässt sich voranbringen
+	for k in ["event", "boss", "mats", "shrine", "forge", "expedition", "deep"]:
+		G.data["daily"] = {"day": G.today(), "bonus": false, "quests": [{"k": k, "goal": 1, "prog": 0, "claimed": false, "gold": 1.0, "souls": 1.0}]}
+		G.track(k)
+		check(G.daily_done(G.daily()["quests"][0]), "Tagesaufgabe zählt: %s" % k)
+	G.data["daily"] = {}
+	G.data["unlocked"] = 2
+	var board: Array = G.mission_board()
+	var contracts := 0
+	var mods := {}
+	for m in board:
+		if not m["story"]:
+			contracts += 1
+			mods[String(m.get("mod", ""))] = true
+	check(contracts == Defs.MISSION_COUNT, "8 Gildenaufträge (%d)" % contracts)
+	# Kopfgeldjagd: Elite schon auf Level 1, Schatzsuche: mehr Schatzräume
+	var count := func(mod: String, t: String) -> int:
+		var n := 0
+		for i in 40:
+			G.start_run(0, {"tier": 0, "element": "none", "floors": 10, "mod": mod, "size": 1})
+			for r in G.run.map["rooms"]:
+				if r["t"] == t:
+					n += 1
+		return n
+	check(count.call("hunt", "elite") > 10, "Kopfgeldjagd: Elite-Räume ab Level 1")
+	check(count.call("", "elite") == 0, "Normal: keine Elite auf Level 1")
+	check(count.call("treasure", "treasure") > count.call("", "treasure"), "Schatzsuche: mehr Schatzräume")
+	var a: Dictionary = G._mission(0, "none", 0, 5, false, "x", 1, "purge")
+	var b: Dictionary = G._mission(0, "none", 0, 5, false, "y", 1, "")
+	check(float(a["souls"]) > float(b["souls"]), "Säuberung: mehr Seelen")
+
+func _test_weapon_drops() -> void:
+	print("\n[Waffenfunde lohnen sich]")
+	_fresh()
+	# Angelegte Waffe stark hochgelevelt
+	var hid: String = G.data["party"][0]
+	var w: Dictionary = G.hero_weapon(hid)
+	w["level"] = 20
+	var wt := String(w["type"])
+	G.start_run(0, {"tier": 0, "element": "none", "floors": 10})
+	G.run.depth = 3
+	var lv: int = G.drop_level(wt)
+	check(lv >= 16, "Neue Waffe startet nahe der eigenen Stufe (%d)" % lv)
+	var rare := {"uid": 0, "type": wt, "rarity": 2, "level": lv, "plus": 0, "xp": 0.0}
+	var unc := {"uid": 0, "type": wt, "rarity": 1, "level": lv, "plus": 0, "xp": 0.0}
+	check(G.weapon_gain(rare) > 0.25, "Selten-Fund ist klar besser (+%d %%)" % int(G.weapon_gain(rare) * 100))
+	check(G.weapon_gain(unc) > -0.15, "Ungewöhnlich-Fund ist etwa gleichwertig (%d %%)" % int(G.weapon_gain(unc) * 100))
+	G.run.depth = 9
+	G.run.dungeon = 1
+	check(G.drop_level("bow") >= 14, "Tiefer & schwerer: höhere Fundstufe")

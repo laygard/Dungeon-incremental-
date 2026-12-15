@@ -8,7 +8,7 @@ const INK := Color(0.0, 0.0, 0.0)
 const BONE := Color(0.91, 0.89, 0.82)
 
 # --- Seltenheiten --------------------------------------------------------------
-const RARITY_MULT := [1.0, 1.35, 1.8, 2.5, 3.5]
+const RARITY_MULT := [1.0, 1.45, 2.1, 3.0, 4.4]
 const RARITY_KEYS := ["RAR_0", "RAR_1", "RAR_2", "RAR_3", "RAR_4"]
 const RARITY_COLORS := [
 	Color(0.62, 0.62, 0.62),
@@ -383,11 +383,28 @@ const DAILY_POOL := {
 	"contract": {"goal": 1, "icon": "chest"},
 	"spell": {"goal": 6, "icon": "sp_fire"},
 	"treasure": {"goal": 3, "icon": "chest"},
+	"event": {"goal": 3, "icon": "event"},
+	"boss": {"goal": 1, "icon": "boss_crown"},
+	"mats": {"goal": 25, "icon": "bag"},
+	"shrine": {"goal": 2, "icon": "shrine"},
+	"forge": {"goal": 2, "icon": "anvil"},
+	"expedition": {"goal": 2, "icon": "stairs"},
+	"deep": {"goal": 3, "icon": "sp_frost"},
 }
-const DAILY_COUNT := 3
+const DAILY_COUNT := 6
+## Auftragsarten am Gildenbrett: verändern Raumverteilung und Belohnung.
+## w = Gewichte der Raumarten (multipliziert), gold/souls/mats = Belohnungsfaktoren.
+const MISSION_MODS := {
+	"": {"w": {}, "gold": 1.0, "souls": 1.0, "mats": 1.0},
+	"hunt": {"w": {"elite": 3.0, "treasure": 0.6}, "elite_early": true, "gold": 1.5, "souls": 1.5, "mats": 1.0},
+	"treasure": {"w": {"treasure": 3.0, "fight": 0.7}, "gold": 0.8, "souls": 1.0, "mats": 1.8},
+	"purge": {"w": {"fight": 2.2, "shrine": 0.5, "event": 0.5}, "gold": 1.3, "souls": 2.0, "mats": 1.2},
+	"mystery": {"w": {"event": 3.0, "shrine": 1.5}, "gold": 1.1, "souls": 1.2, "mats": 1.2},
+}
+const MISSION_MOD_ICON := {"hunt": "w_greataxe", "treasure": "chest", "purge": "skull", "mystery": "event"}
 
 const MISSION_PERIOD := 6 * 3600       # neue Gilden-Aufträge alle 6 Stunden
-const MISSION_COUNT := 4
+const MISSION_COUNT := 8
 
 static func element(id: String) -> Dictionary:
 	return ELEMENTS.get(id, ELEMENTS["none"])

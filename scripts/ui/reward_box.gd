@@ -24,6 +24,9 @@ static func fill(rv: VBoxContainer, rw: Dictionary, empty_key := "ROOM_DONE", fs
 	var w: Dictionary = rw.get("weapon", {})
 	if not w.is_empty():
 		rv.add_child(UIKit.label(t.call("LOOT_WEAPON") % [Game.weapon_name(w)], fs - 2, Defs.RARITY_COLORS[int(w["rarity"])]))
+		var gain := Game.weapon_gain(w)
+		if gain > 0.005:
+			rv.add_child(UIKit.label(t.call("W_BETTER_SHORT") % int(round(gain * 100.0)), fs - 4, UIKit.GREEN))
 	for hid in rw.get("levels", []):
 		rv.add_child(UIKit.label(t.call("LEVEL_UP") % [t.call(Defs.hero_def(hid)["name"])], fs - 2, UIKit.GREEN))
 	for hid in rw.get("wlevels", []):

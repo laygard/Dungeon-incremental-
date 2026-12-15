@@ -267,6 +267,7 @@ func level_weapon(w: Dictionary) -> bool:
 	pay_mats(mc)
 	data["vault"] = float(data["vault"]) - cost
 	w["level"] = int(w["level"]) + 1
+	track("forge")
 	save_game()
 	return true
 
@@ -280,6 +281,7 @@ func upgrade_weapon(w: Dictionary) -> String:
 	data["vault"] = float(data["vault"]) - cost
 	var plus := int(w["plus"])
 	var res := "ok"
+	track("forge")
 	if rng.randf() < upgrade_chance(plus):
 		w["plus"] = plus + 1
 	elif plus >= 9:
@@ -305,8 +307,31 @@ func roll_weapon(min_rarity := 0) -> Dictionary:
 	for h in Defs.all_heroes():
 		if hero_unlocked(h["id"]):
 			types.append(Defs.CLASSES[h["class"]]["weapon"])
-	var lvl := 1 + rng.randi_range(0, 2) + (run.depth / 3 if run else 0)
-	return {"uid": 0, "type": types[rng.randi_range(0, types.size() - 1)], "rarity": rarity, "level": lvl, "plus": 0, "xp": 0.0}
+	var wtype: String = types[rng.randi_range(0, types.size() - 1)]
+	return {"uid": 0, "type": wtype, "rarity": rarity, "level": drop_level(wtype), "plus": 0, "xp": 0.0}
+
+## Stufe neuer Waffen: wächst mit Fortschritt (Dungeon, Tiefe, Schwierigkeit) und zieht
+## an die eigenen Waffen heran (ca. 80 % der besten Stufe dieser Art). So sind Funde
+## höherer Seltenheit fast immer ein echtes Upgrade und nicht wertlos gegen die alte Waffe.
+func drop_level(wtype: String) -> int:
+	var prog := 1
+	if run:
+		prog = 1 + run.depth + 4 * run.dungeon + 3 * run.tier()
+	var best := 0
+	for w in weapons_of_type(wtype):
+		best = maxi(best, int(w["level"]))
+	return maxi(prog, int(best * 0.8)) + rng.randi_range(0, 2)
+
+## Wie viel stärker (Anteil, z. B. 0.25 = +25 %) wäre w als die beste angelegte Waffe gleicher Art?
+func weapon_gain(w: Dictionary) -> float:
+	var cur := 0.0
+	var eq := equipped_uids()
+	for o in weapons_of_type(String(w["type"])):
+		if eq.has(int(o["uid"])) and int(o["uid"]) != int(w.get("uid", -1)):
+			cur = maxf(cur, Defs.weapon_mult(o))
+	if cur <= 0.0:
+		return 0.0
+	return Defs.weapon_mult(w) / cur - 1.0
 
 func add_weapon(w: Dictionary) -> void:
 	w["uid"] = int(data["next_uid"])
@@ -397,6 +422,7 @@ func start_expedition(hid: String, type: String, risky: bool) -> bool:
 	var pv := expedition_preview(hid, type, risky)
 	data["expeditions"].append({"hero": hid, "type": type, "risky": risky, "start": now(), "end": now() + float(pv["duration"])})
 	data["party"].erase(hid)
+	track("expedition")
 	save_game()
 	return true
 
@@ -654,6 +680,11 @@ func start_run(dungeon: int, mission := {}) -> void:
 func gen_doors() -> void:
 	run.resolved = false
 	var weights := {"fight": 3.0, "elite": 2.0 if run.depth >= 3 else 0.0, "treasure": 2.0, "shrine": 1.2, "event": 1.4}
+	var mod: Dictionary = Defs.MISSION_MODS.get(String(run.mission.get("mod", "")), Defs.MISSION_MODS[""])
+	if mod.get("elite_early", false) and run.depth < 3:
+		weights["elite"] = 1.0
+	for k in (mod["w"] as Dictionary).keys():
+		weights[k] = float(weights.get(k, 1.0)) * float(mod["w"][k])
 	# Goblin-Höhle ist sehr selten (das Würfeln gibt es in der Taverne), höchstens einmal je Etage.
 	var den := run.depth >= 3 and run.rng.randf() < 0.08
 	if den:
@@ -977,6 +1008,8 @@ func on_combat_won(kind: String, c: Combat) -> Dictionary:
 		run.items.append(w)
 		reward["weapon"] = w
 	reward["mats"] = roll_mats(kind)
+	if kind == "boss":
+		track("boss")
 	if kind == "boss" and not run.boss_done:
 		run.boss_done = true
 		if not data["bosses"].has(run.dungeon):
@@ -1014,6 +1047,7 @@ func use_shrine() -> Dictionary:
 		var mx: float = hero_stats(hid)["max_hp"]
 		var cur := float(run.hp[hid])
 		run.hp[hid] = maxf(mx * 0.3, minf(mx, cur + mx * 0.35))
+	track("shrine")
 	_room_done()
 	run.last_reward = {"shrine": true}
 	save_game()
@@ -1141,8 +1175,15 @@ func roll_mats(kind: String) -> Dictionary:
 		out["gem"] = int(out.get("gem", 0)) + (1 + run.tier() / 2 if kind == "boss" else 1)
 	if run.in_abyss() and r.randf() < {"fight": 0.02, "elite": 0.06, "boss": 0.3, "treasure": 0.08}.get(kind, 0.02):
 		out["void"] = int(out.get("void", 0)) + 1
+	var mm := float(Defs.MISSION_MODS.get(String(run.mission.get("mod", "")), Defs.MISSION_MODS[""])["mats"])
+	var total := 0
 	for k in out.keys():
+		if mm != 1.0 and k != "void" and k != "gem":
+			out[k] = maxi(1, int(round(int(out[k]) * mm)))
 		run.mats[k] = int(run.mats.get(k, 0)) + int(out[k])
+		total += int(out[k])
+	if total > 0:
+		track("mats", total)
 	return out
 
 ## Weiter in die nächste Etage.
@@ -1150,6 +1191,8 @@ func go_deeper() -> void:
 	run.greed += 2 if run.in_abyss() else 1
 	run.depth += 1
 	track("floor", run.depth)
+	if run.element() != "none":
+		track("deep")
 	for hid in run.party:
 		if float(run.hp[hid]) > 0.0:
 			var mx: float = hero_stats(hid)["max_hp"]
@@ -1432,6 +1475,8 @@ func daily() -> Dictionary:
 		var kinds: Array = Defs.DAILY_POOL.keys()
 		if int(data["unlocked"]) < 1 or int(data["runs"]) < 1:
 			kinds.erase("contract")
+		if expedition_slots() <= 0:
+			kinds.erase("expedition")
 		var qs: Array = []
 		var scale := pow(3.5, maxi(0, int(data["unlocked"]) - 1))
 		while qs.size() < Defs.DAILY_COUNT and not kinds.is_empty():
@@ -1440,8 +1485,10 @@ func daily() -> Dictionary:
 			var goal := int(Defs.DAILY_POOL[k]["goal"])
 			if k == "gold":
 				goal = int(goal * scale)
+			# Schwere Aufgaben (Boss, Element-Tiefe, Auftrag) zahlen mehr
+			var hard := ["boss", "deep", "contract", "elite"].has(k)
 			qs.append({"k": k, "goal": goal, "prog": 0, "claimed": false,
-				"gold": floor(120.0 * scale), "souls": 2.0})
+				"gold": floor((180.0 if hard else 120.0) * scale), "souls": 4.0 if hard else 2.0})
 		d = {"day": today(), "quests": qs, "bonus": false}
 		data["daily"] = d
 	return d
@@ -1484,8 +1531,8 @@ func claim_daily_bonus() -> bool:
 	if not daily_bonus_ready():
 		return false
 	daily()["bonus"] = true
-	data["souls"] = float(data["souls"]) + 10.0
-	for it in ["potion", "bomb"]:
+	data["souls"] = float(data["souls"]) + 25.0
+	for it in ["potion", "potion", "bomb"]:
 		data["consumables"][it] = mini(item_cap(), item_count(it) + 1)
 	save_game()
 	return true
@@ -1513,9 +1560,14 @@ func mission_board() -> Array:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash("missions" + str(mission_period()))
 	var top := mini(int(data.get("max_tier", 0)) + 1, Defs.TIERS.size() - 1)
+	var mods: Array = Defs.MISSION_MODS.keys()
 	for k in Defs.MISSION_COUNT:
 		var dg := r.randi_range(0, unlocked - 1)
 		var el: String = Defs.ELEMENT_ORDER[r.randi_range(0, Defs.ELEMENT_ORDER.size() - 1)]
+		# Jeder vierte Auftrag ohne Element, die Hälfte mit besonderer Auftragsart
+		if k % 4 == 3:
+			el = "none"
+		var mod: String = "" if r.randf() < 0.45 else String(mods[r.randi_range(1, mods.size() - 1)])
 		var t := r.randi_range(0, top)
 		var full := int(Defs.DUNGEONS[dg]["floors"])
 		var fl: int = [3, 5, 7, full][r.randi_range(0, 3)]
@@ -1523,14 +1575,16 @@ func mission_board() -> Array:
 		if data.get("missions_done", []).has(id):
 			continue
 		var sz := r.randi_range(0, 2)
-		out.append(_mission(dg, el, t, mini(fl, full), false, id, sz))
+		var ms := _mission(dg, el, t, mini(fl, full), false, id, sz, mod)
+		out.append(ms)
 	return out
 
-func _mission(dg: int, el: String, t: int, fl: int, story: bool, id: String, size_i := 1) -> Dictionary:
-	var tr_mult := float(Defs.tier(t)["reward"]) * float(Defs.element(el)["gold"])
+func _mission(dg: int, el: String, t: int, fl: int, story: bool, id: String, size_i := 1, mod := "") -> Dictionary:
+	var md: Dictionary = Defs.MISSION_MODS.get(mod, Defs.MISSION_MODS[""])
+	var tr_mult := float(Defs.tier(t)["reward"]) * float(Defs.element(el)["gold"]) * float(md["gold"])
 	var gold: float = floor(Defs.floor_gold(dg, fl) * fl * 0.8 * tr_mult)
-	var souls: float = ceil(fl * 0.4 * float(Defs.tier(t)["reward"])) + (0.0 if story else 2.0)
-	return {"id": id, "dungeon": dg, "element": el, "tier": t, "floors": fl, "story": story,
+	var souls: float = ceil((fl * 0.4 * float(Defs.tier(t)["reward"]) + (0.0 if story else 2.0)) * float(md["souls"]))
+	return {"id": id, "dungeon": dg, "element": el, "tier": t, "floors": fl, "story": story, "mod": mod,
 		"size": size_i, "rooms": FloorMap.rooms_for(size_i),
 		"gold": gold, "souls": souls, "min_heroes": clampi(t + (1 if fl >= 7 else 0), 1, 4),
 		"power": recommended_power(dg, el, t, fl)}

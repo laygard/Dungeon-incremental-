@@ -56,7 +56,13 @@ func _initialize() -> void:
 	G.data["seals"] = bk["seals"]
 	G.data["pact"] = bk["pact"]
 	await _shot(main, "02_dungeons", "dungeons")
-	await _shot(main, "02b_contract", "dungeons", {"sel": 4})
+	var msel := 4
+	var mb: Array = G.mission_board()
+	for mi in mb.size():
+		if String(mb[mi].get("mod", "")) != "":
+			msel = mi + 1
+			break
+	await _shot(main, "02b_contract", "dungeons", {"sel": msel})
 	var dq: Dictionary = G.daily()
 	G.track(dq["quests"][0]["k"], 9999)
 	dq["quests"][1]["prog"] = int(dq["quests"][1]["goal"]) / 2
@@ -74,6 +80,8 @@ func _initialize() -> void:
 		hw["xp"] = 383.0
 	await _shot(main, "12_forge", "forge")
 	await _shot(main, "12b_forge_info", "forge", {"info": "Verbessert auf +2!"})
+	G.add_weapon({"type": "daggers", "rarity": 2, "level": 12, "plus": 0, "xp": 0.0})
+	await _shot(main, "12c_forge_store", "forge", {"tab": "store"})
 	await _shot(main, "13_store", "store")
 	await _shot(main, "14_merchant", "merchant")
 	# Heldenaufträge: ein paar angeworbene Helden, dann eine heroische Enthüllung

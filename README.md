@@ -14,7 +14,7 @@ Das vollständige Spielkonzept steht in [`KONZEPT.md`](KONZEPT.md).
 | **Helden & Prestige** | **Krämerladen** | **Kampf (manuell)** |
 | ![](docs/screenshots/03_heroes.png) | ![](docs/screenshots/13_store.png) | ![](docs/screenshots/06_combat_hit.png) |
 
-## Was der Prototyp kann (v0.13)
+## Was der Prototyp kann (v0.14)
 
 - **Auftragsbrett der Abenteurergilde:** Zettel an der Wand. Hauptaufträge führen durch ganze Dungeons, Gildenaufträge (alle 6 h neu) bringen **Feuer, Eis oder Gift** und Schwierigkeitsgrade von Normal bis Verdammnis – mit Anforderungen, empfohlener Kampfkraft und Belohnung.
 - **Tagesaufgaben:** Jeden Tag drei neue Aufgaben am Gildenbrett (Gegner besiegen, Level erreichen, Würfelspiele gewinnen …) mit Belohnung und Tagesbonus.
@@ -35,6 +35,9 @@ Das vollständige Spielkonzept steht in [`KONZEPT.md`](KONZEPT.md).
 
   Wie Gold sind die Materialien erst sicher, wenn du die Gruft verlässt.
 - **Dungeon-Themen (ab v0.13.1):** Jede Gruft sieht nach ihrem Typ aus: Eis mit Reif, Eiszapfen und blauem Licht, Feuer mit glühenden Lavarissen und roten Flammen, Gift mit Schleimpfützen und grünem Licht, Kanalisation mit Wasserrinnen und Moos, Krypta mit Knochen. Das gilt für die Karte und für den Kampfraum.
+- **Element-Gegner (ab v0.14):** Eis-Dungeons haben Frostgeister, Eisgolems, Schneewölfe, Frosthexen und die Gletscherkönigin. In Feuer-Dungeons warten Glutteufel, Magmagolems, Höllenhunde, Flammenpriester und der Glutwurm. Gift-Dungeons bringen Giftspinnen, Sumpfkröten, Grubenvipern, Sumpfhexen und die Spinnenkönigin.
+- **Volleres Gildenbrett (ab v0.14):** 8 Gildenaufträge statt 4, dazu Auftragsarten: Kopfgeldjagd (viele Eliten), Schatzsuche (mehr Materialien), Säuberung (doppelte Seelen) und Rätselgruft (Ereignisse). Das Brett scrollt. Es gibt 6 statt 3 Tagesaufgaben aus 15 Sorten, und der Tagesbonus ist größer.
+- **Waffenfunde lohnen sich (ab v0.14):** Neue Waffen kommen mit einer Stufe nahe der eigenen besten Waffe dieser Art (ca. 80 %), und höhere Seltenheit zählt mehr. Lager und Beute zeigen, um wie viel Prozent ein Fund stärker ist als die angelegte Waffe.
 - **Gebäude-Evolution (ab v0.13):** Jedes Haus hat 5 Evolutionsstufen: Hütte, Haus, Ausgebaut, Prachtbau, Legendär. Mit jeder Stufe wächst es sichtbar (Sockel, Laternen, zweites Stockwerk, goldener First und Banner, goldener Schein). Ausgebaut wird im Gebäude selbst, oben in der Ausbau-Leiste.
 - **Ereignisräume (ab v0.12):** Blutaltar, Mondquelle, gefangener Wicht, goldener Götze, gefallener Abenteurer. Jedes Ereignis bietet eine Entscheidung mit Risiko und Lohn.
 - **Stadt mit Gebäuden:** Taverne, Schmiede, Krämerladen, Händler, Gildenhaus, Tempel und Schatzkammer lassen sich ausbauen.

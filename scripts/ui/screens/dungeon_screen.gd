@@ -9,6 +9,8 @@ var notes: Array = []
 var missions: Array = []
 var sel := 0
 var timer_lbl: Label
+var board_scroll: ScrollContainer
+var _down_scroll := 0
 
 func _init() -> void:
 	nav_tab = "dungeons"
@@ -31,10 +33,17 @@ func build() -> void:
 	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	h.add_child(frame)
+	# Viele Zettel: das Brett scrollt senkrecht
+	board_scroll = ScrollContainer.new()
+	board_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	frame.add_child(board_scroll)
 	board = Control.new()
 	board.clip_contents = true
+	board.mouse_filter = Control.MOUSE_FILTER_PASS
+	board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	board.draw.connect(_draw_board)
-	frame.add_child(board)
+	board_scroll.add_child(board)
+	board_scroll.resized.connect(_layout)
 	for i in missions.size():
 		var n := _note(i)
 		board.add_child(n)
@@ -43,11 +52,20 @@ func build() -> void:
 	timer_lbl = UIKit.label("", 16, Color("f4e4c1"))
 	board.add_child(timer_lbl)
 	var dp := UIKit.panel(UIKit.GOLD)
-	dp.custom_minimum_size = Vector2(0, 420) if UIKit.portrait() else Vector2(430, 0)
+	dp.custom_minimum_size = Vector2(0, maxf(560.0, UIKit.view_size().y * 0.44)) if UIKit.portrait() else Vector2(430, 0)
 	h.add_child(dp)
+	var dscroll := ScrollContainer.new()
+	dscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	dp.add_child(dscroll)
 	detail = UIKit.vbox(8)
-	dp.add_child(detail)
+	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dscroll.add_child(detail)
+	# Mindesthöhe = sichtbare Höhe, damit Abstandhalter den Knopf nach unten schieben
+	dscroll.resized.connect(func(): detail.custom_minimum_size.y = dscroll.size.y)
 	_show_detail()
+	var sv := int(params.get("bscroll", 0))
+	if sv > 0:
+		_restore_board.call_deferred(sv)
 	Tutorial.offer(self, [{"id": "board", "target": frame}, {"id": "daily", "target": notes[0]}, {"id": "dungeon", "target": dp}])
 
 func _process(_d: float) -> void:
@@ -60,17 +78,26 @@ func _process(_d: float) -> void:
 		var left := int(Game.mission_time_left())
 		timer_lbl.text = tr("MS_REFRESH") % ["%d:%02d" % [left / 3600, (left % 3600) / 60]]
 
+func _restore_board(v: int) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	board_scroll.scroll_vertical = v
+
 func _layout() -> void:
 	var cols := 3
 	var cw := board.size.x / cols
 	var rh := 172.0
+	var need := 22.0 + ceilf(notes.size() / float(cols)) * rh + 44.0
+	var hgt := maxf(need, board_scroll.size.y)
+	if absf(board.custom_minimum_size.y - hgt) > 0.5:
+		board.custom_minimum_size.y = hgt
 	for i in notes.size():
 		var n: Control = notes[i]
 		var c := i % cols
 		var r := i / cols
 		n.position = Vector2(c * cw + (cw - n.size.x) / 2.0, 22 + r * rh + (8 if c % 2 else 0))
 		n.pivot_offset = Vector2(n.size.x / 2.0, 6)
-	timer_lbl.position = Vector2(14, board.size.y - 30)
+	timer_lbl.position = Vector2(14, hgt - 30)
 	timer_lbl.size = Vector2(board.size.x - 28, 24)
 	timer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	board.queue_redraw()
@@ -88,7 +115,7 @@ func _draw_board() -> void:
 
 func _title(m: Dictionary) -> String:
 	var dn := tr(Defs.DUNGEONS[int(m["dungeon"])]["name"])
-	if m["story"]:
+	if m["story"] or m["element"] == "none":
 		return dn
 	return tr(Defs.element(m["element"])["name"]) + ": " + dn
 
@@ -123,7 +150,9 @@ func _note(i: int) -> Control:
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(v)
 	var ink := Color("3e281c")
-	var kind := UIKit.label(tr("MS_STORY") if story else tr("MS_CONTRACT"), 16, Color("b13e53") if story else Color("566c86"))
+	var mod := String(m.get("mod", ""))
+	var ktxt := tr("MS_STORY") if story else (tr("MS_CONTRACT") if mod == "" else tr("MOD_" + mod.to_upper()).to_upper())
+	var kind := UIKit.label(ktxt, 16, Color("b13e53") if story else (Color("566c86") if mod == "" else Color("8a5a3c")))
 	v.add_child(kind)
 	var t := UIKit.label(_title(m), 18, ink)
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -161,10 +190,18 @@ func _note(i: int) -> Control:
 		b.scale = Vector2(1.06, 1.06)
 		b.z_index = 5
 	_no_outline(b)
-	b.pressed.connect(func(): _select(i))
+	_tap(b, i)
 	return b
 
 ## Tinte auf Papier: ohne den dunklen Umriss des Standard-Themes
+## Antippen wählt aus, Wischen scrollt das Brett (ohne versehentliche Auswahl).
+func _tap(b: Button, i: int) -> void:
+	b.mouse_filter = Control.MOUSE_FILTER_PASS
+	b.button_down.connect(func(): _down_scroll = board_scroll.scroll_vertical)
+	b.pressed.connect(func():
+		if absi(board_scroll.scroll_vertical - _down_scroll) <= 6:
+			_select(i))
+
 func _no_outline(n: Node) -> void:
 	for c in n.get_children():
 		if c is Label:
@@ -231,7 +268,7 @@ func _daily_note(i: int) -> Control:
 		b.scale = Vector2(1.06, 1.06)
 		b.z_index = 5
 	_no_outline(b)
-	b.pressed.connect(func(): _select(i))
+	_tap(b, i)
 	return b
 
 func _show_daily() -> void:
@@ -259,7 +296,7 @@ func _show_daily() -> void:
 			var idx: int = i
 			var cb := UIKit.accent_button(tr("DQ_CLAIM"), func():
 				Game.claim_daily(idx)
-				go("dungeons", {"sel": sel}), UIKit.GOLD, 17, 54)
+				go("dungeons", {"sel": sel, "bscroll": board_scroll.scroll_vertical}), UIKit.GOLD, 17, 54)
 			cb.custom_minimum_size.x = 120
 			h.add_child(cb)
 	var sp := Control.new()
@@ -267,7 +304,7 @@ func _show_daily() -> void:
 	detail.add_child(sp)
 	var bonus := UIKit.accent_button(tr("DQ_BONUS"), func():
 		Game.claim_daily_bonus()
-		go("dungeons", {"sel": sel}), UIKit.RED, 18, 60)
+		go("dungeons", {"sel": sel, "bscroll": board_scroll.scroll_vertical}), UIKit.RED, 18, 60)
 	bonus.disabled = not Game.daily_bonus_ready()
 	if d["bonus"]:
 		bonus.text = tr("DQ_BONUS_DONE")
@@ -320,9 +357,19 @@ func _show_detail() -> void:
 	detail.add_child(UIKit.title(_title(m), el["accent"] if not m["story"] else dg["accent"], 28))
 	var desc := tr(dg["desc"]) if m["story"] else tr(el["desc"])
 	detail.add_child(UIKit.label(desc, 17, UIKit.GREY))
+	var mod := String(m.get("mod", ""))
+	if mod != "":
+		var mh := UIKit.hbox(8)
+		mh.alignment = BoxContainer.ALIGNMENT_CENTER
+		mh.add_child(Chrome.icon(Defs.MISSION_MOD_ICON[mod], 30))
+		var ml := UIKit.label(tr("MOD_" + mod.to_upper()) + ": " + tr("MOD_" + mod.to_upper() + "_D"), 16, UIKit.ORANGE)
+		ml.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mh.add_child(ml)
+		detail.add_child(mh)
 	# Werte als Zeilen
 	var grid := GridContainer.new()
 	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 14)
 	grid.add_theme_constant_override("v_separation", 4)
 	detail.add_child(grid)
@@ -338,7 +385,9 @@ func _show_detail() -> void:
 	]
 	for r in rows:
 		grid.add_child(UIKit.label(r[0], 17, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT))
-		grid.add_child(UIKit.label(r[1], 18, r[2], HORIZONTAL_ALIGNMENT_LEFT))
+		var vl := UIKit.label(r[1], 18, r[2], HORIZONTAL_ALIGNMENT_LEFT)
+		vl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(vl)
 	detail.add_child(_mat_info(m))
 	if float(Defs.element(m["element"])["gold"]) > 1.0 or int(m["tier"]) > 0:
 		detail.add_child(UIKit.label(tr("MS_LOOT_BONUS") % [int(round((float(Defs.tier(int(m["tier"]))["reward"]) * float(el["gold"]) - 1.0) * 100.0))], 16, UIKit.GOLD))

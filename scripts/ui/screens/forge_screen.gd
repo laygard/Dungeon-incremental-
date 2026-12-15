@@ -135,6 +135,13 @@ func _page_store(spare: Array) -> Control:
 		tv.add_child(nm)
 		var sub := "Lv %d%s  ·  ×%s" % [int(w["level"]), ("  +%d" % int(w["plus"])) if int(w["plus"]) > 0 else "", Fmt._dec(Defs.weapon_mult(w), 2)]
 		tv.add_child(UIKit.label(sub, 14, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT))
+		# Vergleich mit der angelegten Waffe dieser Art
+		var gain := Game.weapon_gain(w)
+		if gain > 0.005:
+			var gl := UIKit.label(tr("W_BETTER") % int(round(gain * 100.0)), 14, UIKit.GREEN, HORIZONTAL_ALIGNMENT_LEFT)
+			gl.autowrap_mode = TextServer.AUTOWRAP_OFF
+			tv.add_child(gl)
+			c.add_theme_stylebox_override("panel", UIKit.box(Color(0.2, 0.6, 0.3, 0.16), UIKit.GREEN, 2, 0, 8))
 		grid.add_child(c)
 	return v
 
