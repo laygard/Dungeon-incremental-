@@ -39,7 +39,7 @@ var _glow_layer: Control
 var _shots: Array = []                # Geschosse im Auto-Kampf: {a, b, t, col}
 var _space := 0.0                     # Abstand der Helden in der Reihe (0 = GAP)
 var transposed := false               # Hochformat: Karte gedreht (Spalten ↔ Zeilen)
-const RANGED := {"mage": Color("ef7d57"), "ranger": Color("f4f4f4"), "necro": Color("a7f070"), "bard": Color("73eff7"), "cleric": Color("ffcd75"), "gambler": Color("ffcd75"), "cultist": Color("b13e53"), "plague": Color("a7f070"), "boss_crown": Color("b13e53"), "witch_ice": Color("73eff7"), "pyro": Color("ef7d57"), "witch_bog": Color("a7f070"), "choir": Color("73eff7"), "alchemist": Color("a7f070"), "foreman": Color("ef7d57"), "banker": Color("ffcd75"), "witch_mirror": Color("c9a0ef"), "lasher": Color("b13e53"), "hunter": Color("c2c3c7"), "shaman": Color("73eff7"), "druid": Color("a7f070")}
+const RANGED := {"shaman_sewer": Color("a7f070"), "monk_censer": Color("ef7d57"), "prism": Color("73eff7"), "spitter": Color("a7f070"), "wraith_crypt": Color("c2c3c7"), "mage": Color("ef7d57"), "ranger": Color("f4f4f4"), "necro": Color("a7f070"), "bard": Color("73eff7"), "cleric": Color("ffcd75"), "gambler": Color("ffcd75"), "cultist": Color("b13e53"), "plague": Color("a7f070"), "boss_crown": Color("b13e53"), "witch_ice": Color("73eff7"), "pyro": Color("ef7d57"), "witch_bog": Color("a7f070"), "choir": Color("73eff7"), "alchemist": Color("a7f070"), "foreman": Color("ef7d57"), "banker": Color("ffcd75"), "witch_mirror": Color("c9a0ef"), "lasher": Color("b13e53"), "hunter": Color("c2c3c7"), "shaman": Color("73eff7"), "druid": Color("a7f070")}
 
 func setup(map: Dictionary, acc: Color, enemy_shape: String, boss_shape: String) -> void:
 	m = map
@@ -139,7 +139,7 @@ var _btw := {}                         # Figure -> laufender Positions-Tween
 func layout_battle(animated := false) -> void:
 	for u in battle.keys():
 		var f: Figure = battle[u]
-		f.z_index = int(battle_pos(u).y + f.size.y)
+		f.z_index = _zy(battle_pos(u).y + f.size.y)
 		if u.is_hero:
 			f.flip = false
 		if _btw.has(f) and is_instance_valid(_btw[f]):
@@ -200,7 +200,7 @@ func _pop(f: Control, text: String, col: Color, fs: int) -> void:
 	l.add_theme_color_override("font_color", col)
 	l.add_theme_constant_override("outline_size", 8)
 	l.add_theme_color_override("font_outline_color", Color("1a1c2c"))
-	l.z_index = 4000
+	l.z_index = 900
 	add_child(l)
 	l.position = f.position + Vector2(f.size.x / 2.0 - 16 + randf_range(-10, 10), -14)
 	var tw := l.create_tween()
@@ -484,7 +484,12 @@ func _update_figs() -> void:
 		if absf(np.x - f.position.x) > 0.5:
 			f.flip = np.x < f.position.x
 		f.position = np
-		f.z_index = int(p.y)
+		f.z_index = _zy(p.y)
+
+## Tiefensortierung der Figuren in einem kleinen z-Bereich (0..600), damit Fenster
+## über der Karte (Ereignisse, Auswahl, Dialoge) immer darüber liegen.
+func _zy(y: float) -> int:
+	return clampi(int(y / 4.0), 0, 600)
 
 func _point_back(dist: float) -> Vector2:
 	var i := _trail.size() - 1
@@ -651,7 +656,7 @@ func reveal(i: int) -> void:
 	l.add_theme_color_override("font_color", _reveal_color(t).lightened(0.3))
 	l.add_theme_constant_override("outline_size", 10)
 	l.add_theme_color_override("font_outline_color", Color("1a1c2c"))
-	l.z_index = 4000
+	l.z_index = 900
 	add_child(l)
 	l.reset_size()
 	var c := room_center(i)
@@ -670,7 +675,7 @@ class GlowLayer extends Control:
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		material = FX.add_material()
-		z_index = 3000
+		z_index = 800
 	func _draw() -> void:
 		map.draw_glow(self)
 

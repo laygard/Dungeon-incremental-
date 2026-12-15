@@ -14,7 +14,23 @@ Das vollständige Spielkonzept steht in [`KONZEPT.md`](KONZEPT.md).
 | **Helden & Prestige** | **Krämerladen** | **Kampf (manuell)** |
 | ![](docs/screenshots/03_heroes.png) | ![](docs/screenshots/13_store.png) | ![](docs/screenshots/06_combat_hit.png) |
 
-## Was der Prototyp kann (v0.18)
+## Was der Prototyp kann (v0.19)
+
+- **14 neue Gegner, zwei je Dungeon, mit neuen Fähigkeiten:**
+  - Betäuben: Ein Held setzt einen Zug aus.
+  - Lebenssaugen: Der Gegner heilt sich um den Schaden, den er anrichtet.
+  - Rasen: Der Angriff des Gegners steigt.
+  - Explodieren beim Tod: trifft alle Helden.
+
+  Die Gegner sind:
+  - Krypta: Pestbeule, Grabgeist
+  - Kanal: Kanalechse, Rattenschamane
+  - Kathedrale: Wasserspeier, Weihrauchmönch
+  - Minen: Pulverkobold, Stollenfledermaus
+  - Schwarzmarkt: Türsteher, Kredithai
+  - Spiegel: Echo, Prismenfee
+  - Gierschlund: Schlundhund, Gallespucker
+- **Fehler behoben:** Helden und Lichter der Karte erschienen über Ereignis-Fenstern und Auswahl-Menüs.
 
 - **Einfacher manueller Kampf:** Eine Fähigkeit antippen genügt. Das Ziel wird automatisch gewählt, und danach ist der nächste Held dran. Wer will, tippt vorher einen Gegner an und legt so das Ziel fest. Jede Fähigkeit zeigt ihre Wirkung direkt auf dem Knopf, z. B. „12 Schaden · alle Gegner“, „heilt 8“ oder „bereit in 2 Runden“. Ist keine Aktion mehr möglich, sind die Gegner automatisch dran. Mit „Auto-Zug“ spielt die KI den Rest des Zugs. „Nach vorne“ erscheint nur, wenn ein Nahkämpfer hinten steht.
 - **Räume in vielen Formen und Größen:** Es gibt Oval, Achteck, Kreuz, L-Form, T-Form, abgerundete Räume und Rechtecke, in klein, mittel und groß. Alle Räume sind deutlich größer, die Gänge dazwischen länger; die Kamera folgt der Gruppe über die große Karte. Kampf- und Bossräume dehnen sich zusätzlich in freie Nachbarfelder aus, damit die Figuren nicht gedrängt stehen; der Bossraum ist dabei am größten.

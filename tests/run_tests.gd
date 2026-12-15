@@ -49,6 +49,7 @@ func _initialize() -> void:
 	_test_new_dungeons()
 	_test_paths_auto()
 	_test_new_classes()
+	_test_new_enemies()
 	_test_board()
 	_test_weapon_drops()
 	_test_transfer()
@@ -1230,3 +1231,62 @@ func _test_transfer() -> void:
 	check(G.equip_weapon(hid, old, false), "Zurückwechseln ohne Übertragen")
 	check(int(old["plus"]) == 2, "Plus bleibt beim einfachen Wechsel")
 	check(not G.can_transfer(old, {"plus": 5}), "Kein Übertragen auf eine bessere Verbesserung")
+
+
+func _test_new_enemies() -> void:
+	var ids := ["plague_zombie", "wraith", "sewer_croc", "sewer_shaman", "gargoyle", "censer_monk", "powder_kobold",
+		"tunnel_bat", "bouncer", "loan_shark", "prism_sprite", "echo", "gut_hound", "bile_spitter"]
+	var all_ok := true
+	for id in ids:
+		var d: Dictionary = Defs.ENEMIES[id]
+		if not PixelSprites.SPRITES.has(String(d["shape"])) or TranslationServer.translate(String(d["name"])) == String(d["name"]):
+			all_ok = false
+			print("  fehlt: ", id)
+	check(all_ok, "14 neue Gegner mit Sprite und Namen")
+	var used := {}
+	for dg in Defs.DUNGEONS:
+		for id in (dg["front"] as Array) + (dg["back"] as Array):
+			used[id] = true
+	check(ids.all(func(x): return used.has(x)), "Neue Gegner tauchen in den Dungeons auf")
+	G.start_run(0)
+	G.run.depth = 3
+	# Betäubung: Held setzt einen Zug aus
+	var gg: Combat.Unit = G._make_enemy("gargoyle", 0)
+	gg.pattern = [["stun", 1]]
+	var hs: Array = G.build_heroes()
+	var c := Combat.new(hs, [gg], G.run.rng, 4, 100.0)
+	c.begin_enemy_phase()
+	c.enemy_act(0)
+	c.end_enemy_phase()
+	var stunned: Array = hs.filter(func(h): return h.st["stun"] > 0)
+	check(stunned.size() == 1 and c.can_use(stunned[0], stunned[0].abilities[0]) == "R_STUNNED", "Wasserspeier betäubt einen Helden")
+	# Lebenssaugen heilt den Gegner
+	var bat: Combat.Unit = G._make_enemy("tunnel_bat", 0)
+	bat.pattern = [["drain", 1.0]]
+	var c2 := Combat.new(G.build_heroes(), [bat], G.run.rng, 4, 100.0)
+	bat.hp = 1.0
+	c2.begin_enemy_phase()
+	c2.enemy_act(0)
+	check(bat.hp > 1.0, "Fledermaus heilt sich durch Saugen (%.0f)" % bat.hp)
+	# Rasen: Angriff steigt
+	var cr: Combat.Unit = G._make_enemy("sewer_croc", 0)
+	cr.pattern = [["enrage", 0.25]]
+	var c3 := Combat.new(G.build_heroes(), [cr], G.run.rng, 4, 100.0)
+	var a0 := cr.atk
+	c3.begin_enemy_phase()
+	c3.enemy_act(0)
+	check(absf(cr.atk - a0 * 1.25) < 0.01, "Kanalechse rast")
+	# Explosion beim Tod trifft alle Helden
+	var pk: Combat.Unit = G._make_enemy("powder_kobold", 0)
+	var hs4: Array = G.build_heroes()
+	var c4 := Combat.new(hs4, [pk], G.run.rng, 4, 100.0)
+	var before := 0.0
+	for h in hs4:
+		before += h.hp + h.block
+	c4.actor = hs4[0]
+	c4._damage(pk, pk.max_hp * 10.0)
+	var after := 0.0
+	for h in hs4:
+		after += h.hp + h.block
+	check(not pk.alive() and after < before, "Pulverkobold explodiert beim Tod")
+	G.run = null

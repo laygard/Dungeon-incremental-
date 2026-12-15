@@ -81,8 +81,10 @@ func build() -> void:
 		hint.position = Vector2(14, 8)
 		hint.size = Vector2(900, 24)
 		hint.autowrap_mode = TextServer.AUTOWRAP_OFF
+		hint.z_index = 1000
 		vp.add_child(hint)
 		# Schalter oben rechts: Auto-Erkunden, Auto-Kampf, Tempo
+		tog.z_index = 1000
 		vp.add_child(tog)
 		tog.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 		tog.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -207,6 +209,7 @@ func _show_choices() -> void:
 	map_view.set_choices(list)
 	_hint(tr("CHOOSE_HINT"), UIKit.GOLD)
 	choice_box = UIKit.panel(UIKit.GOLD, Color(0.05, 0.05, 0.09, 0.92), 12)
+	choice_box.z_index = 1000
 	vp_ref.add_child(choice_box)
 	var v := UIKit.vbox(8)
 	choice_box.add_child(v)
@@ -357,6 +360,7 @@ func _make_boss_bar() -> void:
 	if boss_unit == null:
 		return
 	boss_box = UIKit.vbox(2)
+	boss_box.z_index = 1000
 	vp_ref.add_child(boss_box)
 	boss_box.add_child(UIKit.title(tr(boss_unit.name_key), UIKit.RED, 34))
 	boss_bar = UIKit.bar(boss_unit.hp, boss_unit.max_hp, UIKit.RED, 14)
@@ -516,6 +520,7 @@ func _use_item(id: String) -> void:
 func _pop_center(t: String, col: Color) -> void:
 	var l := UIKit.title(t, col, 40)
 	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.z_index = 1000
 	add_child(l)
 	l.position = Vector2(0, size.y * 0.35)
 	l.size = Vector2(size.x, 60)
@@ -538,6 +543,7 @@ func _show_event() -> void:
 	shade.color = Color(0, 0, 0, 0.0)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	shade.z_index = 1000
 	add_child(shade)
 	var cc := CenterContainer.new()
 	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -597,6 +603,7 @@ func _flash() -> void:
 	c.color = Color(1, 1, 1, 0)
 	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.z_index = 1000
 	add_child(c)
 	var tw := c.create_tween()
 	tw.tween_property(c, "color:a", 0.8, 0.12)
@@ -609,6 +616,7 @@ func _show_toast(rw: Dictionary) -> void:
 	toast.add_child(v)
 	RewardBox.fill(v, rw, "ROOM_DONE", 20)
 	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast.z_index = 1000
 	add_child(toast)
 	var tw_ := minf(480.0, size.x - 40.0)
 	toast.custom_minimum_size = Vector2(tw_, 0)

@@ -31,6 +31,7 @@ class Unit:
 	var flee_at := 0          # flieht in dieser Runde mit seiner Beute (0 = nie)
 	var robbed := 0.0         # von Dieben geklautes Gold (zurück, wenn man sie besiegt)
 	var fled := false
+	var explode := 0.0        # explodiert beim Tod: Schaden (× Angriff) an allen Helden
 	var reflect := 0.0        # Anteil des erlittenen Schadens, der auf den Angreifer zurückfällt
 	var start_block := 0.0    # Heldenpfad: Schild zu Kampfbeginn (Anteil der max. LP)
 	var lifesteal := 0.0      # Heldenpfad: heilt sich um diesen Anteil des Schadens
@@ -456,6 +457,15 @@ func _check_death(t: Unit) -> void:
 	t.clear_status()
 	t.block = 0.0
 	_ev("death", t)
+	if not t.is_hero and t.explode > 0.0:
+		var boom := t.atk * t.explode
+		t.explode = 0.0
+		_ev("text", t, 0.0, "TXT_EXPLODE")
+		var was := actor
+		actor = t
+		for h in living(heroes):
+			_damage(h, boom)
+		actor = was
 	if not t.is_hero:
 		_stat(actor.id if actor != null and actor.is_hero else "_fx", "kills", 1.0)
 		var g := steal_base * t.loot + t.robbed
@@ -625,6 +635,24 @@ func _do_intent(e: Unit) -> void:
 			e.atk *= 1.0 + v
 			_ev("text", e, 0.0, "TXT_DEVOUR")
 			_heal(e, e.max_hp * 0.08)
+		"stun":
+			var t6 := _pick_hero_target(e)
+			if t6:
+				t6.st["stun"] = maxi(t6.st["stun"], 1)
+				_ev("status", t6, 0.0, "ST_STUN")
+		"drain":
+			# saugt Leben: trifft und heilt sich um den angerichteten Schaden
+			var t7 := _pick_hero_target(e)
+			if t7:
+				var before := t7.hp + t7.block
+				_damage(t7, e.atk * v * weak_mult)
+				_on_hit(e, t7)
+				var got := maxf(0.0, before - (t7.hp + t7.block))
+				if got > 0.0:
+					_heal(e, got)
+		"enrage":
+			e.atk *= 1.0 + v
+			_ev("text", e, 0.0, "TXT_ENRAGE")
 		"vuln":
 			var t5 := _pick_hero_target(e)
 			if t5:
@@ -650,7 +678,7 @@ func intent_value(e: Unit) -> float:
 	var v: float = float(e.intent[1])
 	var weak_mult := 0.7 if e.st["weak"] > 0 else 1.0
 	match kind:
-		"attack", "attack_all":
+		"attack", "attack_all", "drain":
 			return ceilf(e.atk * v * weak_mult)
 		"block", "guard_all", "heal_allies", "burn", "burn_all", "poison", "poison_all":
 			return ceilf(e.atk * v)

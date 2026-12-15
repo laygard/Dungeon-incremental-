@@ -46,7 +46,7 @@ static func mark(id: String) -> void:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	z_index = 200
+	z_index = 1500
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_show()

@@ -53,6 +53,7 @@ func _ready() -> void:
 	dialog_layer = Control.new()
 	dialog_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dialog_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dialog_layer.z_index = 2000
 	add_child(dialog_layer)
 	go("hub")
 	if not Game.data.get("intro_seen", false):
