@@ -61,7 +61,7 @@ func _page_party() -> Control:
 		if i < party.size():
 			var hid: String = party[i]
 			var h := Defs.hero_def(hid)
-			row.add_child(HeroArt.make(Defs.CLASSES[h["class"]]["shape"], h["accent"], 56))
+			row.add_child(HeroArt.hero(hid, 56))
 			var tv := UIKit.vbox(0)
 			tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			row.add_child(tv)
@@ -143,7 +143,7 @@ func _roster_card(h: Dictionary) -> Control:
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var v := UIKit.vbox(4)
 	p.add_child(v)
-	var f := HeroArt.make(Defs.CLASSES[h["class"]]["shape"], h["accent"], 72)
+	var f := HeroArt.hero(hid, 72)
 	v.add_child(f)
 	v.add_child(UIKit.label(tr(h["name"]), 20, h["accent"]))
 	v.add_child(UIKit.label(tr(Defs.CLASSES[h["class"]]["name"]) + " · " + tr("LV") + " " + str(Game.hero_level(hid)), 16, UIKit.GREY))

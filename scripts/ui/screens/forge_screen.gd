@@ -138,7 +138,7 @@ func _page_store(spare: Array) -> Control:
 		h.offset_top = 6
 		h.offset_bottom = -6
 		c.add_child(h)
-		h.add_child(Chrome.icon("w_" + String(w["type"]), 36))
+		h.add_child(Chrome.weapon_icon(w, 36))
 		var tv := UIKit.vbox(0)
 		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(tv)
@@ -184,7 +184,7 @@ func _equip_dialog(w: Dictionary) -> void:
 	var head := UIKit.hbox(10)
 	head.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(head)
-	head.add_child(Chrome.icon("w_" + String(w["type"]), 44))
+	head.add_child(Chrome.weapon_icon(w, 44))
 	head.add_child(UIKit.label(Game.weapon_name(w) + "   ×" + Fmt._dec(Defs.weapon_mult(w), 2), 20, rc))
 	var heroes: Array = Game.heroes_for_type(String(w["type"]))
 	if heroes.is_empty():
@@ -247,7 +247,7 @@ func _merge_row(g: Dictionary) -> Control:
 	p.add_theme_stylebox_override("panel", UIKit.box(Color(0, 0, 0, 0.25), Color(1, 1, 1, 0.06), 1, 0, 8))
 	var h := UIKit.hbox(10)
 	p.add_child(h)
-	h.add_child(Chrome.icon("w_" + String(g["type"]), 40))
+	h.add_child(Chrome.weapon_icon({"type": g["type"], "rarity": g["rarity"] + 1}, 40))
 	var v := UIKit.vbox(0)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(v)
@@ -283,7 +283,7 @@ func _weapon_card(hid: String, in_party: bool) -> Control:
 	v.add_child(hb)
 	var frame := PanelContainer.new()
 	frame.add_theme_stylebox_override("panel", UIKit.box(Color(rc.r, rc.g, rc.b, 0.18), rc, 2, 0, 4))
-	frame.add_child(Chrome.icon("w_" + String(cls["weapon"]), 48))
+	frame.add_child(Chrome.weapon_icon(w, 48))
 	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hb.add_child(frame)
 	var tv := UIKit.vbox(0)

@@ -28,6 +28,7 @@ const LAYOUT := {
 var selected := ""
 var hero_shape := "warrior"
 var hero_accent := Color("b13e53")
+var hero_evo := 0
 var container: SubViewportContainer
 var scene: TownScene
 var overlay: Control
@@ -315,7 +316,7 @@ class TownScene extends Node2D:
 		var sh := sin(t * 2.0)
 		draw_rect(Rect2(c + Vector2(-2 + sh, -1), Vector2(2, 1)), Color("73eff7"))
 		# Anführer der Party steht am Brunnen
-		var tex := Figure.texture_for(map.hero_shape, map.hero_accent)
+		var tex := Figure.texture_for(map.hero_shape, map.hero_accent, false, map.hero_evo, HeroArt.EVO_COLS[map.hero_evo])
 		var hp := iso(CENTER + Vector2(1.2, 0.6))
 		var bob := -1.0 if fmod(t, 1.0) < 0.5 else 0.0
 		draw_rect(Rect2(hp + Vector2(-5, -1), Vector2(10, 2)), Color(0, 0, 0, 0.4))

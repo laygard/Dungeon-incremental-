@@ -50,6 +50,43 @@ func _initialize() -> void:
 	_save("24_mats")
 	for c in main.dialog_layer.get_children():
 		c.queue_free()
+	# Evolutionsstufen: Helden (Rekrut → Legende) und Waffen (Seltenheit, +5)
+	var gal := ColorRect.new()
+	gal.color = Color("1a1c2c")
+	gal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	main.dialog_layer.add_child(gal)
+	var gv := VBoxContainer.new()
+	gv.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	gv.alignment = BoxContainer.ALIGNMENT_CENTER
+	gal.add_child(gv)
+	var HA = load("res://scripts/ui/hero_art.gd")
+	var CH = load("res://scripts/ui/chrome.gd")
+	for hcls in [["warrior", Color(0.75, 0.2, 0.2)], ["mage", Color(0.4, 0.5, 0.95)], ["rogue", Color(0.55, 0.8, 0.35)]]:
+		var hr := HBoxContainer.new()
+		hr.alignment = BoxContainer.ALIGNMENT_CENTER
+		gv.add_child(hr)
+		for e in 5:
+			var cell := VBoxContainer.new()
+			hr.add_child(cell)
+			var f = HA.make(hcls[0], hcls[1], 128)
+			f.evo = e
+			f.evo_col = HA.EVO_COLS[e]
+			cell.add_child(f)
+			var lb := Label.new()
+			lb.text = TranslationServer.translate("EVO_%d" % e)
+			lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			cell.add_child(lb)
+	for wt in ["sword", "staff", "daggers"]:
+		var wr := HBoxContainer.new()
+		wr.alignment = BoxContainer.ALIGNMENT_CENTER
+		wr.add_theme_constant_override("separation", 30)
+		gv.add_child(wr)
+		for r in 5:
+			wr.add_child(CH.weapon_icon({"type": wt, "rarity": mini(r, 4), "plus": 5 if r == 4 else 0}, 96))
+	await _frames(30)
+	_save("25_evolution")
+	gal.queue_free()
+	await _frames(2)
 	# Pakt mit Vorrax: Schuld 1 getilgt, schon Segen gekauft
 	var bk := {"tier": G.data["debt_tier"], "paid": G.data["pact_paid"], "seals": G.data["seals"], "pact": G.data["pact"].duplicate()}
 	G.data["debt_tier"] = 2

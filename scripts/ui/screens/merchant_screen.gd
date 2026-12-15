@@ -42,7 +42,7 @@ func _offer_card(i: int, o: Dictionary) -> Control:
 	p.custom_minimum_size = Vector2(318 if UIKit.portrait() else 360, 0)
 	var v := UIKit.vbox(6)
 	p.add_child(v)
-	var ic := Chrome.icon("w_" + String(w["type"]), 80)
+	var ic := Chrome.weapon_icon(w, 80)
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(ic)
 	v.add_child(UIKit.label(Game.weapon_name(w), 18, rc))

@@ -124,6 +124,15 @@ static func show_mats(main) -> void:
 	v.add_child(UIKit.button(TranslationServer.translate("OK"), func(): shade.queue_free(), 18, 54))
 	main.pop_in(shade, p)
 
+## Waffensymbol mit Evolution (Umriss in Seltenheitsfarbe, Funkeln, Doppelumriss).
+static func weapon_icon(w: Dictionary, size: float) -> TextureRect:
+	var t := icon("w_" + String(w.get("type", "sword")), size)
+	var r := clampi(int(w.get("rarity", 0)), 0, Defs.RARITY_COLORS.size() - 1)
+	var e := Game.weapon_evo(w)
+	if e > 0:
+		t.texture = Figure.texture_for("w_" + String(w.get("type", "sword")), Color("b13e53"), false, e, Defs.RARITY_COLORS[r])
+	return t
+
 static func top_bar(title_text: String, inset_top := 0.0) -> Control:
 	var bar := PanelContainer.new()
 	var sb := StyleBoxFlat.new()

@@ -18,6 +18,8 @@ var accent := Color("b13e53")
 var dead := false
 var flip := false          # true = schaut nach links (Gegner)
 var animate := true
+var evo := 0                 # Evolutionsstufe 0–4: Umriss, Krone, Aura (siehe _evolve)
+var evo_col := Color(0, 0, 0, 0)
 var flash := 0.0:
 	set(v):
 		flash = v
@@ -58,14 +60,14 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	var b := 1 if fmod(_t, 1.0) < 0.5 else 0
-	if b != _bob:
+	if b != _bob or evo >= 3:
 		_bob = b
 		queue_redraw()
 
 
 # --- Texturen ----------------------------------------------------------------------
-static func texture_for(shape: String, acc: Color, white := false) -> ImageTexture:
-	var key := "%s|%s|%s" % [shape, acc.to_html(), white]
+static func texture_for(shape: String, acc: Color, white := false, evo_i := 0, ecol := Color(0, 0, 0, 0)) -> ImageTexture:
+	var key := "%s|%s|%s|%d|%s" % [shape, acc.to_html(), white, evo_i, ecol.to_html()]
 	if _cache.has(key):
 		return _cache[key]
 	var rows: Array = PixelSprites.SPRITES.get(shape, PixelSprites.SPRITES["tomb"])
@@ -79,6 +81,8 @@ static func texture_for(shape: String, acc: Color, white := false) -> ImageTextu
 				continue
 			src.set_pixel(x, y, acc if ch == "a" else PAL.get(ch, Color.MAGENTA))
 	var img := _refine(src)
+	if evo_i > 0:
+		img = _evolve(img, evo_i, ecol, shape.begins_with("w_"))
 	if white:
 		for y in img.get_height():
 			for x in img.get_width():
@@ -137,6 +141,110 @@ static func _refine(src: Image) -> Image:
 				out.set_pixel(x, y, q.darkened(0.25))
 	return out
 
+## Evolution sichtbar machen (auf dem verfeinerten 32er-Bild):
+## 1 = farbiger Umriss · 2 = kräftiger Umriss + Glanz · 3 = + Krone (Figuren) bzw. Edelstein-
+## Funkeln (Waffen) · 4 = + zweiter, leuchtender Außenumriss.
+static func _evolve(img: Image, lvl: int, col: Color, weapon: bool) -> Image:
+	var m := img.get_width()
+	var out := img.duplicate()
+	var solid := func(x: int, y: int) -> bool:
+		return x >= 0 and y >= 0 and x < m and y < m and img.get_pixel(x, y).a > 0.0
+	# Glanz: Farben etwas satter/heller
+	if lvl >= 2:
+		for y in m:
+			for x in m:
+				var q := img.get_pixel(x, y)
+				if q.a > 0.0 and not q.is_equal_approx(PAL["k"]):
+					out.set_pixel(x, y, q.lightened(0.06 * (lvl - 1)))
+	# Umriss um die Silhouette
+	var oc := col if lvl >= 2 else Color(col, 0.75)
+	for y in m:
+		for x in m:
+			if solid.call(x, y):
+				continue
+			if solid.call(x + 1, y) or solid.call(x - 1, y) or solid.call(x, y + 1) or solid.call(x, y - 1):
+				out.set_pixel(x, y, oc)
+	if lvl >= 4:
+		var ring := out.duplicate()
+		var on := func(x: int, y: int) -> bool:
+			return x >= 0 and y >= 0 and x < m and y < m and out.get_pixel(x, y).a > 0.0
+		for y in m:
+			for x in m:
+				if out.get_pixel(x, y).a > 0.0:
+					continue
+				if on.call(x + 1, y) or on.call(x - 1, y) or on.call(x, y + 1) or on.call(x, y - 1):
+					ring.set_pixel(x, y, Color(col.lightened(0.4), 0.45))
+		out = ring
+	if lvl >= 3:
+		if weapon:
+			# Funkeln: zwei helle Sterne auf der Waffe
+			var spots := []
+			for y in m:
+				for x in m:
+					if img.get_pixel(x, y).a > 0.0 and not img.get_pixel(x, y).is_equal_approx(PAL["k"]):
+						spots.append(Vector2i(x, y))
+			if spots.size() > 4:
+				for k in [spots.size() / 4, spots.size() * 3 / 5]:
+					var sp: Vector2i = spots[k]
+					out.set_pixel(sp.x, sp.y, Color.WHITE)
+					for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+						var q: Vector2i = sp + d
+						if q.x >= 0 and q.y >= 0 and q.x < m and q.y < m:
+							out.set_pixel(q.x, q.y, col.lightened(0.5))
+		else:
+			# Krone über dem Kopf: Kopf = oberste Zeile im Bereich um den Körperschwerpunkt
+			# (nicht Stab- oder Waffenspitze am Rand)
+			var sx := 0
+			var sn := 0
+			for y in m:
+				for x in m:
+					if img.get_pixel(x, y).a > 0.0:
+						sx += x
+						sn += 1
+			var cmx := int(sx / maxi(1, sn))
+			var top := m
+			var cx := 0
+			var cnt := 0
+			for y in m:
+				for x in range(maxi(0, cmx - 6), mini(m, cmx + 7)):
+					if img.get_pixel(x, y).a > 0.0:
+						if y < top:
+							top = y
+							cx = 0
+							cnt = 0
+						if y == top:
+							cx += x
+							cnt += 1
+			if cnt > 0:
+				# Krone sitzt auf dem Kopf: Reif (2 Zeilen) + 3 bzw. 5 Zacken, Edelsteine
+				var mid := int(cx / cnt)
+				var gold := Color("ffcd75")
+				var dark := Color("b86f30")
+				var ink: Color = PAL["k"]
+				var w := 7 if lvl >= 4 else 6
+				var band := clampi(top + 1, 4, m - 4)
+				for x in range(mid - w, mid + w + 1):
+					if x < 0 or x >= m:
+						continue
+					out.set_pixel(x, band - 2, ink)
+					out.set_pixel(x, band - 1, gold)
+					out.set_pixel(x, band, dark)
+					out.set_pixel(x, band + 1, ink)
+				var prongs := [mid - w, mid, mid + w] if lvl < 4 else [mid - w, mid - w / 2, mid, mid + w / 2, mid + w]
+				for px in prongs:
+					for k in 3:
+						var yy: int = band - 2 - k
+						if px >= 0 and px < m and yy >= 0:
+							out.set_pixel(px, yy, gold if k < 2 else Color("fff4c8"))
+							if px + 1 < m and k < 2:
+								out.set_pixel(px + 1, yy, dark)
+				for gx in [mid - w / 2, mid + w / 2]:
+					if gx >= 0 and gx < m:
+						out.set_pixel(gx, band, Color("b13e53"))
+				if mid >= 0 and mid < m:
+					out.set_pixel(mid, band, Color("41a6f6"))
+	return out
+
 func _draw() -> void:
 	# Vergrößerung in halben Schritten (1, 1.5, 2 …), damit kleine Räume passen
 	var scale_i := maxf(1.0, floor(minf(size.x, size.y) / 16.0) / 2.0)
@@ -154,6 +262,19 @@ func _draw() -> void:
 		return
 	var bob := Vector2(0, -scale_i * 2 * _bob) if animate else Vector2.ZERO
 	var rect := Rect2(origin + bob, Vector2(px, px))
-	draw_texture_rect(texture_for(kind, accent), rect, false)
+	# Legendäre Aura hinter der Figur (pulsiert)
+	if evo >= 4:
+		var pulse := 0.5 + 0.5 * sin(_t * 3.0)
+		var c := rect.get_center()
+		for k in 3:
+			draw_circle(c, px * (0.42 + 0.1 * k), Color(evo_col, (0.12 - 0.035 * k) * (0.7 + 0.3 * pulse)))
+	draw_texture_rect(texture_for(kind, accent, false, evo, evo_col), rect, false)
 	if flash > 0.0:
 		draw_texture_rect(texture_for(kind, accent, true), rect, false, Color(1, 1, 1, flash))
+	# Funkeln um Champion/Legende
+	if evo >= 3 and animate:
+		for k in 3:
+			var ph := fmod(_t * 0.7 + k * 0.33, 1.0)
+			var sp := rect.position + Vector2(rect.size.x * (0.15 + 0.35 * k), rect.size.y * (0.9 - ph * 0.8))
+			var a := sin(ph * PI)
+			draw_rect(Rect2(sp, Vector2(scale_i * 2, scale_i * 2)), Color(evo_col.lightened(0.3), a * 0.8))

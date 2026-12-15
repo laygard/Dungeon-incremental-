@@ -81,6 +81,9 @@ func set_element(el: String) -> void:
 
 func add_hero(hid: String, shape: String, acc: Color) -> void:
 	var f := HeroArt.make(shape, acc, 64)
+	if Game.data["heroes"].has(hid):
+		f.evo = Game.hero_evo(hid)
+		f.evo_col = HeroArt.EVO_COLS[f.evo]
 	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	f.size = Vector2(64, 64)
 	add_child(f)

@@ -124,6 +124,26 @@ func reset_game() -> void:
 func hero(hid: String) -> Dictionary:
 	return data["heroes"][hid]
 
+## Evolutionsstufe eines Helden (fürs Bild): 0 Rekrut · 1 Veteran (Lv 10) · 2 Elite (1 Stern)
+## · 3 Champion (2 Sterne) · 4 Legende (4 Sterne).
+func hero_evo(hid: String) -> int:
+	if not data["heroes"].has(hid):
+		return 0
+	var st := int(hero(hid).get("stars", 0))
+	if st >= 4:
+		return 4
+	if st >= 2:
+		return 3
+	if st >= 1:
+		return 2
+	return 1 if hero_level(hid) >= 10 else 0
+
+## Evolutionsstufe einer Waffe: Seltenheit, ab +5 eine Stufe mehr (max. 4).
+static func weapon_evo(w: Dictionary) -> int:
+	if w.is_empty():
+		return 0
+	return mini(4, int(w.get("rarity", 0)) + (1 if int(w.get("plus", 0)) >= 5 else 0))
+
 func hero_level(hid: String) -> int:
 	return int(hero(hid)["level"])
 

@@ -34,7 +34,7 @@ func _init(u: Combat.Unit) -> void:
 	intent_lbl.add_theme_color_override("font_outline_color", Color("1a1c2c"))
 	add_child(intent_lbl)
 	var fsize := 112.0 if u.boss else 96.0
-	fig = HeroArt.make(u.shape, u.accent, fsize)
+	fig = HeroArt.unit(u, fsize)
 	fig.flip = not u.is_hero
 	fig.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fig.position = Vector2((W - fsize) / 2.0, FEET - fsize)

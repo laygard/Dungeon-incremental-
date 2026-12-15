@@ -31,10 +31,15 @@ func _hero_card(h: Dictionary) -> Control:
 	p.add_child(hb)
 	var left := UIKit.vbox(2)
 	hb.add_child(left)
-	left.add_child(HeroArt.make(cls["shape"], h["accent"], 96))
+	left.add_child(HeroArt.hero(hid, 96))
 	var gl := UIKit.label("★".repeat(Defs.GRADE_STARS[grade]), 15, gcol)
 	left.add_child(gl)
 	left.add_child(UIKit.label(tr(Defs.TIER_KEYS[grade]), 13, gcol))
+	# Evolutionsstufe des Bildes (Rekrut → Legende)
+	var ev := Game.hero_evo(hid)
+	var el := UIKit.label(tr("EVO_%d" % ev), 13, HeroArt.EVO_COLS[ev] if ev > 0 else UIKit.GREY)
+	el.autowrap_mode = TextServer.AUTOWRAP_OFF
+	left.add_child(el)
 	var stars := int(Game.hero(hid).get("stars", 0))
 	if stars > 0:
 		var sr := UIKit.hbox(0)

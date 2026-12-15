@@ -18,6 +18,7 @@ func build() -> void:
 	var hd := Defs.hero_def(lead)
 	town.hero_shape = Defs.CLASSES[hd["class"]]["shape"]
 	town.hero_accent = hd["accent"]
+	town.hero_evo = Game.hero_evo(lead)
 	root.add_child(town)
 	town.building_tapped.connect(_on_tapped)
 	# Namensschilder
