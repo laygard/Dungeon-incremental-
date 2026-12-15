@@ -14,7 +14,19 @@ Das vollständige Spielkonzept steht in [`KONZEPT.md`](KONZEPT.md).
 | **Helden & Prestige** | **Krämerladen** | **Kampf (manuell)** |
 | ![](docs/screenshots/03_heroes.png) | ![](docs/screenshots/13_store.png) | ![](docs/screenshots/06_combat_hit.png) |
 
-## Was der Prototyp kann (v0.20.1)
+## Was der Prototyp kann (v0.21)
+
+- **Vorrax-Brut:** Diese Gegner gibt es nur in der Hauptgruft. Je tiefer du kommst, desto häufiger tauchen sie auf (von 12 % bis zu 45 %). Ab Kapitel 2 steht einer davon als Leibwache neben dem Kapitelboss.
+  - Kettenghul (betäubt), Seelenfresser (saugt Leben ab und wird wütend), Gierwicht (klaut und flieht mit der Beute), Gefallener Held (sieht aus wie einer deiner Helden), Siegelwächter (schirmt die Gruppe ab und wirft Schaden zurück), Herold des Vorrax (schützt die anderen und schwächt die Helden), Schuldeneintreiber (raubt allen etwas).
+- **Der Siegelhüter:** Alle 25 Ebenen wartet statt des Kapitelbosses dieser gekrönte Kettenkoloss.
+- **Full-Auto:** Du wählst 1, 3, 5, 10 oder 25 Ebenen, in der Hauptgruft auch „bis zum Rastplatz“. Die Gruppe erkundet, kämpft und steigt dann selbst hinab.
+  - Am Ziel sichert sie die Beute am Rastplatz, am Ausgang oder beim Schlepper.
+  - Ereignisse lässt sie aus.
+  - Fällt ein Held oder sinkt das Leben der Gruppe unter 30 %, hält sie an der Treppe an.
+  - An jeder Treppe kannst du sie mit „Anhalten“ stoppen.
+- **Fehler behoben:** Benutzt du beim Laufen einen Trank, springt die Gruppe nicht mehr an den Startpunkt zurück.
+
+### v0.20.1
 
 - **Tabs statt Scrollen:** Das Gildenbrett hat jetzt die Tabs Hauptgruft, Aufträge, Kopfgelder und Täglich. Aufträge zeigt 6 Zettel je Seite (◀ Seite x/y ▶).
 - **Blättern statt Scrollen:** Helden, Schmiede (Waffen und Lager) und Pakt-Segen werden auf Seiten verteilt. Die zuletzt offene Seite bleibt gemerkt.

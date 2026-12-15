@@ -22,6 +22,7 @@ var boss_box: VBoxContainer       # großer Boss-Balken oben über der Karte
 var boss_bar: ProgressBar
 var boss_unit: Combat.Unit = null
 var vp_ref: Control
+var strip_ref: Control
 
 func _init() -> void:
 	scrollable = false
@@ -47,7 +48,7 @@ func build() -> void:
 	map_view = MapView.new()
 	map_view.transposed = UIKit.portrait()
 	map_view.dtheme = DungeonTheme.make(r.dungeon, r.element())
-	var fo: Dictionary = Defs.foes(r.dungeon, r.element())
+	var fo: Dictionary = r.foes()
 	var front: Array = fo["front"]
 	map_view.setup(r.map, accent, Defs.ENEMIES[front[0]]["shape"], Defs.ENEMIES[fo["boss"]]["shape"])
 	vp.add_child(map_view)
@@ -109,6 +110,21 @@ func build() -> void:
 			go("floor"), 14, 40)
 	tog.add_child(explore_btn)
 	tog.move_child(explore_btn, 0)
+	# Full-Auto: läuft selbst über mehrere Ebenen
+	var fa_txt := tr("FULLAUTO_ON") % [r.autopilot] if Game.autopilot_on() else tr("FULLAUTO")
+	var fa := UIKit.accent_button(fa_txt, func():
+		if Game.autopilot_on():
+			Game.stop_autopilot()
+			if not busy and not map_view.walking:
+				go("floor")
+			else:
+				_hint(tr("FULLAUTO_STOPPED"), UIKit.ORANGE)
+		else:
+			_autopilot_picker(), UIKit.RED if Game.autopilot_on() else UIKit.GOLD, 14, 40)
+	tog.add_child(fa)
+	if Game.autopilot_on():
+		explore_btn.disabled = true
+		auto_btn.disabled = true
 
 	# Untere Leiste: Party | Zauber / Gegenstände | Fliehen
 	# Hochformat: Party + Fliehen oben, darunter Zauber und Gegenstände
@@ -119,6 +135,7 @@ func build() -> void:
 	if pt:
 		bottom.add_child(top_row)
 	var strip := _party_strip()
+	strip_ref = strip
 	strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL if pt else Control.SIZE_FILL
 	top_row.add_child(strip)
 	var mid := UIKit.vbox(2)
@@ -170,14 +187,18 @@ func build() -> void:
 	if r.in_combat != "" and _auto():
 		_auto_battle.call_deferred(r.in_combat)
 	elif Game.current_event() != "" and not bool(Game.current_room().get("done", true)):
-		_show_event.call_deferred()
+		if Game.autopilot_on():
+			Game.resolve_event("x")
+			go.call_deferred("floor")
+		else:
+			_show_event.call_deferred()
 	elif _explore():
 		_auto_next.call_deferred()
 	else:
 		_show_choices.call_deferred()
 
 func _explore() -> bool:
-	return bool(Game.data.get("auto_explore", false))
+	return Game.autopilot_on() or bool(Game.data.get("auto_explore", false))
 
 ## Erreichbare, noch offene Räume – sortiert nach Weglänge (höchstens 4).
 func _choices() -> Array:
@@ -289,7 +310,54 @@ func _auto_next() -> void:
 		_on_room_tapped(t)
 
 func _auto() -> bool:
-	return bool(Game.data.get("auto_battle", true))
+	return Game.autopilot_on() or bool(Game.data.get("auto_battle", true))
+
+## Auswahl: Wie viele Ebenen soll Full-Auto laufen?
+func _autopilot_picker() -> void:
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0, 0, 0.6)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	shade.z_index = 1000
+	add_child(shade)
+	var cc := CenterContainer.new()
+	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.add_child(cc)
+	var p := UIKit.panel(UIKit.GOLD, UIKit.PANEL, 20)
+	p.custom_minimum_size = Vector2(minf(620.0, UIKit.view_size().x - 40.0), 0)
+	cc.add_child(p)
+	var v := UIKit.vbox(12)
+	p.add_child(v)
+	v.add_child(UIKit.label(tr("FULLAUTO_T"), 28, UIKit.GOLD))
+	var d := UIKit.label(tr("FULLAUTO_D") % [int(round(Game.AUTOPILOT_MIN_HP * 100.0))], 17, UIKit.BONE, HORIZONTAL_ALIGNMENT_LEFT)
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(d)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	v.add_child(grid)
+	var dep := Game.run.depth
+	for n in Game.AUTOPILOT_STEPS:
+		var lv: int = n
+		var txt := (tr("FULLAUTO_N1") if lv == 1 else tr("FULLAUTO_N") % [lv]) + "\n" + tr("FULLAUTO_TO") % [dep + lv - 1]
+		var b := UIKit.accent_button(txt, func():
+			Game.start_autopilot(lv)
+			shade.queue_free()
+			if not busy and not map_view.walking:
+				go("floor"), UIKit.GOLD, 17, 70)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(b)
+	if Game.run.is_main():
+		var to_rest := Defs.MAIN_CHAPTER - ((dep - 1) % Defs.MAIN_CHAPTER)
+		var rb := UIKit.accent_button(tr("FULLAUTO_REST") + "\n" + tr("FULLAUTO_TO") % [dep + to_rest - 1], func():
+			Game.start_autopilot(to_rest)
+			shade.queue_free()
+			if not busy and not map_view.walking:
+				go("floor"), UIKit.ORANGE, 17, 70)
+		rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(rb)
+	v.add_child(UIKit.button(tr("CANCEL"), func(): shade.queue_free(), 17, 54))
 
 func _speed() -> int:
 	return int(Game.data.get("battle_speed", 1))
@@ -427,6 +495,11 @@ func _on_arrived(i: int) -> void:
 			go("combat", {"kind": kind})
 	elif res == "gamble":
 		go("gamble", {"room": true})
+	elif res == "gamble" and Game.autopilot_on():
+		_auto_next()
+	elif res == "event" and Game.autopilot_on():
+		Game.resolve_event("x")
+		go("floor")
 	elif res == "event":
 		_show_event()
 	elif res == "" and _explore():
@@ -514,8 +587,28 @@ func _use_item(id: String) -> void:
 	if res == "":
 		_hint(tr("ITEM_NO_EFFECT"), UIKit.RED)
 		return
+	# Beim Laufen nichts neu aufbauen – sonst springt die Gruppe an den Startpunkt zurück
+	if map_view.walking:
+		_refresh_party()
+		_build_items()
+		map_view.rebuild()
+		_hint(tr(res), UIKit.GREEN)
+		return
 	go("floor", {})
 	main.current.call_deferred("_hint", tr(res), UIKit.GREEN)
+
+## Lebensbalken der Gruppe an Ort und Stelle erneuern.
+func _refresh_party() -> void:
+	if strip_ref == null:
+		return
+	var parent := strip_ref.get_parent()
+	var idx := strip_ref.get_index()
+	var fresh := _party_strip()
+	fresh.size_flags_horizontal = strip_ref.size_flags_horizontal
+	parent.add_child(fresh)
+	parent.move_child(fresh, idx)
+	strip_ref.queue_free()
+	strip_ref = fresh
 
 func _pop_center(t: String, col: Color) -> void:
 	var l := UIKit.title(t, col, 40)

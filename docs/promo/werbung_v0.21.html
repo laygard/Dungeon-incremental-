@@ -1,0 +1,119 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Pix;src:url(../../assets/fonts/PixelifySans.ttf)}
+@font-face{font-family:Nun;src:url(../../assets/fonts/Nunito.ttf)}
+@page{size:A4;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Nun,sans-serif;color:#efe6d4;background:#0f0b14}
+.page{width:210mm;height:297mm;position:relative;overflow:hidden;page-break-after:always;padding:13mm 14mm;
+ background:radial-gradient(ellipse at 50% 0%,#3a2350 0%,#160f1e 55%,#0b0810 100%)}
+.page:last-child{page-break-after:auto}
+h1{font-family:Pix;font-size:60pt;line-height:.95;color:#ffcf5a;text-shadow:0 4px 0 #7a3b12,0 0 30px rgba(255,170,60,.5);text-align:center}
+.en{font-family:Pix;text-align:center;color:#b9a3e0;font-size:15pt;letter-spacing:3px;margin-top:3mm}
+.tag{text-align:center;font-size:16pt;margin:5mm 8mm 0;font-weight:700;color:#fff3dc}
+.badge{display:inline-block;font-family:Pix;background:#c83a3a;color:#fff;padding:1.6mm 3.5mm;border-radius:3mm;font-size:11pt;box-shadow:0 1.2mm 0 #6e1717;margin:0 1.2mm}
+.badges{text-align:center;margin-top:5mm}
+.b2{background:#3a7d3a;box-shadow:0 1.2mm 0 #1b4a1b}.b3{background:#6a4bb8;box-shadow:0 1.2mm 0 #382270}.b4{background:#c07a1a;box-shadow:0 1.2mm 0 #6a3d06}
+.phones{display:flex;gap:5mm;justify-content:center;margin-top:7mm}
+.phone{height:150mm;aspect-ratio:9/20;border-radius:5mm;border:1.6mm solid #241a30;box-shadow:0 0 0 .6mm #7a5aa0,0 0 14mm rgba(160,90,255,.35);overflow:hidden;background:#000}
+.phone img{width:100%;height:100%;object-fit:cover;display:block}
+.phone.mid{height:162mm;margin-top:-6mm}
+.foot{position:absolute;bottom:8mm;left:14mm;right:14mm;display:flex;justify-content:space-between;font-family:Pix;color:#8d7aa8;font-size:10pt}
+.ver{font-family:Pix;position:absolute;top:9mm;right:12mm;background:#2a1f36;border:.5mm solid #6a4f8a;border-radius:2mm;padding:1mm 3mm;color:#cdb8f0;font-size:10pt}
+.new{font-family:Pix;position:absolute;top:9mm;left:12mm;background:#c83a3a;border-radius:2mm;padding:1mm 3mm;color:#fff;font-size:10pt}
+h2{font-family:Pix;color:#ffcf5a;font-size:25pt;margin-bottom:2mm;text-shadow:0 3px 0 #7a3b12}
+.sub{font-size:11pt;color:#cbbbe0;margin-bottom:4mm}
+.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4mm}
+.f{background:rgba(255,255,255,.05);border:.5mm solid #4a3466;border-radius:3mm;padding:3mm;display:flex;flex-direction:column}
+.f .shot{height:78mm;border-radius:2mm;overflow:hidden;margin-bottom:2.5mm;border:.4mm solid #3a2a50}
+.f .shot img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.f h3{font-family:Pix;color:#ffd98a;font-size:13pt;margin-bottom:1.2mm}
+.f p{font-size:9pt;line-height:1.36;color:#ddd0ea}
+.f .pill{font-family:Pix;font-size:8pt;color:#fff;background:#c83a3a;border-radius:1.5mm;padding:.3mm 1.8mm;display:inline-block;margin-bottom:1.2mm;align-self:flex-start}
+.strip{display:flex;gap:3mm;margin-top:3mm}
+.strip div{flex:1;height:62mm;border-radius:2.5mm;overflow:hidden;border:.5mm solid #4a3466;position:relative}
+.strip img{width:100%;height:100%;object-fit:cover;object-position:center 30%;display:block}
+.strip span{position:absolute;bottom:0;left:0;right:0;font-family:Pix;font-size:9pt;text-align:center;background:rgba(10,6,16,.8);padding:1mm;color:#ffd98a}
+ul.check{list-style:none;columns:2;font-size:10.5pt;line-height:1.62;margin-top:3mm;column-gap:8mm}
+ul.check li:before{content:"✦ ";color:#ffcf5a}
+.stats{display:flex;gap:3mm;margin:5mm 0 2mm}
+.stat{flex:1;text-align:center;background:rgba(255,255,255,.05);border:.5mm solid #4a3466;border-radius:3mm;padding:2.5mm 1mm}
+.stat b{display:block;font-family:Pix;font-size:22pt;color:#ffcf5a}
+.stat i{font-style:normal;font-size:8.5pt;color:#cbbbe0}
+.quote{font-size:12.5pt;font-style:italic;text-align:center;margin:5mm 8mm 0;color:#e9dcff}
+.cta{text-align:center;margin-top:4mm;font-family:Pix;font-size:21pt;color:#ffcf5a}
+</style></head><body>
+
+<!-- 1: Titel -->
+<div class="page">
+ <div class="new">NEU: FULL-AUTO &amp; VORRAX-BRUT</div>
+ <div class="ver">v0.21</div>
+ <h1 style="margin-top:12mm">GIER<br>&amp; GRUFT</h1>
+ <div class="en">GREED &amp; GRAVE</div>
+ <div class="tag">Steig hinab. Raff zusammen. Und wisse, wann du umkehrst.</div>
+ <div class="badges"><span class="badge">KEINE WERBUNG</span><span class="badge b2">KEIN ECHTGELD</span><span class="badge b3">DEUTSCH &amp; ENGLISCH</span><span class="badge b4">OFFLINE</span></div>
+ <div class="phones">
+  <div class="phone"><img src="v021/01_hub.jpg"></div>
+  <div class="phone mid"><img src="v021/17b_boss_map.jpg"></div>
+  <div class="phone"><img src="v021/04_floor.jpg"></div>
+ </div>
+ <div class="foot"><span>Dungeon-Incremental · Pixel Art · Android</span><span>Gier &amp; Gruft v0.21</span></div>
+</div>
+
+<!-- 2: Neu -->
+<div class="page">
+ <div class="ver">v0.21</div>
+ <h2>Die Hauptgruft ruft</h2>
+ <div class="sub">Eine einzige, endlose Gruft bis hinab zu Vorrax. Jede Ebene ist länger und härter als die letzte. Alle 5 Ebenen wartet ein Rastplatz.</div>
+ <div class="grid">
+  <div class="f"><div class="shot"><img src="v021/02m_main.jpg"></div><span class="pill">STORY</span><h3>Hauptgruft</h3><p>Sieben Kapitel von der Krypta bis zum Gierschlund, danach geht es mit Eis, Feuer und Gift weiter. Du startest ab Ebene 1 oder ab jedem erreichten Rastplatz.</p></div>
+  <div class="f"><div class="shot"><img src="v021/02r_rest.jpg"></div><span class="pill">RASTPLATZ</span><h3>Rasten oder heim?</h3><p>Nach jedem Wächter erzählt Mortis ein Stück der Geschichte. Du sicherst die Beute ohne Gebühr oder gehst voll geheilt tiefer.</p></div>
+  <div class="f"><div class="shot"><img src="v021/02s_seal_keeper.jpg"></div><span class="pill">NEU</span><h3>Vorrax-Brut</h3><p>Kettenghule, Seelenfresser, Gierwichte, gefallene Helden, Herolde und Schuldeneintreiber. Alle 25 Ebenen wartet der Siegelhüter.</p></div>
+  <div class="f"><div class="shot"><img src="v021/02a_autopilot.jpg" style="object-position:center 40%"></div><span class="pill">NEU</span><h3>Full-Auto</h3><p>Wähl 1 bis 25 Ebenen oder „bis zum Rastplatz“. Die Gruppe erkundet, kämpft, steigt ab und bringt die Beute sicher heim.</p></div>
+  <div class="f"><div class="shot"><img src="v021/02c_autopilot_stairs.jpg"></div><span class="pill">SICHER</span><h3>Mit Notbremse</h3><p>Fällt ein Held oder geht das Leben zur Neige, hält Full-Auto an der Treppe an. Ein Tipp auf „Anhalten“ genügt jederzeit.</p></div>
+  <div class="f"><div class="shot"><img src="v021/02k_bounty.jpg"></div><span class="pill">TÄGLICH</span><h3>Kopfgelder</h3><p>In der Gilde hängen jeden Tag neue Steckbriefe: Monsterjagd über alle Runs hinweg, dazu ein großes Kopfgeld auf einen Boss.</p></div>
+ </div>
+ <div class="foot"><span>Neu in Version 0.20 &amp; 0.21</span><span>Gier &amp; Gruft v0.21</span></div>
+</div>
+
+<!-- 3: Welt -->
+<div class="page">
+ <div class="ver">v0.21</div>
+ <h2>Sieben Gruften. Unzählige Gefahren.</h2>
+ <div class="sub">Jede Gruft hat ihren eigenen Look, eigene Gegner und einen eigenen Boss. Die Räume gibt es in vielen Formen und Größen.</div>
+ <div class="strip">
+  <div><img src="v021/05u_boss_ice.jpg"><span>Eisgruft</span></div>
+  <div><img src="v021/05u_boss_fire.jpg"><span>Feuergruft</span></div>
+  <div><img src="v021/05u_boss_mirror.jpg"><span>Spiegelabgrund</span></div>
+  <div><img src="v021/05u_boss_maw.jpg"><span>Gierschlund</span></div>
+ </div>
+ <div class="stats">
+  <div class="stat"><b>77</b><i>Gegner</i></div>
+  <div class="stat"><b>12</b><i>Bosse</i></div>
+  <div class="stat"><b>15</b><i>Heldenklassen</i></div>
+  <div class="stat"><b>15</b><i>Waffenarten</i></div>
+  <div class="stat"><b>∞</b><i>Ebenen</i></div>
+ </div>
+ <div class="strip" style="margin-top:2mm">
+  <div style="height:66mm"><img src="v021/12_forge.jpg" style="object-position:top"><span>Schmiede</span></div>
+  <div style="height:66mm"><img src="v021/18_talents.jpg" style="object-position:top"><span>Talentbaum</span></div>
+  <div style="height:66mm"><img src="v021/23_pact.jpg" style="object-position:top"><span>Pakt mit Vorrax</span></div>
+  <div style="height:66mm"><img src="v021/11b_run_report.jpg" style="object-position:top"><span>Auswertung</span></div>
+ </div>
+ <ul class="check">
+  <li>Auto-Kampf im Raum oder einfacher Taktik-Kampf</li>
+  <li>Full-Auto über viele Ebenen</li>
+  <li>Push-your-Luck: tiefer oder raus?</li>
+  <li>Schlepper, Händlerin &amp; Würfel mit Mortis</li>
+  <li>Waffen schmieden, verschmelzen, übertragen</li>
+  <li>Helden steigen auf und entwickeln sich sichtbar</li>
+  <li>Pakt mit Vorrax als Prestige</li>
+  <li>Ereignisse, Kopfgelder &amp; Tagesaufgaben</li>
+  <li>Hoch- und Querformat, ohne Scrollen</li>
+  <li>Fair: keine Werbung, kein Echtgeld</li>
+ </ul>
+ <div class="quote">„Jeder Raum tiefer macht dich reicher – und die Gruft hungriger.“</div>
+ <div class="cta">Bald auf Android · Gier &amp; Gruft</div>
+ <div class="foot"><span>Testversion 0.21</span><span>Gier &amp; Gruft v0.21</span></div>
+</div>
+</body></html>

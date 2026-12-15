@@ -51,6 +51,8 @@ func _initialize() -> void:
 	_test_new_classes()
 	_test_new_enemies()
 	_test_main_crypt()
+	_test_brood()
+	_test_autopilot()
 	_test_bounties()
 	_test_board()
 	_test_weapon_drops()
@@ -1372,3 +1374,56 @@ func _test_bounties() -> void:
 	G.on_combat_won("fight", c)
 	check(int(nb["list"][0]["prog"]) >= 1, "Sieg im Kampf zählt für den Steckbrief")
 	G.run = null
+
+func _test_brood() -> void:
+	for id in Defs.BROOD["front"] + Defs.BROOD["back"] + ["seal_keeper"]:
+		check(Defs.ENEMIES.has(id) and PixelSprites.SPRITES.has(String(Defs.ENEMIES[id]["shape"])), "Brut %s hat Werte und Figur" % id)
+	check(Defs.brood_chance(1) < Defs.brood_chance(30), "Brut wird mit der Tiefe häufiger")
+	G.start_main(1)
+	G.run.depth = 30
+	var found := false
+	for k in 40:
+		for u in G.build_enemies("fight"):
+			if (Defs.BROOD["front"] + Defs.BROOD["back"]).has(u.id):
+				found = true
+	check(found, "Vorrax-Brut taucht in der Hauptgruft auf")
+	G.run.depth = 25
+	check(G.run.foes()["boss"] == "seal_keeper", "Ebene 25: der Siegelhüter wacht")
+	var boss: Array = G.build_enemies("boss")
+	check(boss[0].id == "seal_keeper" and boss[0].boss, "Siegelhüter ist der Boss")
+	G.run.depth = 20
+	check(G.run.foes()["boss"] != "seal_keeper", "Ebene 20: normaler Kapitelboss")
+	G.end_run(false)
+	# außerhalb der Hauptgruft keine Brut
+	G.start_run(0)
+	var none := true
+	for k in 30:
+		for u in G.build_enemies("fight"):
+			if (Defs.BROOD["front"] + Defs.BROOD["back"]).has(u.id):
+				none = false
+	check(none, "Keine Brut in normalen Dungeons")
+	G.end_run(false)
+
+func _test_autopilot() -> void:
+	G.start_main(1)
+	check(not G.autopilot_on(), "Full-Auto anfangs aus")
+	G.start_autopilot(3)
+	check(G.autopilot_on() and G.run.autopilot == 3, "Full-Auto für 3 Ebenen → bis Ebene 3")
+	check(G.autopilot_decide() == "deeper", "Vor dem Ziel: weiter nach unten")
+	var d: Dictionary = G.run.to_dict()
+	check(int(RunState.from_dict(d).autopilot) == 3, "Full-Auto übersteht den Neustart")
+	var hid: String = G.run.party[0]
+	G.run.hp[hid] = 0.0
+	check(G.autopilot_decide() == "stop:weak", "Gefallener Held → Full-Auto hält an")
+	for h in G.run.party:
+		G.run.hp[h] = float(G.hero_stats(h)["max_hp"])
+	G.run.depth = 3
+	var dec: String = G.autopilot_decide()
+	check(dec == "guide" or dec == "deeper", "Ziel erreicht: heim mit Schlepper oder weiter zum nächsten Ausgang (%s)" % dec)
+	G.run.depth = 5
+	G.run.autopilot = 5
+	G.run.boss_done = true
+	check(G.autopilot_decide() == "home", "Am Rastplatz mit erreichtem Ziel → sicher heim")
+	G.stop_autopilot()
+	check(not G.autopilot_on(), "Full-Auto lässt sich anhalten")
+	G.end_run(false)

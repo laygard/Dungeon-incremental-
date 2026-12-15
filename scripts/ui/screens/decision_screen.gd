@@ -50,6 +50,10 @@ func build() -> void:
 			alive += 1
 	sv.add_child(UIKit.label(tr("PARTY_ALIVE") % [alive], 16, UIKit.GREEN if alive * 2 >= r.party.size() else UIKit.RED, HORIZONTAL_ALIGNMENT_LEFT))
 
+	# Full-Auto entscheidet selbst – mit kurzer Gnadenfrist zum Anhalten
+	if Game.autopilot_on():
+		_autopilot_bar()
+
 	# 3) Die Frage
 	var npc := Game.stairs_npc()
 	if Game.at_exit():
@@ -277,6 +281,47 @@ func _update_share() -> void:
 	var part := Game.run.bag * p
 	var fee: float = floor(part * Game.guide_fee())
 	share_lbl.text = tr("SEND_SHARE_LINE") % [Fmt.num(part - fee), Fmt.num(Game.run.bag - part), Fmt.num(fee)]
+
+func _autopilot_bar() -> void:
+	var what := Game.autopilot_decide()
+	if what.begins_with("stop:"):
+		Game.stop_autopilot()
+		var p := UIKit.panel(UIKit.ORANGE, Color(0.16, 0.08, 0.02, 0.95), 12)
+		var l := UIKit.label(tr("FULLAUTO_STOP_" + what.substr(5).to_upper()), 18, UIKit.ORANGE)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		p.add_child(l)
+		root.add_child(p)
+		return
+	var p := UIKit.panel(UIKit.GOLD, Color(0.14, 0.11, 0.03, 0.95), 12)
+	root.add_child(p)
+	var h := UIKit.hbox(12)
+	p.add_child(h)
+	var l := UIKit.label("", 18, UIKit.GOLD, HORIZONTAL_ALIGNMENT_LEFT)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(l)
+	var stop := UIKit.button(tr("FULLAUTO_STOP"), func():
+		Game.stop_autopilot()
+		go("decision"), 17, 54)
+	stop.custom_minimum_size.x = 150
+	h.add_child(stop)
+	var key := "FULLAUTO_DO_" + what.to_upper()
+	for t in [3, 2, 1]:
+		l.text = tr(key) % [Game.run.autopilot] + "  …" + str(t)
+		await get_tree().create_timer(0.6).timeout
+		if not is_inside_tree() or not Game.autopilot_on():
+			return
+	match what:
+		"deeper":
+			_deeper()
+		"guide":
+			Game.stop_autopilot()
+			var s := Game.leave_with_guide()
+			go("run_end", s)
+		"home":
+			Game.stop_autopilot()
+			var s := Game.end_run(false)
+			go("run_end", s)
 
 func _deeper() -> void:
 	Game.go_deeper()

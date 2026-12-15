@@ -222,7 +222,8 @@ static func button(text: String, cb: Callable, size := 26, min_h := 72) -> Butto
 	for line in text.split("\n"):
 		longest = maxi(longest, line.length())
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if longest > 34 else TextServer.AUTOWRAP_OFF
-	b.pressed.connect(cb)
+	if cb.is_valid():
+		b.pressed.connect(cb)
 	juice(b)
 	return b
 

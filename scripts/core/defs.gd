@@ -393,6 +393,23 @@ const ENEMIES := {
 		"pattern": [["enrage", 0.2], ["attack", 1.2], ["devour", 0.1]]},
 	"bile_spitter": {"name": "EN_BILE_SPITTER", "hp": 20.0, "atk": 6.0, "row": "back", "shape": "spitter", "explode": 0.8,
 		"pattern": [["poison_all", 0.5], ["attack", 1.0], ["vuln", 1]]},
+	# --- Hauptgruft: Vorrax-Brut (nur in der Hauptgruft, je tiefer desto häufiger) ---
+	"chain_ghoul": {"name": "EN_CHAIN_GHOUL", "hp": 34.0, "atk": 7.0, "row": "front", "shape": "chain_ghoul",
+		"pattern": [["stun", 1], ["attack", 1.3], ["weak", 1]]},
+	"soul_eater": {"name": "EN_SOUL_EATER", "hp": 30.0, "atk": 7.0, "row": "front", "shape": "soul_eater",
+		"pattern": [["drain", 1.1], ["enrage", 0.2], ["drain", 1.2]]},
+	"greed_imp": {"name": "EN_GREED_IMP", "hp": 14.0, "atk": 6.0, "row": "front", "shape": "greed_imp", "flees": 3, "loot": 2.0,
+		"pattern": [["rob", 0.5], ["attack", 1.0]]},
+	"fallen_hero": {"name": "EN_FALLEN_HERO", "hp": 32.0, "atk": 7.0, "row": "front", "shape": "warrior", "mirror_hero": true, "fallen": true,
+		"pattern": [["attack", 1.3], ["block", 1.2], ["attack_all", 0.6]]},
+	"seal_warden": {"name": "EN_SEAL_WARDEN", "hp": 50.0, "atk": 6.0, "row": "front", "shape": "seal_warden", "reflect": 0.1,
+		"pattern": [["guard_all", 1.0], ["attack", 1.5], ["stun", 1]]},
+	"herald": {"name": "EN_HERALD", "hp": 20.0, "atk": 5.0, "row": "back", "shape": "herald",
+		"pattern": [["attack_all", 0.6], ["guard_all", 0.9], ["vuln", 2]]},
+	"debt_collector": {"name": "EN_COLLECTOR", "hp": 22.0, "atk": 6.0, "row": "back", "shape": "collector", "loot": 1.5,
+		"pattern": [["rob_all", 0.4], ["drain", 0.9], ["weak", 1]]},
+	"seal_keeper": {"name": "EN_SEAL_KEEPER", "hp": 360.0, "atk": 12.0, "row": "front", "shape": "boss_seal", "boss": true, "reflect": 0.1, "loot": 3.0,
+		"pattern": [["guard_all", 1.5], ["stun", 1], ["attack_all", 1.0], ["enrage", 0.2], ["attack", 1.8]]},
 	# Goldene Schatzkammer (ganz selten): Goldgoblins fliehen mit ihrer Beute, wenn man zu langsam ist
 	"gold_goblin": {"name": "EN_GOLD_GOBLIN", "hp": 20.0, "atk": 4.0, "row": "front", "shape": "goblin_gold", "flees": 3, "loot": 3.0,
 		"pattern": [["attack", 0.8], ["block", 1.0]]},
@@ -510,6 +527,13 @@ const HERO_LEVEL_GROWTH := 1.07
 const MAIN_CHAPTER := 5
 const MAIN_ELEMENTS := ["none", "ice", "fire", "venom"]
 ## Kapitel (0-basiert) einer Ebene der Hauptgruft.
+## Vorrax-Brut: eigene Gegner der Hauptgruft. Alle 25 Ebenen wartet statt des Kapitelbosses der Siegelhüter.
+const BROOD := {"front": ["chain_ghoul", "soul_eater", "greed_imp", "fallen_hero", "seal_warden"], "back": ["herald", "debt_collector"]}
+const MAIN_WARDEN_EVERY := 25
+
+static func brood_chance(depth: int) -> float:
+	return clampf(0.12 + float(depth) * 0.008, 0.12, 0.45)
+
 static func main_chapter(depth: int) -> int:
 	return (maxi(1, depth) - 1) / MAIN_CHAPTER
 

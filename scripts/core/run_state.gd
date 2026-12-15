@@ -23,6 +23,7 @@ var kills := 0
 var stats := {}                  # Auswertung je Held: dmg, kills, heal, taken, block
 var journal := {}                # Beute-Tagebuch: Gold je Quelle, Kämpfe, Truhen …
 var mission := {}                # Auftrag vom Gildenbrett (Element, Schwierigkeit, Etagen …)
+var autopilot := 0             # Full-Auto: läuft bis zu dieser Ebene (0 = aus)
 var in_combat := ""            # Art des laufenden Kampfes ("" = keiner)
 var room_rng_state := ""       # RNG-Zustand bei Kampfbeginn → gleicher Kampf nach Neustart
 var rng := RandomNumberGenerator.new()
@@ -57,6 +58,15 @@ func sd() -> float:
 func sk() -> int:
 	return int(scale_at(depth).y)
 
+## Gegner dieses Laufs (in der Hauptgruft mit Siegelhüter alle 25 Ebenen).
+func foes() -> Dictionary:
+	var fo: Dictionary = Defs.foes(dungeon, element())
+	if is_main() and depth % Defs.MAIN_WARDEN_EVERY == 0:
+		fo = fo.duplicate()
+		fo["boss"] = "seal_keeper"
+		fo["boss_adds"] = ["seal_warden", "chain_ghoul", "herald"]
+	return fo
+
 func element() -> String:
 	return String(mission.get("element", "none"))
 
@@ -87,7 +97,7 @@ func to_dict() -> Dictionary:
 		"dungeon": dungeon, "depth": depth, "bag": bag, "items": items, "greed": greed, "mats": mats,
 		"party": party, "hp": hp, "slots": slots, "chest_used": chest_used, "boss_done": boss_done,
 		"doors": doors, "map": map, "resolved": resolved, "last_reward": last_reward,
-		"in_combat": in_combat, "room_rng_state": room_rng_state, "mission": mission, "rooms_done": rooms_done, "kills": kills, "stats": stats, "journal": journal,
+		"autopilot": autopilot, "in_combat": in_combat, "room_rng_state": room_rng_state, "mission": mission, "rooms_done": rooms_done, "kills": kills, "stats": stats, "journal": journal,
 		"rng_state": str(rng.state),
 	}
 
@@ -127,6 +137,7 @@ static func from_dict(d: Dictionary) -> RunState:
 	r.kills = int(d.get("kills", 0))
 	r.stats = d.get("stats", {})
 	r.journal = d.get("journal", {})
+	r.autopilot = int(d.get("autopilot", 0))
 	r.in_combat = String(d.get("in_combat", ""))
 	r.room_rng_state = String(d.get("room_rng_state", ""))
 	var st := String(d.get("rng_state", ""))

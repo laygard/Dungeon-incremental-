@@ -131,6 +131,30 @@ func _initialize() -> void:
 	G.run.bag = 4200.0
 	G.run.last_reward = {"gold": 310.0, "checkpoint": 15}
 	await _shot(main, "02r_rest", "decision")
+	# Full-Auto: Auswahl und Ansage an der Treppe
+	G.run.boss_done = false
+	G.run.depth = 12
+	G.run.dungeon = Defs.main_theme(12)
+	G.gen_doors()
+	main.go("floor")
+	await _frames(6)
+	main.current._autopilot_picker()
+	await _frames(20)
+	_save("02a_autopilot")
+	G.start_autopilot(5)
+	G.run.last_reward = {}
+	await _shot(main, "02c_autopilot_stairs", "decision")
+	G.stop_autopilot()
+	# Siegelhüter auf Ebene 25 mit Vorrax-Brut
+	G.run.depth = 25
+	G.run.dungeon = Defs.main_theme(25)
+	await _shot(main, "02s_seal_keeper", "combat", {"kind": "boss"})
+	G.run.depth = 30
+	G.run.dungeon = Defs.main_theme(30)
+	await _shot(main, "02t_brood", "combat", {"kind": "elite"})
+	G.run.in_combat = ""
+	main.go("hub")
+	await _frames(2)
 	G.run = null
 	G.data["main_cp"] = 0
 	# Goldkammer: eine Stunde suchen, in der sie am Brett hängt

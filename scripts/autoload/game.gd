@@ -1052,6 +1052,56 @@ func enter_room(i: int) -> String:
 	save_game()
 	return res
 
+# --- Full-Auto: läuft selbst über eine gewählte Zahl an Ebenen -------------------------
+const AUTOPILOT_STEPS := [1, 3, 5, 10, 25]
+const AUTOPILOT_MIN_HP := 0.3
+
+func autopilot_on() -> bool:
+	return run != null and run.autopilot > 0
+
+## Startet Full-Auto für n Ebenen (die aktuelle zählt mit).
+func start_autopilot(levels: int) -> void:
+	run.autopilot = run.depth + maxi(1, levels) - 1
+	save_game()
+
+func stop_autopilot() -> void:
+	if run:
+		run.autopilot = 0
+		save_game()
+
+## Durchschnittliche Lebenspunkte der Gruppe (0..1); Gefallene zählen mit 0.
+func party_hp_frac() -> float:
+	var sum := 0.0
+	for hid in run.party:
+		var mx := float(hero_stats(hid)["max_hp"])
+		sum += clampf(float(run.hp[hid]) / maxf(1.0, mx), 0.0, 1.0)
+	return sum / maxf(1.0, float(run.party.size()))
+
+## Entscheidung an der Treppe im Full-Auto:
+## "deeper", "home" (sicher heim: Rastplatz/Ausgang), "guide" (Schlepper) oder "stop:<grund>".
+func autopilot_decide() -> String:
+	if not party_alive():
+		return "stop:dead"
+	var fallen := false
+	for hid in run.party:
+		if float(run.hp[hid]) <= 0.0:
+			fallen = true
+	if fallen or party_hp_frac() < AUTOPILOT_MIN_HP:
+		return "stop:weak"
+	var reached := run.depth >= run.autopilot
+	if at_exit():
+		return "home"
+	if not reached:
+		return "deeper"
+	if at_rest():
+		return "home"
+	if stairs_npc() == "guide":
+		return "guide"
+	# Kein sicherer Ausgang hier: weiter bis zum nächsten – aber nicht endlos
+	if run.depth >= run.autopilot + 4:
+		return "stop:noexit"
+	return "deeper"
+
 func party_alive() -> bool:
 	for hid in run.hp.keys():
 		if float(run.hp[hid]) > 0.0:
@@ -1080,6 +1130,8 @@ func _make_enemy(eid: String, slot: int, elite := false) -> Combat.Unit:
 		var hid: String = run.party[run.rng.randi_range(0, run.party.size() - 1)]
 		u.shape = String(Defs.CLASSES[Defs.hero_def(hid)["class"]]["shape"])
 		u.accent = Color("c2c3c7")
+		if d.get("fallen", false):
+			u.accent = Color("8a3c6c")
 	var hm := Defs.enemy_hp_mult(run.sd(), run.sk(), run.floors()) * run.hp_mult()
 	var am := Defs.enemy_atk_mult(run.sd(), run.sk(), run.floors()) * run.atk_mult()
 	if elite:
@@ -1092,7 +1144,7 @@ func _make_enemy(eid: String, slot: int, elite := false) -> Combat.Unit:
 	return u
 
 func build_enemies(kind: String) -> Array:
-	var dg: Dictionary = Defs.foes(run.dungeon, run.element())
+	var dg: Dictionary = run.foes()
 	var front: Array = dg["front"]
 	var back: Array = dg["back"]
 	var list: Array = []
@@ -1107,9 +1159,16 @@ func build_enemies(kind: String) -> Array:
 			if na >= 2:
 				list.append(_make_enemy(adds[2], 2))
 			if na >= 3 and run.depth > 1:
-				list.append(_make_enemy(adds[1], 3))
+				var a3: String = adds[1]
+				# Ab Kapitel 2 der Hauptgruft schickt Vorrax einen seiner Brut als Leibwache
+				if run.is_main() and Defs.main_chapter(run.depth) >= 1 and dg["boss"] != "seal_keeper":
+					a3 = _brood_pick(r, false)
+				list.append(_make_enemy(a3, 3))
 		"elite":
-			list.append(_make_enemy(front[r.randi_range(0, front.size() - 1)], 0, true))
+			var ef: String = front[r.randi_range(0, front.size() - 1)]
+			if run.is_main() and r.randf() < Defs.brood_chance(run.depth):
+				ef = _brood_pick(r, false)
+			list.append(_make_enemy(ef, 0, true))
 			var ne := _scaled_count(3 if run.depth >= 5 else 2) - 1
 			if ne >= 1:
 				list.append(_make_enemy(front[r.randi_range(0, front.size() - 1)], 1))
@@ -1123,9 +1182,17 @@ func build_enemies(kind: String) -> Array:
 				n += 1
 			n = _scaled_count(n)
 			for i in n:
-				var pool: Array = front if i < 2 or r.randf() < 0.35 else back
-				list.append(_make_enemy(pool[r.randi_range(0, pool.size() - 1)], i))
+				var is_back := not (i < 2 or r.randf() < 0.35)
+				var pool: Array = back if is_back else front
+				var eid: String = pool[r.randi_range(0, pool.size() - 1)]
+				if run.is_main() and r.randf() < Defs.brood_chance(run.depth):
+					eid = _brood_pick(r, is_back)
+				list.append(_make_enemy(eid, i))
 	return list
+
+func _brood_pick(r: RandomNumberGenerator, back: bool) -> String:
+	var pool: Array = Defs.BROOD["back"] if back else Defs.BROOD["front"]
+	return pool[r.randi_range(0, pool.size() - 1)]
 
 func build_heroes() -> Array:
 	var list: Array = []
