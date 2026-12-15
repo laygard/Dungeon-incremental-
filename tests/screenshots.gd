@@ -146,6 +146,10 @@ func _initialize() -> void:
 		await _frames(10)
 		_save("05t_combat_" + el)
 		G.run.in_combat = ""
+		main.go("combat", {"kind": "boss"})
+		await _frames(10)
+		_save("05u_boss_" + el)
+		G.run.in_combat = ""
 	G.run.mission["element"] = "none"
 	G.run.dungeon = 1
 	await _shot(main, "04t_floor_sewer", "floor")

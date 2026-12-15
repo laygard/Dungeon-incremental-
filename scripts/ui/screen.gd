@@ -64,6 +64,20 @@ func _ready() -> void:
 	build()
 	if nav_tab != "":
 		outer.add_child(Chrome.nav_bar(nav_tab, self))
+	_unblock_scroll.call_deferred(self, false)
+
+## Reine Control/ColorRect/Panel-Knoten (Abstandhalter, Zeichenflächen) fangen
+## Touch sonst ab – in Scrollbereichen lassen wir Wischgesten durch.
+func _unblock_scroll(n: Node, inside: bool) -> void:
+	if not is_instance_valid(n):
+		return
+	var inn := inside or n is ScrollContainer
+	if inn and n is Control and not (n is BaseButton or n is LineEdit or n is ScrollBar):
+		var c := n as Control
+		if c.mouse_filter == Control.MOUSE_FILTER_STOP:
+			c.mouse_filter = Control.MOUSE_FILTER_PASS
+	for ch in n.get_children():
+		_unblock_scroll(ch, inn)
 
 func build() -> void:
 	pass

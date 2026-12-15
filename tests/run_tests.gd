@@ -45,6 +45,7 @@ func _initialize() -> void:
 	_test_commissions()
 	_test_events()
 	_test_mats()
+	_test_element_foes()
 	_test_town()
 	_test_combat_sim()
 	_test_new_heroes()
@@ -896,3 +897,31 @@ func _test_ui() -> void:
 	check(TranslationServer.translate("BTN_BANK") == "SICHERN", "Deutsch aktiv")
 	main.queue_free()
 	await process_frame
+
+func _test_element_foes() -> void:
+	print("\n[Element-Gegner]")
+	_fresh()
+	var expect := {"ice": "ice_queen", "fire": "magma_wyrm", "venom": "spider_queen"}
+	for el in expect.keys():
+		var seen := {}
+		var boss_ok := true
+		for i in 30:
+			G.start_run(i % 2)
+			G.run.mission = {"tier": 0, "element": el, "floors": 10}
+			G.run.depth = 6
+			for u in G.build_enemies("fight") + G.build_enemies("elite"):
+				seen[u.id] = true
+				check(PixelSprites.SPRITES.has(u.shape), "Sprite vorhanden: %s" % u.shape)
+			var bl: Array = G.build_enemies("boss")
+			boss_ok = boss_ok and bl[0].id == expect[el]
+		var own := 0
+		for k in (Defs.ELEMENT_FOES[el]["front"] + Defs.ELEMENT_FOES[el]["back"]):
+			if seen.has(k):
+				own += 1
+		check(own >= 3, "%s: eigene Gegner tauchen auf %s" % [el, seen.keys()])
+		check(boss_ok, "%s: eigener Boss" % el)
+		for k in Defs.ELEMENT_FOES[el]["front"] + Defs.ELEMENT_FOES[el]["back"] + [expect[el]]:
+			check(tr(Defs.ENEMIES[k]["name"]) != Defs.ENEMIES[k]["name"], "Name übersetzt: %s" % k)
+	G.start_run(0)
+	G.run.mission = {"tier": 0, "element": "none", "floors": 10}
+	check(G.build_enemies("boss")[0].id == "ash_lord", "Ohne Element: Aschefürst bleibt Boss")

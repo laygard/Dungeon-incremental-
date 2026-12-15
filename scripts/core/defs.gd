@@ -194,7 +194,60 @@ const ENEMIES := {
 		"pattern": [["poison_all", 0.4], ["heal_allies", 1.5], ["attack", 0.9]]},
 	"rat_king": {"name": "EN_RAT_KING", "hp": 280.0, "atk": 10.0, "row": "front", "shape": "boss_rat", "boss": true,
 		"pattern": [["poison_all", 0.5], ["attack", 1.5], ["attack_all", 0.8], ["block", 2.0]]},
+	# Eis-Gegner: zäh, schwächen die Helden
+	"frost_wight": {"name": "EN_FROST_WIGHT", "hp": 22.0, "atk": 5.0, "row": "front", "shape": "wight",
+		"pattern": [["attack", 1.0], ["weak", 1], ["attack", 1.2]]},
+	"ice_golem": {"name": "EN_ICE_GOLEM", "hp": 44.0, "atk": 5.0, "row": "front", "shape": "golem_ice",
+		"pattern": [["block", 1.8], ["attack", 1.4], ["attack", 1.0]]},
+	"snow_wolf": {"name": "EN_SNOW_WOLF", "hp": 16.0, "atk": 7.0, "row": "front", "shape": "wolf",
+		"pattern": [["attack", 1.1], ["attack", 1.2], ["weak", 1]]},
+	"frost_witch": {"name": "EN_FROST_WITCH", "hp": 18.0, "atk": 5.0, "row": "back", "shape": "witch_ice",
+		"pattern": [["attack_all", 0.55], ["weak", 2], ["guard_all", 0.9]]},
+	"ice_queen": {"name": "EN_ICE_QUEEN", "hp": 230.0, "atk": 8.0, "row": "front", "shape": "boss_ice", "boss": true,
+		"pattern": [["attack_all", 0.7], ["weak", 2], ["attack", 1.4], ["guard_all", 1.5]]},
+	# Feuer-Gegner: schlagen hart zu, verbrennen
+	"imp": {"name": "EN_IMP", "hp": 12.0, "atk": 6.0, "row": "front", "shape": "imp",
+		"pattern": [["burn", 0.6], ["attack", 1.1]]},
+	"magma_golem": {"name": "EN_MAGMA_GOLEM", "hp": 38.0, "atk": 6.0, "row": "front", "shape": "golem_magma",
+		"pattern": [["attack", 1.3], ["block", 1.4], ["burn", 0.7]]},
+	"hellhound": {"name": "EN_HELLHOUND", "hp": 15.0, "atk": 8.0, "row": "front", "shape": "hound_fire",
+		"pattern": [["attack", 1.2], ["burn", 0.5], ["attack", 1.0]]},
+	"pyromancer": {"name": "EN_PYROMANCER", "hp": 16.0, "atk": 6.0, "row": "back", "shape": "pyro",
+		"pattern": [["burn_all", 0.5], ["attack_all", 0.6], ["attack", 1.0]]},
+	"magma_wyrm": {"name": "EN_MAGMA_WYRM", "hp": 210.0, "atk": 10.0, "row": "front", "shape": "boss_wyrm", "boss": true,
+		"pattern": [["burn_all", 0.6], ["attack", 1.6], ["attack_all", 0.9], ["block", 1.8]]},
+	# Gift-Gegner: vergiften, heilen sich gegenseitig
+	"spider": {"name": "EN_SPIDER", "hp": 14.0, "atk": 5.0, "row": "front", "shape": "spider",
+		"pattern": [["poison", 0.7], ["attack", 1.0], ["attack", 1.1]]},
+	"bog_toad": {"name": "EN_BOG_TOAD", "hp": 34.0, "atk": 5.0, "row": "front", "shape": "toad",
+		"pattern": [["block", 1.4], ["poison", 0.8], ["attack", 1.3]]},
+	"viper": {"name": "EN_VIPER", "hp": 15.0, "atk": 7.0, "row": "front", "shape": "snake",
+		"pattern": [["attack", 1.0], ["poison", 0.9]]},
+	"bog_witch": {"name": "EN_BOG_WITCH", "hp": 18.0, "atk": 5.0, "row": "back", "shape": "witch_bog",
+		"pattern": [["poison_all", 0.45], ["heal_allies", 1.4], ["attack", 0.9]]},
+	"spider_queen": {"name": "EN_SPIDER_QUEEN", "hp": 240.0, "atk": 9.0, "row": "front", "shape": "boss_spider", "boss": true,
+		"pattern": [["poison_all", 0.55], ["attack", 1.4], ["heal_allies", 2.0], ["attack_all", 0.8]]},
 }
+## Element-Dungeons bringen eigene Gegner mit (gemischt mit einzelnen Einheimischen).
+const ELEMENT_FOES := {
+	"ice": {"front": ["frost_wight", "ice_golem", "snow_wolf"], "back": ["frost_witch"],
+		"boss": "ice_queen", "boss_adds": ["snow_wolf", "frost_wight", "frost_witch"]},
+	"fire": {"front": ["imp", "magma_golem", "hellhound"], "back": ["pyromancer"],
+		"boss": "magma_wyrm", "boss_adds": ["imp", "hellhound", "pyromancer"]},
+	"venom": {"front": ["spider", "bog_toad", "viper"], "back": ["bog_witch"],
+		"boss": "spider_queen", "boss_adds": ["spider", "viper", "bog_witch"]},
+}
+
+## Gegnerliste eines Laufs: Element-Gegner ersetzen die Einheimischen größtenteils,
+## je ein einheimischer Frontgegner bleibt dabei.
+static func foes(dungeon: int, element: String) -> Dictionary:
+	var dg: Dictionary = DUNGEONS[dungeon]
+	if not ELEMENT_FOES.has(element):
+		return {"front": dg["front"], "back": dg["back"], "boss": dg["boss"], "boss_adds": dg["boss_adds"]}
+	var ef: Dictionary = ELEMENT_FOES[element]
+	var fr: Array = (ef["front"] as Array).duplicate()
+	fr.append((dg["front"] as Array)[0])
+	return {"front": fr, "back": ef["back"], "boss": ef["boss"], "boss_adds": ef["boss_adds"]}
 
 # --- Dungeons ----------------------------------------------------------------------
 const DUNGEONS := [

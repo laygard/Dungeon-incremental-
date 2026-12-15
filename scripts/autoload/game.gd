@@ -865,7 +865,7 @@ func _make_enemy(eid: String, slot: int, elite := false) -> Combat.Unit:
 	return u
 
 func build_enemies(kind: String) -> Array:
-	var dg: Dictionary = Defs.DUNGEONS[run.dungeon]
+	var dg: Dictionary = Defs.foes(run.dungeon, run.element())
 	var front: Array = dg["front"]
 	var back: Array = dg["back"]
 	var list: Array = []

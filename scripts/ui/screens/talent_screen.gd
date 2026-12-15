@@ -14,6 +14,7 @@ var tree: Control
 var scroll: ScrollContainer
 var detail: VBoxContainer
 var rows := 5
+var _down_scroll := 0
 
 func _init() -> void:
 	building_id = "temple"
@@ -35,6 +36,8 @@ func build() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	tp.add_child(scroll)
 	tree = Control.new()
+	# Wischgesten müssen bis zum ScrollContainer durchkommen (Control blockt sonst).
+	tree.mouse_filter = Control.MOUSE_FILTER_PASS
 	tree.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var th := TOP + (rows + 1) * GAP.y + 30
 	tree.custom_minimum_size = Vector2(0, th)
@@ -103,7 +106,12 @@ func _node(id: String, sleeping: bool) -> Control:
 		b.modulate = Color(0.35, 0.35, 0.42, 0.7)
 	elif not avail:
 		b.modulate = Color(0.55, 0.55, 0.6)
+	b.mouse_filter = Control.MOUSE_FILTER_PASS
+	b.button_down.connect(func(): _down_scroll = scroll.scroll_vertical)
 	b.pressed.connect(func():
+		# Wurde gewischt statt getippt? Dann nichts auswählen.
+		if absi(scroll.scroll_vertical - _down_scroll) > 6:
+			return
 		sel = id
 		go("talents", {"sel": id, "scroll": scroll.scroll_vertical}))
 	UIKit.juice(b)
