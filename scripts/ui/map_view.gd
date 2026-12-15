@@ -260,8 +260,8 @@ func room_size_class(i: int) -> int:
 		k = maxi(k, 1)
 	return k
 
-const _SIZE_BASE := [0.44, 0.6, 0.78]
-const _SIZE_SPAN := [0.1, 0.14, 0.1]
+const _SIZE_BASE := [0.56, 0.68, 0.82]
+const _SIZE_SPAN := [0.08, 0.1, 0.08]
 func _room_scale(i: int) -> Vector2:
 	var h := _room_hash(i) / 195
 	var k := room_size_class(i)
@@ -313,9 +313,47 @@ func room_center(i: int) -> Vector2:
 
 func room_rect(i: int) -> Rect2:
 	var cs := cell_size()
-	var sc := _room_scale(i) + (Vector2(0.06, 0.0) if transposed else Vector2.ZERO)
+	var sc := (_room_scale(i) + (Vector2(0.06, 0.0) if transposed else Vector2.ZERO)).min(Vector2(0.92, 0.92))
 	var rs := Vector2(floor(cs.x * sc.x / PX) * PX, floor(cs.y * sc.y / PX) * PX)
-	return Rect2(room_center(i) - rs / 2.0 - Vector2(0, 8), rs)
+	var r := Rect2(room_center(i) - rs / 2.0 - Vector2(0, 8), rs)
+	var t := String(m["rooms"][i]["t"])
+	if t == "boss":
+		r = _grow_into_free(i, r, 0.55, 0.5)
+	elif FloorMap.BLOCKING.has(t):
+		r = _grow_into_free(i, r, 0.28, 0.26)
+	return r
+
+## Kampf- und Bossräume breiten sich in freie Nachbarzellen aus (Platz für alle Figuren).
+## Normale Kampfräume höchstens 0,28 Zellen je Seite – zwei Räume treffen sich so nie.
+func _grow_into_free(i: int, r: Rect2, fx: float, fy: float) -> Rect2:
+	var cs := cell_size()
+	var d := dims()
+	var occ := {}
+	for k in m["rooms"].size():
+		occ[_cell(k)] = true
+	var c := _cell(i)
+	var free := func(v: Vector2i) -> bool:
+		return v.x >= 0 and v.y >= 0 and v.x < d.x and v.y < d.y and not occ.has(v)
+	var gx: float = floor(cs.x * fx / PX) * PX
+	var gy: float = floor(cs.y * fy / PX) * PX
+	var left: bool = free.call(c + Vector2i(-1, 0))
+	var right: bool = free.call(c + Vector2i(1, 0))
+	if left:
+		r.position.x -= gx
+		r.size.x += gx
+	if right:
+		r.size.x += gx
+	for dy in [-1, 1]:
+		var ok: bool = free.call(c + Vector2i(0, dy))
+		if left:
+			ok = ok and free.call(c + Vector2i(-1, dy))
+		if right:
+			ok = ok and free.call(c + Vector2i(1, dy))
+		if ok:
+			if dy < 0:
+				r.position.y -= gy
+			r.size.y += gy
+	return r
 
 ## Knickpunkte des Gangs zwischen zwei Nachbarräumen (Bildschirmkoordinaten).
 func corridor_corners(a: int, b: int) -> Array:

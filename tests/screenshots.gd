@@ -219,6 +219,9 @@ func _initialize() -> void:
 		rm["seen"] = true
 	G.run.doors = ["fight", "elite", "gamble"]
 	await _shot(main, "04_floor", "floor")
+	_move_to_room(G, ["fight", "elite"], "")
+	main.go("floor")
+	await _frames(4)
 	main.current._auto_battle("fight")
 	await _frames(70)
 	_save("17_auto_battle")
@@ -286,6 +289,11 @@ func _initialize() -> void:
 	await _frames(40)
 	_save("07_boss")
 	G.run.in_combat = ""
+	G.run.depth = G.run.floors()
+	G.gen_doors()
+	for rm in G.run.map["rooms"]:
+		rm["seen"] = true
+	_move_to_room(G, ["boss"], "")
 	main.go("floor")
 	await _frames(4)
 	main.current._auto_battle("boss")
@@ -399,3 +407,15 @@ func _save(name: String) -> void:
 	var img := root.get_viewport().get_texture().get_image()
 	img.save_png(out + "/" + name + ".png")
 	print("saved ", name)
+
+
+## Für Kampf-Screenshots: Party in einen Kampfraum stellen (optional als Bossraum).
+func _move_to_room(G, types: Array, as_type: String) -> void:
+	var rooms: Array = G.run.map["rooms"]
+	for k in range(rooms.size() - 1, 0, -1):
+		if types.has(String(rooms[k]["t"])):
+			if as_type != "":
+				rooms[k]["t"] = as_type
+			rooms[k]["seen"] = true
+			G.run.map["pos"] = k
+			return

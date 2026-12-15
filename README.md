@@ -17,7 +17,7 @@ Das vollständige Spielkonzept steht in [`KONZEPT.md`](KONZEPT.md).
 ## Was der Prototyp kann (v0.18)
 
 - **Einfacher manueller Kampf:** Eine Fähigkeit antippen genügt. Das Ziel wird automatisch gewählt, und danach ist der nächste Held dran. Wer will, tippt vorher einen Gegner an und legt so das Ziel fest. Jede Fähigkeit zeigt ihre Wirkung direkt auf dem Knopf, z. B. „12 Schaden · alle Gegner“, „heilt 8“ oder „bereit in 2 Runden“. Ist keine Aktion mehr möglich, sind die Gegner automatisch dran. Mit „Auto-Zug“ spielt die KI den Rest des Zugs. „Nach vorne“ erscheint nur, wenn ein Nahkämpfer hinten steht.
-- **Räume in vielen Formen und Größen:** Es gibt Oval, Achteck, Kreuz, L-Form, T-Form, abgerundete Räume und Rechtecke, in klein, mittel und groß. Bossräume sind immer groß.
+- **Räume in vielen Formen und Größen:** Es gibt Oval, Achteck, Kreuz, L-Form, T-Form, abgerundete Räume und Rechtecke, in klein, mittel und groß. Alle Räume sind größer als zuvor. Kampf- und Bossräume dehnen sich zusätzlich in freie Nachbarfelder aus, damit die Figuren nicht gedrängt stehen; der Bossraum ist dabei am größten.
 - **Vier neue Heldenklassen:**
   - Druidin Elowen: Dornen, Gift und Heilung
   - Hexenjäger Kaspar: Markieren und Hinrichten
