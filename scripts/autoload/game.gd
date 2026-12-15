@@ -696,6 +696,15 @@ func gen_doors() -> void:
 			dens += 1
 			if dens > 1:
 				r["t"] = "fight"
+	# Auftragsart spürbar machen: je Level wird ein Raum passend umgewandelt
+	var conv: Dictionary = {"hunt": ["fight", "elite"], "treasure": ["fight", "treasure"],
+		"mystery": ["fight", "event"], "purge": ["shrine", "fight"]}
+	var mk := String(run.mission.get("mod", ""))
+	if conv.has(mk) and not run.is_boss_floor():
+		for rm in run.map["rooms"]:
+			if rm["t"] == conv[mk][0]:
+				rm["t"] = conv[mk][1]
+				break
 	run.map["npc"] = _stairs_npc()
 	FloorMap.enter(run.map, 0)
 	var doors: Array = []
