@@ -14,7 +14,16 @@ Das vollständige Spielkonzept steht in [`KONZEPT.md`](KONZEPT.md).
 | **Helden & Prestige** | **Krämerladen** | **Kampf (manuell)** |
 | ![](docs/screenshots/03_heroes.png) | ![](docs/screenshots/13_store.png) | ![](docs/screenshots/06_combat_hit.png) |
 
-## Was der Prototyp kann (v0.17)
+## Was der Prototyp kann (v0.18)
+
+- **Einfacher manueller Kampf:** Eine Fähigkeit antippen genügt. Das Ziel wird automatisch gewählt, und danach ist der nächste Held dran. Wer will, tippt vorher einen Gegner an und legt so das Ziel fest. Jede Fähigkeit zeigt ihre Wirkung direkt auf dem Knopf, z. B. „12 Schaden · alle Gegner“, „heilt 8“ oder „bereit in 2 Runden“. Ist keine Aktion mehr möglich, sind die Gegner automatisch dran. Mit „Auto-Zug“ spielt die KI den Rest des Zugs. „Nach vorne“ erscheint nur, wenn ein Nahkämpfer hinten steht.
+- **Räume in vielen Formen und Größen:** Es gibt Oval, Achteck, Kreuz, L-Form, T-Form, abgerundete Räume und Rechtecke, in klein, mittel und groß. Bossräume sind immer groß.
+- **Vier neue Heldenklassen:**
+  - Druidin Elowen: Dornen, Gift und Heilung
+  - Hexenjäger Kaspar: Markieren und Hinrichten
+  - Schamanin Yara: Totems und Gewitter
+  - Klingentänzerin Liora: Ausweichen und Klingensturm
+  Jede Klasse hat eigene Waffen und einen eigenen Heldenpfad.
 
 - **Alle sieben Dungeons spielbar:** Im *Spiegelabgrund* werfen Spiegelwesen einen Teil des Schadens auf den Angreifer zurück, und Spiegelbilder sehen aus wie deine eigenen Helden. Der Boss ist Narziss, Herr der Scherben. Im *Gierschlund* fressen sich Schlundwürmer und Gierdämonen jede Runde stärker, Münzgespenster klauen Beute. Der Boss ist der Gierschlund selbst.
 - **Heldenpfade im Tempel:** Neuer Reiter neben dem Talentbaum. Jede der 11 Klassen hat einen eigenen Ast:

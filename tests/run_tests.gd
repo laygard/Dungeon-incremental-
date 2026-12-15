@@ -890,10 +890,14 @@ func _test_ui() -> void:
 		check(cs.combat != null and cs.views.size() >= 6, "Kampf '%s' aufgebaut (%d Einheiten)" % [k, cs.views.size()])
 		# Eine Fähigkeit über die UI auslösen
 		var h: Combat.Unit = cs.selected
-		cs._on_ability(h.abilities[0])
-		if cs.pending != "":
-			cs._on_unit_tapped(cs.combat.valid_targets(h, cs.pending)[0])
-		check(cs.combat.energy < cs.combat.max_energy, "Fähigkeit per UI eingesetzt")
+		var e0: int = cs.combat.energy
+		for ab in h.abilities:
+			if cs.combat.can_use(h, ab) == "":
+				cs._on_ability(ab)
+				break
+		check(cs.combat.energy < e0, "Fähigkeit per UI mit einem Tipp eingesetzt (Ziel automatisch)")
+		if cs.combat.result == "" and cs.combat.energy > 0:
+			check(cs.selected != null and cs.selected.alive(), "danach ist automatisch ein Held am Zug")
 	main.go("run_end", {"died": true, "depth": 4, "lost": 123.0, "souls": 3.0, "items": 1})
 	await process_frame
 	check(main.current.get_child_count() > 0, "Bildschirm 'run_end' baut auf")

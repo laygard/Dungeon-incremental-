@@ -6,12 +6,14 @@ var kind := "fight"
 var views := {}            # Combat.Unit -> UnitView
 var stage: Stage
 var selected: Combat.Unit = null
-var pending := ""
 var busy := false
 var info: Label
 var energy_lbl: Label
 var ability_grid: GridContainer
 var end_btn: Button
+var auto_btn: Button
+var turn_lbl: Label
+var focus: Combat.Unit = null   # vom Spieler markiertes Ziel (optional)
 var swap_btn: Button
 var fx_layer: Control
 var sfx_words: PackedStringArray
@@ -44,32 +46,36 @@ func build() -> void:
 	info.custom_minimum_size = Vector2(0, 24)
 	root.add_child(info)
 
-	# Aktionsleiste (Querformat): Energie | 4 Fähigkeiten | Tauschen | Zug beenden
-	# Hochformat: Energie + Tauschen + Zug beenden oben, Fähigkeiten darunter
+	# Aktionsleiste – bewusst einfach: Wer ist dran + Energie, darunter große Fähigkeitskarten
+	# (1× tippen = ausführen, Ziel automatisch), unten „Auto-Zug“ und „Zug beenden“.
 	var pt := UIKit.portrait()
-	var bottom: BoxContainer = UIKit.vbox(6) if pt else UIKit.hbox(8)
+	var bottom := UIKit.vbox(6)
 	root.add_child(bottom)
-	var row1: BoxContainer = UIKit.hbox(8) if pt else bottom
-	if pt:
-		bottom.add_child(row1)
+	var row1 := UIKit.hbox(8)
+	bottom.add_child(row1)
+	turn_lbl = UIKit.label("", 20, UIKit.BONE)
+	turn_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row1.add_child(turn_lbl)
 	energy_lbl = UIKit.label("", 24, UIKit.GOLD)
-	energy_lbl.custom_minimum_size = Vector2(130, 0)
+	energy_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row1.add_child(energy_lbl)
 	ability_grid = GridContainer.new()
-	ability_grid.columns = 4
+	ability_grid.columns = 2 if pt else 4
 	ability_grid.add_theme_constant_override("h_separation", 8)
+	ability_grid.add_theme_constant_override("v_separation", 6)
 	ability_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(ability_grid)
-	if pt:
-		var sp := Control.new()
-		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row1.add_child(sp)
-	swap_btn = UIKit.button(tr("BTN_SWAP"), _on_swap, 17, 60)
-	swap_btn.custom_minimum_size.x = 150
-	row1.add_child(swap_btn)
-	end_btn = UIKit.accent_button(tr("BTN_END_TURN"), _on_end_turn, accent, 19, 60)
-	end_btn.custom_minimum_size.x = 170
-	row1.add_child(end_btn)
+	var row2 := UIKit.hbox(8)
+	bottom.add_child(row2)
+	swap_btn = UIKit.button(tr("BTN_SWAP"), _on_swap, 16, 56)
+	swap_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row2.add_child(swap_btn)
+	auto_btn = UIKit.button(tr("BTN_AUTO_TURN"), _on_auto_turn, 17, 56)
+	auto_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row2.add_child(auto_btn)
+	end_btn = UIKit.accent_button(tr("BTN_END_TURN"), _on_end_turn, accent, 18, 56)
+	end_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row2.add_child(end_btn)
 
 	fx_layer = Control.new()
 	fx_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -116,103 +122,213 @@ func _layout_units(animated := false) -> void:
 			v.position = p
 
 # --- Anzeige ------------------------------------------------------------------------
+const _TGT := {"all_enemies": "TGT_ALL_ENEMIES", "front_enemies": "TGT_FRONT", "all_allies": "TGT_PARTY", "self": "TGT_SELF"}
+
+## Kurze, verständliche Wirkung einer Fähigkeit („12 Schaden · alle Gegner“).
+func _effect_line(h: Combat.Unit, ab: Dictionary) -> String:
+	var parts := PackedStringArray()
+	for fx in ab["fx"]:
+		var m := float(fx.get("m", 0.0)) * h.atk
+		match String(fx["t"]):
+			"dmg":
+				parts.append(tr("FX_DMG") % int(round(m)))
+			"dice_dmg":
+				parts.append(tr("FX_DICE"))
+			"heal", "heal_lowest":
+				parts.append(tr("FX_HEAL") % int(round(m)))
+			"block", "self_block":
+				parts.append(tr("FX_BLOCK") % int(round(m)))
+			"burn":
+				parts.append(tr("FX_BURN"))
+			"poison":
+				parts.append(tr("FX_POISON"))
+			"status":
+				parts.append(tr("ST_" + String(fx["s"]).to_upper()))
+			"self_taunt":
+				parts.append(tr("ST_TAUNT"))
+			"cleanse":
+				parts.append(tr("FX_CLEANSE"))
+			"steal":
+				parts.append(tr("FX_GOLD"))
+			"blood_energy", "energy_gamble":
+				parts.append(tr("FX_ENERGY"))
+	if parts.size() > 2:
+		parts = parts.slice(0, 2)
+	var tg := String(ab["target"])
+	if _TGT.has(tg):
+		parts.append(tr(_TGT[tg]))
+	return " · ".join(parts)
+
+func _reason_text(reason: String, h: Combat.Unit, ab_id: String) -> String:
+	match reason:
+		"R_COOLDOWN":
+			return tr("FX_CD") % int(h.cooldowns.get(ab_id, 0))
+		"R_BACKROW":
+			return tr("FX_BACKROW")
+		"R_ENERGY":
+			return tr("FX_NO_ENERGY")
+	return tr(reason)
+
 func refresh() -> void:
-	var targets: Array = []
-	if pending != "" and selected:
-		targets = combat.valid_targets(selected, pending)
+	if focus and not focus.alive():
+		focus = null
 	for u in views.keys():
-		views[u].refresh(combat, u == selected, targets.has(u))
+		views[u].refresh(combat, u == selected, u == focus)
 	energy_lbl.text = tr("ENERGY") + " " + str(combat.energy) + "/" + str(combat.max_energy)
+	turn_lbl.text = (tr("TURN_OF") % tr(selected.name_key)) if selected and selected.alive() and combat.result == "" else ""
 	for c in ability_grid.get_children():
 		c.queue_free()
 	if selected and selected.alive():
-		var na: int = selected.abilities.size()
-		ability_grid.columns = 3 if na > 4 and UIKit.portrait() else maxi(4, na)
 		for ab_id in selected.abilities:
 			var ab: Dictionary = Defs.ABILITIES[ab_id]
 			var reason := combat.can_use(selected, ab_id)
-			var txt := "%s [%d]" % [tr(ab["name"]), int(ab["cost"])]
-			var cd := int(selected.cooldowns.get(ab_id, 0))
-			if cd > 0:
-				txt += "  (" + str(cd) + ")"
-			var b := UIKit.button(txt, func(): _on_ability(ab_id), 16, 60)
+			var line2 := _effect_line(selected, ab) if reason == "" else _reason_text(reason, selected, ab_id)
+			var txt := "%s  (%d)\n%s" % [tr(ab["name"]), int(ab["cost"]), line2]
+			var b := UIKit.button(txt, func(): _on_ability(ab_id), 15, 64)
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.disabled = reason != "" or busy
-			if pending == ab_id:
-				b.add_theme_stylebox_override("normal", UIKit.box(Color(0.25, 0.2, 0.05), UIKit.GOLD, 4, 4, 14))
 			ability_grid.add_child(b)
 	end_btn.disabled = busy or combat.result != ""
-	swap_btn.disabled = busy or selected == null or not combat.can_swap(selected)
+	auto_btn.disabled = busy or combat.result != ""
+	# Platztausch nur anbieten, wenn er gerade hilft: Nahkämpfer steht hinten
+	var need_swap := false
+	if selected and selected.alive() and not selected.front():
+		for ab_id in selected.abilities:
+			if Defs.ABILITIES[ab_id]["range"] == "melee":
+				need_swap = true
+	swap_btn.visible = need_swap
+	swap_btn.disabled = busy or not combat.can_swap(selected)
 	if info.text == "" and selected:
-		info.text = tr("HINT_PICK_ABILITY") % [tr(selected.name_key)]
+		info.text = tr("HINT_PICK_ABILITY")
 
 func _reposition_heroes() -> void:
 	_layout_units(true)
 
+## Kann dieser Held gerade irgendeine Fähigkeit einsetzen?
+func _can_act(h: Combat.Unit) -> bool:
+	if h == null or not h.alive() or h.st["stun"] > 0:
+		return false
+	for ab_id in h.abilities:
+		if combat.can_use(h, ab_id) == "" and (not combat.needs_target(ab_id) or not combat.valid_targets(h, ab_id).is_empty()):
+			return true
+	return false
+
 func _auto_select() -> void:
-	if selected and selected.alive() and selected.st["stun"] == 0:
+	if selected and _can_act(selected):
 		return
-	selected = null
+	_next_hero()
+
+## Nächsten Helden (in Platzreihenfolge, nach dem aktuellen) wählen, der noch handeln kann.
+func _next_hero() -> bool:
+	var order: Array = []
 	for slot in 4:
 		var h := combat.hero_in_slot(slot)
-		if h and h.alive() and h.st["stun"] == 0:
+		if h:
+			order.append(h)
+	var start := order.find(selected) + 1 if selected else 0
+	for k in order.size():
+		var h: Combat.Unit = order[(start + k) % order.size()]
+		if _can_act(h):
 			selected = h
-			return
+			return true
+	if selected == null or not selected.alive():
+		for h in order:
+			if h.alive():
+				selected = h
+				break
+	return false
+
+## Ziel automatisch: markiertes Ziel, sonst der schwächste erreichbare Gegner / verletzteste Verbündete.
+func _auto_target(ab_id: String) -> Combat.Unit:
+	var ts: Array = combat.valid_targets(selected, ab_id)
+	if ts.is_empty():
+		return null
+	if Defs.ABILITIES[ab_id]["target"] == "ally":
+		ts.sort_custom(func(a, b): return a.hp / a.max_hp < b.hp / b.max_hp)
+		return ts[0]
+	if focus and ts.has(focus):
+		return focus
+	ts.sort_custom(func(a, b): return a.hp < b.hp)
+	return ts[0]
 
 
 # --- Eingaben --------------------------------------------------------------------------
 func _on_unit_tapped(u: Combat.Unit) -> void:
-	if busy or combat.result != "":
+	if busy or combat.result != "" or not u.alive():
 		return
-	if pending != "" and selected and combat.valid_targets(selected, pending).has(u):
-		_execute(u)
-		return
-	if u.is_hero and u.alive():
+	if u.is_hero:
 		selected = u
-		pending = ""
-		info.text = tr("HINT_PICK_ABILITY") % [tr(u.name_key)]
-		refresh()
+		info.text = tr("HINT_PICK_ABILITY")
+	else:
+		focus = null if focus == u else u
+		info.text = (tr("HINT_FOCUS") % tr(u.name_key)) if focus else tr("HINT_PICK_ABILITY")
+	refresh()
 
 func _on_ability(ab_id: String) -> void:
 	if busy or selected == null:
 		return
 	var reason := combat.can_use(selected, ab_id)
 	if reason != "":
-		info.text = tr(reason)
+		info.text = _reason_text(reason, selected, ab_id)
 		return
-	var ab: Dictionary = Defs.ABILITIES[ab_id]
+	var target: Combat.Unit = null
 	if combat.needs_target(ab_id):
-		pending = ab_id
-		info.text = tr(ab["name"]) + ": " + tr(ab["name"] + "_D") + "\n" + tr("HINT_PICK_TARGET")
-		refresh()
-	else:
-		pending = ab_id
-		_execute(null)
-
-func _execute(target: Combat.Unit) -> void:
-	var ab_id := pending
-	pending = ""
+		target = _auto_target(ab_id)
+		if target == null:
+			return
 	if combat.use(selected, ab_id, target):
 		info.text = tr(Defs.ABILITIES[ab_id]["name"] + "_D")
 		_play(combat.take_events())
+		_after_action()
+
+## Nach jeder Aktion: nächster Held ist dran; kann keiner mehr, ist automatisch der Gegner dran.
+func _after_action() -> void:
+	if combat.result != "":
+		refresh()
+		_check_result()
+		return
+	if not _next_hero():
+		busy = true
+		info.text = tr("HINT_NO_MOVES")
+		refresh()
+		await get_tree().create_timer(0.7).timeout
+		busy = false
+		_on_end_turn()
+		return
 	refresh()
-	_check_result()
 
 func _on_swap() -> void:
 	if busy or selected == null:
 		return
 	if combat.swap(selected):
 		combat.take_events()
-		pending = ""
 		_reposition_heroes()
 		info.text = tr("HINT_SWAPPED")
+		_after_action()
+		return
 	refresh()
+
+## Auto-Zug: die KI spielt die restlichen Aktionen dieses Zugs (sichtbar), dann sind die Gegner dran.
+func _on_auto_turn() -> void:
+	if busy or combat.result != "":
+		return
+	busy = true
+	refresh()
+	while combat.result == "" and combat.auto_step():
+		_play(combat.take_events())
+		_layout_units(true)
+		refresh()
+		await get_tree().create_timer(0.45).timeout
+	busy = false
+	if combat.result != "":
+		_check_result()
+		return
+	_on_end_turn()
 
 func _on_end_turn() -> void:
 	if busy or combat.result != "":
 		return
 	busy = true
-	pending = ""
 	refresh()
 	combat.begin_enemy_phase()
 	_play(combat.take_events())
@@ -231,6 +347,7 @@ func _on_end_turn() -> void:
 	combat.end_enemy_phase()
 	_play(combat.take_events())
 	busy = false
+	selected = null
 	_auto_select()
 	info.text = ""
 	refresh()

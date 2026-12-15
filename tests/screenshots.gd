@@ -275,11 +275,10 @@ func _initialize() -> void:
 	await _frames(6)
 	var cs = main.current
 	var h = cs.selected
-	cs._on_ability(h.abilities[0])
+	cs._on_unit_tapped(cs.combat.enemies[0])
 	await _frames(4)
 	_save("05_combat_target")
-	if cs.pending != "":
-		cs._on_unit_tapped(cs.combat.valid_targets(h, cs.pending)[0])
+	cs._on_ability(h.abilities[0])
 	await _frames(8)
 	_save("06_combat_hit")
 	G.run.depth = 10

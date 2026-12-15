@@ -124,11 +124,12 @@ func battle_pos(u: Combat.Unit) -> Vector2:
 	var rr := room_rect(int(m["pos"]))
 	var front := u.slot < 2
 	var lane := u.slot % 2
-	var fx := 0.38 if front else 0.15
+	var odd := room_shape(int(m["pos"])) != 0
+	var fx := (0.38 if front else 0.15) + (0.05 if odd else 0.0)
 	if not u.is_hero:
 		fx = 1.0 - fx
 	var f: Figure = battle[u]
-	var feet := Vector2(rr.position.x + rr.size.x * fx, rr.position.y + rr.size.y * (0.50 if lane == 0 else 0.94))
+	var feet := Vector2(rr.position.x + rr.size.x * fx, rr.position.y + rr.size.y * ((0.52 if lane == 0 else 0.82) if odd else (0.50 if lane == 0 else 0.94)))
 	# vollständig im Raum halten
 	feet.x = clampf(feet.x, rr.position.x + f.size.x / 2.0, rr.end.x - f.size.x / 2.0)
 	feet.y = clampf(feet.y, rr.position.y + f.size.y - 6.0, rr.end.y)
@@ -245,11 +246,65 @@ func _room_hash(i: int) -> int:
 
 func _jitter(i: int) -> Vector2:
 	var h := _room_hash(i)
-	return Vector2((float(h % 15) - 7.0) / 7.0 * 0.07, (float((h / 15) % 13) - 6.0) / 6.0 * 0.06)
+	# große Räume wackeln weniger, damit sie Nachbarn nicht berühren
+	var free := (Vector2.ONE - _room_scale(i)) / 0.38
+	return Vector2((float(h % 15) - 7.0) / 7.0 * 0.07 * minf(free.x, 1.0), (float((h / 15) % 13) - 6.0) / 6.0 * 0.06 * minf(free.y, 1.0))
 
+## Größenklasse: 0 klein, 1 mittel, 2 groß (Kampfräume nie klein, Boss immer groß).
+func room_size_class(i: int) -> int:
+	var t := String(m["rooms"][i]["t"])
+	if t == "boss":
+		return 2
+	var k: int = [0, 1, 1, 2, 0, 2, 1][(_room_hash(i) / 31) % 7]
+	if FloorMap.BLOCKING.has(t) or i == 0:
+		k = maxi(k, 1)
+	return k
+
+const _SIZE_BASE := [0.44, 0.6, 0.78]
+const _SIZE_SPAN := [0.1, 0.14, 0.1]
 func _room_scale(i: int) -> Vector2:
 	var h := _room_hash(i) / 195
-	return Vector2(0.62 + float(h % 9) / 8.0 * 0.16, 0.58 + float((h / 9) % 9) / 8.0 * 0.16)
+	var k := room_size_class(i)
+	var b: float = _SIZE_BASE[k]
+	var sp: float = _SIZE_SPAN[k]
+	return Vector2(b + float(h % 9) / 8.0 * sp, b - 0.02 + float((h / 9) % 9) / 8.0 * sp)
+
+## Raumform: 0 Rechteck, 1 Oval, 2 Achteck, 3 Kreuz, 4/5 L-Form, 6 umgedrehtes T, 7 abgerundet.
+func room_shape(i: int) -> int:
+	if i == 0:
+		return 7
+	if String(m["rooms"][i]["t"]) == "boss":
+		return 2
+	return [0, 1, 2, 3, 4, 5, 6, 7, 1, 2][(_room_hash(i) / 7) % 10]
+
+## Liegt der Punkt (u, v ∈ 0..1 relativ zur Raumfläche) im Boden der Form?
+static func in_shape(shape: int, u: float, v: float) -> bool:
+	match shape:
+		1:
+			return pow(u * 2.0 - 1.0, 2) + pow(v * 2.0 - 1.0, 2) <= 1.04
+		2:
+			return absf(u - 0.5) + absf(v - 0.5) <= 0.78
+		3:
+			return (v >= 0.26 and v <= 0.9) or (u >= 0.3 and u <= 0.7)
+		4:
+			return not (u < 0.42 and v < 0.42)
+		5:
+			return not (u > 0.58 and v < 0.42)
+		6:
+			return v >= 0.42 or (u >= 0.3 and u <= 0.7)
+		7:
+			var cu := clampf(u, 0.2, 0.8)
+			var cv := clampf(v, 0.2, 0.8)
+			return Vector2((u - cu) / 0.2, (v - cv) / 0.2).length() <= 1.0
+	return true
+
+## Oberste Bodenkante der Form bei u (0..1 der Raumhöhe).
+func _shape_top(i: int, u: float) -> float:
+	var sh := room_shape(i)
+	var v := 0.0
+	while v < 1.0 and not in_shape(sh, u, v):
+		v += 0.02
+	return v
 
 func room_center(i: int) -> Vector2:
 	var c := Vector2(_cell(i)) + Vector2(0.5, 0.5) + _jitter(i)
@@ -423,7 +478,10 @@ func _gui_input(ev: InputEvent) -> void:
 # --- Licht & Stimmung -----------------------------------------------------------------
 func _torch_spots(i: int) -> Array:
 	var rr := room_rect(i)
-	return [Vector2(rr.position.x + rr.size.x * 0.2, rr.position.y - 12), Vector2(rr.position.x + rr.size.x * 0.8, rr.position.y - 12)]
+	var out: Array = []
+	for u in [0.25, 0.75]:
+		out.append(Vector2(rr.position.x + rr.size.x * u, rr.position.y + rr.size.y * _shape_top(i, u) - 12))
+	return out
 
 func _flick(seed_f: float) -> float:
 	return 0.82 + 0.1 * sin(_time * 11.0 + seed_f * 3.7) + 0.08 * sin(_time * 23.0 + seed_f * 1.3)
@@ -831,7 +889,7 @@ static var _base_cache := {}
 func _base_key() -> String:
 	var parts := PackedStringArray([str(Vector2i(size)), str(transposed), String(dtheme["id"])])
 	for r in m["rooms"]:
-		parts.append("%d,%d,%d" % [int(r["x"]), int(r["y"]), int(r.get("look", 0))])
+		parts.append("%d,%d,%d,%s" % [int(r["x"]), int(r["y"]), int(r.get("look", 0)), String(r["t"]).left(2)])
 	for l in m["links"]:
 		parts.append("%d-%d" % [int(l[0]), int(l[1])])
 	return ",".join(parts)
@@ -868,7 +926,17 @@ func _render() -> Image:
 	for i in m["rooms"].size():
 		var rpx := _room_px(i)
 		rects[i] = rpx
-		mark.call(rpx, i)
+		var sh := room_shape(i)
+		if sh == 0:
+			mark.call(rpx, i)
+			continue
+		var sw := float(maxi(1, rpx.size.x - 1))
+		var shh := float(maxi(1, rpx.size.y - 1))
+		for y in range(maxi(0, rpx.position.y), mini(H, rpx.end.y)):
+			for x in range(maxi(0, rpx.position.x), mini(W, rpx.end.x)):
+				if in_shape(sh, float(x - rpx.position.x) / sw, float(y - rpx.position.y) / shh):
+					walk[y * W + x] = 1
+					rid[y * W + x] = i
 	# Abstand zum nächsten Boden darunter (für Wandfronten) und Rand um den Boden
 	var below := PackedByteArray()
 	below.resize(W * H)
