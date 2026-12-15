@@ -14,7 +14,31 @@ Das vollständige Spielkonzept steht in [`KONZEPT.md`](KONZEPT.md).
 | **Helden & Prestige** | **Krämerladen** | **Kampf (manuell)** |
 | ![](docs/screenshots/03_heroes.png) | ![](docs/screenshots/13_store.png) | ![](docs/screenshots/06_combat_hit.png) |
 
-## Was der Prototyp kann (v0.22)
+## Was der Prototyp kann (v0.23)
+
+- **25 neue Gegner für die normalen Dungeons.** Jeder Dungeon hat jetzt mindestens 6 Gegner vorne und 3 hinten:
+  - Gruft: Gruftritter, Knochenschütze (steht einmal wieder auf), Ghast (heilt sich)
+  - Kanalisation: Schlammling (heilt sich), Rattenschwarm, Blutegelpriester
+  - Versunkene Kathedrale: Glöckner, Ertrunkene Statue (wirft Schaden zurück), Gezeitenirrlicht (flieht)
+  - Glutminen: Erzgolem, Grubenspinne, Schmelzer, Lampenkobold
+  - Schwarzmarkt: Halsabschneider (Hinrichtung), Pfandleiher (viel Beute), Wachhund
+  - Spiegelabgrund: Splitterhund, Kaleidoskop, Quecksilber
+  - Gierschlund: Gierling, Säurebrut (explodiert), Schlundprediger
+  - Element-Dungeons: Yeti (Eis), Salamander (Feuer), Myconid (Gift)
+- **Neue Gegner-Fähigkeiten:**
+  - **Heilen:** Manche Gegner heilen sich jede Runde ein Stück.
+  - **Rundumschlag:** Trifft die ganze vordere Reihe.
+- **Waffenvergleich beim Händler:** Jedes Angebot steht direkt neben der Waffe, die der Held gerade trägt. Verglichen werden:
+  - Seltenheit, Stufe, Verbesserung (+n), Stärke und die Stärke ab der nächsten Stufe
+  - Boni
+  - wie sich Angriff und Leben des Helden ändern würden
+  - Besseres ist grün, Schlechteres rot.
+- **Gefundene Waffen:**
+  - Im Anlegen-Dialog im Lager der Schmiede gibt es denselben Vergleich, für jeden Helden, der die Waffe tragen kann.
+  - Die Lager-Karten zeigen jetzt auch „▼ x % schwächer“.
+  - Die Run-Auswertung sagt, wie viele Funde stärker als die angelegten Waffen sind.
+
+### v0.22
 
 - **21 neue Kapitelbosse in der Hauptgruft:** Jedes Kapitel hat seinen eigenen Wächter, drei je Thema. Beispiele:
   - Knochenkoloss Ossarion, Lich Mortax (steht einmal wieder auf), Pestmutter Ulma (explodiert)

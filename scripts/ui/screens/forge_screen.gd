@@ -166,6 +166,10 @@ func _store_card(w: Dictionary) -> Control:
 			var gbox := UIKit.box(Color(0.2, 0.6, 0.3, 0.16), UIKit.GREEN, 2, 0, 8)
 			for st in ["normal", "hover", "pressed", "focus"]:
 				c.add_theme_stylebox_override(st, gbox)
+		elif gain < -0.005:
+			var wl := UIKit.label(tr("W_WORSE") % int(round(-gain * 100.0)), 14, UIKit.RED, HORIZONTAL_ALIGNMENT_LEFT)
+			wl.autowrap_mode = TextServer.AUTOWRAP_OFF
+			tv.add_child(wl)
 		# Button kennt die Größe seines Inhalts nicht → Mindesthöhe aus dem Inhalt
 		h.minimum_size_changed.connect(func(): c.custom_minimum_size.y = h.get_combined_minimum_size().y + 12)
 		c.custom_minimum_size.y = 64
@@ -188,11 +192,12 @@ func _equip_dialog(w: Dictionary) -> void:
 	var v := UIKit.vbox(10)
 	p.add_child(v)
 	v.add_child(UIKit.title(tr("EQ_T"), UIKit.GOLD, 28))
-	var head := UIKit.hbox(10)
-	head.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_child(head)
-	head.add_child(Chrome.weapon_icon(w, 44))
-	head.add_child(UIKit.label(Game.weapon_name(w) + "   ×" + Fmt._dec(Defs.weapon_mult(w), 2), 20, rc))
+	var hic := Chrome.weapon_icon(w, 44)
+	hic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(hic)
+	var hl := UIKit.label(Game.weapon_name(w) + "   ×" + Fmt._dec(Defs.weapon_mult(w), 2), 20, rc)
+	hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(hl)
 	var heroes: Array = Game.heroes_for_type(String(w["type"]))
 	if heroes.is_empty():
 		v.add_child(UIKit.label(tr("EQ_NONE"), 17, UIKit.GREY))
@@ -206,6 +211,7 @@ func _equip_dialog(w: Dictionary) -> void:
 		var ol := UIKit.label(tr("EQ_FOR") % [who, Game.weapon_name(old) + "  ×" + Fmt._dec(Defs.weapon_mult(old), 2)], 16, UIKit.BONE, HORIZONTAL_ALIGNMENT_LEFT)
 		ol.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		hv.add_child(ol)
+		hv.add_child(WeaponCompare.build(w, hid))
 		# Vergleich: so stark wäre die neue Waffe – ohne und mit Übertragen
 		var nm := Defs.weapon_mult(w)
 		var om := maxf(0.01, Defs.weapon_mult(old))

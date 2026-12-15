@@ -1146,6 +1146,7 @@ func _make_enemy(eid: String, slot: int, elite := false) -> Combat.Unit:
 	u.loot = float(d.get("loot", 0.0))
 	u.flee_at = int(d.get("flees", 0))
 	u.reflect = float(d.get("reflect", 0.0))
+	u.regen = float(d.get("regen", 0.0))
 	u.explode = float(d.get("explode", 0.0))
 	if d.get("mirror_hero", false) and run and not run.party.is_empty():
 		# Spiegelbild eines eigenen Helden: gleiche Gestalt, kaltes Spiegelglas

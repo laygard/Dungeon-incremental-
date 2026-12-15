@@ -34,6 +34,7 @@ class Unit:
 	var robbed := 0.0         # von Dieben geklautes Gold (zurück, wenn man sie besiegt)
 	var fled := false
 	var explode := 0.0        # explodiert beim Tod: Schaden (× Angriff) an allen Helden
+	var regen := 0.0          # heilt sich jede Runde um diesen Anteil der max. LP
 	var reflect := 0.0        # Anteil des erlittenen Schadens, der auf den Angreifer zurückfällt
 	var start_block := 0.0    # Heldenpfad: Schild zu Kampfbeginn (Anteil der max. LP)
 	var lifesteal := 0.0      # Heldenpfad: heilt sich um diesen Anteil des Schadens
@@ -541,6 +542,9 @@ func end_enemy_phase() -> void:
 	if result != "":
 		return
 	for e in enemies:
+		if e.alive() and e.regen > 0.0 and e.hp < e.max_hp:
+			_heal(e, e.max_hp * e.regen)
+	for e in enemies:
 		if e.alive():
 			_roll_intent(e, turn + 1)
 	turn += 1
@@ -605,6 +609,13 @@ func _do_intent(e: Unit) -> void:
 		"attack":
 			var t := _pick_hero_target(e)
 			if t:
+				_damage(t, e.atk * v * weak_mult)
+				_on_hit(e, t)
+		"attack_front":
+			# Frontschlag: trifft beide vorderen Helden (sonst alle, die übrig sind)
+			var hs := living(heroes)
+			var fr := hs.filter(func(h): return h.front())
+			for t in (fr if not fr.is_empty() else hs):
 				_damage(t, e.atk * v * weak_mult)
 				_on_hit(e, t)
 		"execute":
@@ -703,7 +714,7 @@ func intent_value(e: Unit) -> float:
 	var v: float = float(e.intent[1])
 	var weak_mult := 0.7 if e.st["weak"] > 0 else 1.0
 	match kind:
-		"attack", "attack_all", "drain", "execute":
+		"attack", "attack_all", "attack_front", "drain", "execute":
 			return ceilf(e.atk * v * weak_mult)
 		"block", "guard_all", "heal_allies", "burn", "burn_all", "poison", "poison_all":
 			return ceilf(e.atk * v)

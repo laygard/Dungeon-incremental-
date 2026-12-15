@@ -102,6 +102,12 @@ func _report() -> void:
 		for i in mini(ws.size(), 10):
 			fl.add_child(Chrome.weapon_icon(ws[i], 44))
 		lv.add_child(fl)
+		var better := 0
+		for w in ws:
+			if Game.weapon_gain(w) > 0.005:
+				better += 1
+		if better > 0:
+			lv.add_child(UIKit.label(tr("REP_BETTER") % better, 15, UIKit.GREEN, HORIZONTAL_ALIGNMENT_LEFT))
 	# --- Helden ---
 	var hp := UIKit.panel(UIKit.BLUE)
 	hp.size_flags_horizontal = Control.SIZE_EXPAND_FILL

@@ -54,6 +54,7 @@ func _initialize() -> void:
 	_test_brood()
 	_test_main_bosses()
 	_test_generators()
+	_test_dungeon_foes_v23()
 	_test_autopilot()
 	_test_bounties()
 	_test_board()
@@ -1531,3 +1532,49 @@ func _test_generators() -> void:
 	var gl: Dictionary = G.gen_hero(hr, 1)
 	check(String(gl["trait2"]) == "", "Niedriger Grad: eine Eigenschaft")
 	check(ItemGen.full_name("Bor", [0, 0], true) == "Bor Eisenfaust" and ItemGen.full_name("Bor", [0, 0], false) == "Bor Ironfist", "Nachnamen auf Deutsch und Englisch")
+
+func _test_dungeon_foes_v23() -> void:
+	var ids := ["crypt_knight", "bone_archer", "ghast", "sludge", "rat_swarm", "leech_priest", "bell_ringer", "drowned_statue",
+		"tide_wisp", "ore_golem", "pit_spider", "smelter", "cutthroat", "pawnbroker", "guard_dog", "shard_hound", "kaleidoscope",
+		"quicksilver", "greedling", "acid_brood", "maw_preacher", "yeti", "salamander", "myconid", "lamp_kobold"]
+	for id in ids:
+		var d: Dictionary = Defs.ENEMIES[id]
+		check(PixelSprites.SPRITES.has(String(d["shape"])), "%s hat eine Figur" % id)
+		var used := false
+		for dg in Defs.DUNGEONS:
+			if (dg["front"] as Array).has(id) or (dg["back"] as Array).has(id):
+				used = true
+		for ef in Defs.ELEMENT_FOES.values():
+			if (ef["front"] as Array).has(id) or (ef["back"] as Array).has(id):
+				used = true
+		check(used, "%s kommt in einem Dungeon vor" % id)
+	for dg in Defs.DUNGEONS:
+		check((dg["front"] as Array).size() >= 6 and (dg["back"] as Array).size() >= 3, "%s: mehr Gegnerauswahl" % dg["id"])
+	# Regeneration und Frontschlag
+	G.start_run(1)
+	var cb: Combat = G.create_combat("fight")
+	var e: Combat.Unit = G._make_enemy("sludge", 0)
+	cb.enemies = [e]
+	e.hp = e.max_hp * 0.5
+	var before := e.hp
+	cb.end_enemy_phase()
+	check(e.hp > before, "Brackschlamm regeneriert")
+	for h in cb.heroes:
+		h.block = 0.0
+		h.hp = h.max_hp
+	var rs: Combat.Unit = G._make_enemy("rat_swarm", 0)
+	cb.enemies = [rs]
+	rs.intent = ["attack_front", 1.0]
+	cb.actor = rs
+	cb._do_intent(rs)
+	var hit_front := 0
+	var hit_back := 0
+	for h in cb.heroes:
+		if h.hp < h.max_hp:
+			if h.front():
+				hit_front += 1
+			else:
+				hit_back += 1
+	check(hit_front >= 1 and hit_back == 0, "Frontschlag trifft nur vorne (%d vorne, %d hinten)" % [hit_front, hit_back])
+	G.run.in_combat = ""
+	G.end_run(false)

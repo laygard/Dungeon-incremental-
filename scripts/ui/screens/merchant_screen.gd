@@ -47,7 +47,8 @@ func _offer_card(i: int, o: Dictionary) -> Control:
 	v.add_child(ic)
 	v.add_child(UIKit.label(Game.weapon_name(w), 18, rc))
 	var who := Game.hero_for_weapon_type(w["type"])
-	v.add_child(UIKit.label(tr("FOR_HERO") % [tr(Defs.hero_def(who)["name"]) if who != "" else "-"] + " · ×" + Fmt._dec(Defs.weapon_mult(w), 2), 14, UIKit.GREY))
+	v.add_child(UIKit.label(tr("FOR_HERO") % [tr(Defs.hero_def(who)["name"]) if who != "" else "-"], 14, UIKit.GREY))
+	v.add_child(WeaponCompare.build(w, who))
 	var b: Button
 	if bool(o["sold"]):
 		b = UIKit.button(tr("SOLD"), func(): pass, 17, 50)
@@ -59,3 +60,4 @@ func _offer_card(i: int, o: Dictionary) -> Control:
 		b.disabled = float(Game.data["vault"]) < float(o["price"])
 	v.add_child(b)
 	return p
+
