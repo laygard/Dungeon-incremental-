@@ -67,6 +67,8 @@ static func mood(element: String) -> Color:
 			return Color("73eff7")
 		"venom":
 			return Color("a7f070")
+		"gold":
+			return Color("ffcd75")
 	return Color("8a7bd6")
 
 ## Schwebende Teilchen über einer Fläche: "dust" (steigt langsam), "ember" (Glut, steigt),

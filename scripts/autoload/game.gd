@@ -735,6 +735,11 @@ func gen_doors() -> void:
 	for k in (mod["w"] as Dictionary).keys():
 		weights[k] = float(weights.get(k, 1.0)) * float(mod["w"][k])
 	# Goblin-Höhle ist sehr selten (das Würfeln gibt es in der Taverne), höchstens einmal je Etage.
+	# Goldene Schatzkammer: fast nur Schätze und Goldgoblins
+	if run.element() == "gold":
+		weights["treasure"] = float(weights["treasure"]) * 2.5
+		weights["shrine"] = float(weights["shrine"]) * 0.6
+		weights["event"] = float(weights["event"]) * 0.5
 	var den := run.depth >= 3 and run.rng.randf() < 0.08
 	if den:
 		weights["gamble"] = 1.0
@@ -942,6 +947,8 @@ func _make_enemy(eid: String, slot: int, elite := false) -> Combat.Unit:
 	u.boss = d.get("boss", false)
 	u.revive = d.get("revive", false)
 	u.pattern = d["pattern"]
+	u.loot = float(d.get("loot", 0.0))
+	u.flee_at = int(d.get("flees", 0))
 	var hm := Defs.enemy_hp_mult(run.dungeon, run.depth, run.floors()) * run.hp_mult()
 	var am := Defs.enemy_atk_mult(run.dungeon, run.depth, run.floors()) * run.atk_mult()
 	if elite:
@@ -1025,20 +1032,40 @@ func create_combat(kind: String) -> Combat:
 	c.spell_mult = 1.0 + 0.10 * talent("spell") + tbonus("spell")
 	return c
 
+## Kampfwerte in die Run-Auswertung übernehmen (Schaden, Kills, Heilung …).
+func absorb_stats(c: Combat) -> void:
+	if run == null or c == null:
+		return
+	for id in c.stats.keys():
+		if not run.stats.has(id):
+			run.stats[id] = {}
+		for k in c.stats[id].keys():
+			run.stats[id][k] = float(run.stats[id].get(k, 0.0)) + float(c.stats[id][k])
+	c.stats = {}
+
+## Beute-Tagebuch: Gold je Quelle und Zähler (Kämpfe, Elite, Bosse, Truhen, Ereignisse).
+func journal(k: String, v: float = 1.0) -> void:
+	if run:
+		run.journal[k] = float(run.journal.get(k, 0.0)) + v
+
 ## Nach gewonnenem Kampf: HP übernehmen, Beute & EP vergeben.
 func on_combat_won(kind: String, c: Combat) -> Dictionary:
+	absorb_stats(c)
+	journal({"fight": "fights", "elite": "elites", "boss": "bosses"}.get(kind, "fights"))
 	run.in_combat = ""
 	run.room_rng_state = ""
 	for u in c.heroes:
 		run.hp[u.id] = u.hp
 		run.slots[u.id] = u.slot
-	track("kill", c.enemies.size())
-	run.kills += c.enemies.size()
+	var slain := c.enemies.filter(func(e): return not e.fled).size()
+	track("kill", slain)
+	run.kills += slain
 	if kind != "fight":
 		track("elite")
 	var mult := {"fight": 1.0, "elite": 2.2, "boss": 5.0}.get(kind, 1.0) as float
-	var gold := Defs.floor_gold(run.dungeon, run.depth) * mult * run.greed_mult() * gold_mult() * run.reward_mult() + c.stolen
+	var gold := maxf(0.0, Defs.floor_gold(run.dungeon, run.depth) * mult * run.greed_mult() * gold_mult() * run.reward_mult() + c.stolen)
 	run.bag += gold
+	journal("g_fight", gold)
 	var reward := {"gold": gold, "levels": [], "weapon": {}, "unlocked": false}
 	var xp := Defs.fight_xp(run.dungeon, run.depth) * mult * sqrt(float(Defs.tier(run.tier())["reward"]))
 	for u in c.heroes:
@@ -1090,6 +1117,8 @@ func open_treasure() -> Dictionary:
 	track("treasure")
 	var gold := Defs.floor_gold(run.dungeon, run.depth) * 1.6 * run.greed_mult() * gold_mult() * run.reward_mult()
 	run.bag += gold
+	journal("chests")
+	journal("g_chest", gold)
 	var reward := {"gold": gold, "levels": [], "weapon": {}, "mats": roll_mats("treasure")}
 	if run.rng.randf() < 0.35:
 		var w := roll_weapon()
@@ -1187,6 +1216,9 @@ func resolve_event(choice: String) -> Dictionary:
 		_:
 			key = "EV_LEAVE_R"
 	rw["ev_text"] = key
+	journal("events")
+	if rw.has("gold"):
+		journal("g_event", float(rw["gold"]))
 	track("event")
 	_room_done()
 	run.last_reward = rw
@@ -1284,7 +1316,9 @@ func save_run() -> void:
 func end_run(died: bool) -> Dictionary:
 	var souls: float = floor(Defs.souls_for(run.dungeon, run.depth) * (1.0 + 0.10 * (building_level("temple") - 1) + tbonus("souls")) * float(Defs.tier(run.tier())["reward"]) * pact_mult("souls"))
 	var summary := {"died": died, "depth": run.depth, "dungeon": run.dungeon, "souls": souls,
-		"gold": 0.0, "lost": 0.0, "items": run.items.size(), "rooms": run.rooms_done, "kills": run.kills}
+		"gold": 0.0, "lost": 0.0, "items": run.items.size(), "rooms": run.rooms_done, "kills": run.kills,
+		"stats": run.stats.duplicate(true), "journal": run.journal.duplicate(), "party": run.party.duplicate(),
+		"weapons": run.items.duplicate(true), "element": run.element()}
 	if bool(run.mission.get("paid", false)):
 		summary["mission"] = {"gold": float(run.mission["gold"]), "souls": float(run.mission["souls"]), "story": bool(run.mission.get("story", false))}
 	if died:
@@ -1676,7 +1710,25 @@ func mission_board() -> Array:
 		ms["foe"] = foe
 		ms["place"] = nm
 		out.append(ms)
+	# Ganz selten: die Goldene Schatzkammer (im schwersten freigeschalteten Dungeon)
+	var gv := gold_vault(unlocked, top)
+	if not gv.is_empty() and not done.has(String(gv["id"])):
+		out.insert(unlocked, gv)
 	return out
+
+## Gibt es in dieser Stunde eine Goldene Schatzkammer? Leeres Dictionary = nein.
+func gold_vault(unlocked: int, top: int, period := -1) -> Dictionary:
+	var p := mission_period() if period < 0 else period
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("goldvault" + str(p))
+	if r.randf() >= Defs.GOLD_VAULT_CHANCE:
+		return {}
+	var dg := maxi(0, unlocked - 1)
+	var ms := _mission(dg, "gold", r.randi_range(0, top), Defs.GOLD_VAULT_FLOORS, false, "c%d_gold" % p, 1, "")
+	ms["foe"] = "gold_goblin"
+	ms["place"] = r.randi_range(0, 99)
+	ms["rare"] = true
+	return ms
 
 func _mission(dg: int, el: String, t: int, fl: int, story: bool, id: String, size_i := 1, mod := "") -> Dictionary:
 	var md: Dictionary = Defs.MISSION_MODS.get(mod, Defs.MISSION_MODS[""])

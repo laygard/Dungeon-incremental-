@@ -27,6 +27,10 @@ class Unit:
 	var boss := false
 	var elite := false
 	var on_hit := ""          # Element-Nebenwirkung bei Treffern: burn / weak / poison
+	var loot := 0.0           # Gold beim Besiegen (× Kampfgold-Basis), z. B. Goldgoblins
+	var flee_at := 0          # flieht in dieser Runde mit seiner Beute (0 = nie)
+	var robbed := 0.0         # von Dieben geklautes Gold (zurück, wenn man sie besiegt)
+	var fled := false
 	var st := {}
 
 	func _init() -> void:
@@ -55,6 +59,13 @@ var steal_base := 0.0
 var result := ""
 var mana := 2.0                 # Spieler-Mana für Spezial-Zauber (Auto-Kampf)
 var spell_mult := 1.0           # Zauberkraft (Tempel-Talent)
+var actor: Unit = null          # wer gerade handelt (für die Auswertung)
+var stats := {}                 # Held-ID (oder "_fx" für Zauber/Effekte) → dmg, kills, heal, taken, block
+
+func _stat(id: String, k: String, v: float) -> void:
+	if not stats.has(id):
+		stats[id] = {"dmg": 0.0, "kills": 0.0, "heal": 0.0, "taken": 0.0, "block": 0.0}
+	stats[id][k] = float(stats[id][k]) + v
 
 
 func _init(hero_units: Array, enemy_units: Array, r: RandomNumberGenerator, max_e: int, steal_gold_base: float) -> void:
@@ -65,7 +76,7 @@ func _init(hero_units: Array, enemy_units: Array, r: RandomNumberGenerator, max_
 	steal_base = steal_gold_base
 	for e in enemies:
 		e.pattern_idx = rng.randi_range(0, maxi(0, e.pattern.size() - 1))
-		_roll_intent(e)
+		_roll_intent(e, 1)
 	_start_player_turn()
 
 
@@ -167,12 +178,14 @@ func use(h: Unit, ab_id: String, target: Unit = null) -> bool:
 		"all_allies":
 			targets = living(heroes)
 	energy -= int(ab["cost"])
+	actor = h
 	var cd: int = int(ab["cd"])
 	if cd > 0:
 		h.cooldowns[ab_id] = cd + 1
 	_ev("ability", h, 0.0, ab["name"])
 	for fx in ab["fx"]:
 		_apply_fx(h, fx, targets)
+	actor = null
 	_check_end()
 	return true
 
@@ -379,17 +392,29 @@ func _damage(t: Unit, amount: float, crit := false) -> void:
 	var absorbed := minf(t.block, amount)
 	t.block -= absorbed
 	amount -= absorbed
+	if t.is_hero:
+		_stat(t.id, "block", absorbed)
+		_stat(t.id, "taken", minf(maxf(0.0, amount), t.hp))
+	else:
+		_stat(actor.id if actor != null and actor.is_hero else "_fx", "dmg", minf(maxf(0.0, amount), t.hp))
 	if absorbed > 0.0 and amount <= 0.0:
 		_ev("blocked", t, absorbed)
 		return
 	t.hp -= amount
 	_ev("dmg", t, amount, "", {"crit": crit})
+	if not t.is_hero and t.loot >= 2.0 and t.hp > 0.0:
+		# Goldgoblins verlieren bei jedem Treffer ein paar Münzen
+		var sp := steal_base * t.loot * 0.06
+		stolen += sp
+		_ev("gold", t, sp)
 	_check_death(t)
 
 func _heal(t: Unit, amount: float) -> void:
 	if not t.alive():
 		return
 	amount = ceilf(amount)
+	if t.is_hero:
+		_stat(actor.id if actor != null and actor.is_hero else "_fx", "heal", minf(amount, t.max_hp - t.hp))
 	t.hp = minf(t.max_hp, t.hp + amount)
 	_ev("heal", t, amount)
 
@@ -406,6 +431,18 @@ func _check_death(t: Unit) -> void:
 	t.clear_status()
 	t.block = 0.0
 	_ev("death", t)
+	if not t.is_hero:
+		_stat(actor.id if actor != null and actor.is_hero else "_fx", "kills", 1.0)
+		var g := steal_base * t.loot + t.robbed
+		if g > 0.0:
+			stolen += g
+			_ev("gold", t, g)
+
+func _dot_stat(u: Unit, d: float) -> void:
+	if u.is_hero:
+		_stat(u.id, "taken", minf(d, u.hp))
+	else:
+		_stat("_fx", "dmg", minf(d, u.hp))
 
 func _tick_dots(u: Unit) -> void:
 	if u.st["burn_t"] > 0:
@@ -413,6 +450,7 @@ func _tick_dots(u: Unit) -> void:
 		u.st["burn_t"] -= 1
 		if u.st["burn_t"] == 0:
 			u.st["burn_d"] = 0.0
+		_dot_stat(u, d)
 		u.hp -= d
 		_ev("dot", u, d, "ST_BURN")
 		_check_death(u)
@@ -421,6 +459,7 @@ func _tick_dots(u: Unit) -> void:
 		u.st["poison_t"] -= 1
 		if u.st["poison_t"] == 0:
 			u.st["poison_d"] = 0.0
+		_dot_stat(u, p)
 		u.hp -= p
 		_ev("dot", u, p, "ST_POISON")
 		_check_death(u)
@@ -455,7 +494,9 @@ func enemy_act(i: int) -> void:
 		e.st["stun"] -= 1
 		_ev("text", e, 0.0, "TXT_STUNNED")
 	else:
+		actor = e
 		_do_intent(e)
+		actor = null
 	_end_of_turn_decay(e)
 	_check_end()
 
@@ -464,7 +505,7 @@ func end_enemy_phase() -> void:
 		return
 	for e in enemies:
 		if e.alive():
-			_roll_intent(e)
+			_roll_intent(e, turn + 1)
 	turn += 1
 	_start_player_turn()
 
@@ -485,7 +526,10 @@ func _on_hit(e: Unit, t: Unit) -> void:
 			t.st["poison_t"] = maxi(t.st["poison_t"], 3)
 			_ev("status", t, 0.0, "ST_POISON")
 
-func _roll_intent(e: Unit) -> void:
+func _roll_intent(e: Unit, for_turn: int) -> void:
+	if e.flee_at > 0 and for_turn >= e.flee_at:
+		e.intent = ["flee", 0]
+		return
 	if e.pattern.is_empty():
 		e.intent = ["attack", 1.0]
 		return
@@ -551,6 +595,24 @@ func _do_intent(e: Unit) -> void:
 			for o2 in living(enemies):
 				if o2.hp < o2.max_hp:
 					_heal(o2, e.atk * v)
+		"vuln":
+			var t5 := _pick_hero_target(e)
+			if t5:
+				t5.st["vuln"] = maxi(t5.st["vuln"], int(v) + 1)
+				_ev("status", t5, 0.0, "ST_VULN")
+		"rob", "rob_all":
+			# klaut Gold aus der Beute dieses Kampfes – wer den Dieb erwischt, holt es zurück
+			var g := ceilf(steal_base * v * (living(heroes).size() if kind == "rob_all" else 1))
+			stolen -= g
+			e.robbed += g
+			_ev("gold", e, -g, "TXT_ROBBED")
+		"flee":
+			e.hp = 0.0
+			e.fled = true
+			e.clear_status()
+			e.block = 0.0
+			_ev("text", e, 0.0, "TXT_FLED")
+			_ev("death", e, 0.0, "", {"fled": true})
 
 ## Text + Zahl für die Absichts-Anzeige über dem Gegner.
 func intent_value(e: Unit) -> float:
@@ -562,4 +624,6 @@ func intent_value(e: Unit) -> float:
 			return ceilf(e.atk * v * weak_mult)
 		"block", "guard_all", "heal_allies", "burn", "burn_all", "poison", "poison_all":
 			return ceilf(e.atk * v)
+		"rob", "rob_all":
+			return ceilf(steal_base * v * (living(heroes).size() if kind == "rob_all" else 1))
 	return v

@@ -236,7 +236,7 @@ func _on_end_turn() -> void:
 
 
 # --- Effekte ----------------------------------------------------------------------------
-const RANGED := {"mage": Color("ef7d57"), "ranger": Color("f4f4f4"), "necro": Color("a7f070"), "bard": Color("73eff7"), "cleric": Color("ffcd75"), "gambler": Color("ffcd75"), "cultist": Color("b13e53"), "plague": Color("a7f070"), "boss_crown": Color("b13e53")}
+const RANGED := {"mage": Color("ef7d57"), "ranger": Color("f4f4f4"), "necro": Color("a7f070"), "bard": Color("73eff7"), "cleric": Color("ffcd75"), "gambler": Color("ffcd75"), "cultist": Color("b13e53"), "plague": Color("a7f070"), "boss_crown": Color("b13e53"), "choir": Color("73eff7"), "alchemist": Color("a7f070"), "foreman": Color("ef7d57"), "banker": Color("ffcd75")}
 
 func _play(evs: Array) -> void:
 	var big_hit := false
@@ -276,14 +276,18 @@ func _play(evs: Array) -> void:
 			"status":
 				_pop(v, tr(e["text"]), UIKit.GOLD, 22, Vector2(0, 30))
 			"gold":
-				_pop(v, "+" + Fmt.num(e["amount"]) + " " + tr("GOLD"), UIKit.GOLD, 26)
+				if float(e["amount"]) < 0.0:
+					_pop(v, "-" + Fmt.num(-float(e["amount"])) + " " + tr("GOLD") + "!", UIKit.ORANGE, 26, Vector2(0, -20))
+				else:
+					_pop(v, "+" + Fmt.num(e["amount"]) + " " + tr("GOLD"), UIKit.GOLD, 26)
 			"text":
 				var txt := tr(e["text"])
 				if e["text"] == "TXT_DICE":
 					txt = txt % [int(e["amount"])]
 				_pop(v, txt, UIKit.BONE, 28, Vector2(0, -40))
 			"death":
-				_pop(v, tr("TXT_DEATH"), UIKit.RED, 34, Vector2(0, -30))
+				if not e.get("fled", false):
+					_pop(v, tr("TXT_DEATH"), UIKit.RED, 34, Vector2(0, -30))
 			"enemy_act":
 				shooter = u
 				shots = 0
@@ -399,5 +403,6 @@ func _check_result() -> void:
 		Game.on_combat_won(kind, combat)
 		go("floor")
 	else:
+		Game.absorb_stats(combat)
 		var s := Game.end_run(true)
 		go("run_end", s)

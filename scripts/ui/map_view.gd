@@ -39,7 +39,7 @@ var _glow_layer: Control
 var _shots: Array = []                # Geschosse im Auto-Kampf: {a, b, t, col}
 var _space := 0.0                     # Abstand der Helden in der Reihe (0 = GAP)
 var transposed := false               # Hochformat: Karte gedreht (Spalten ↔ Zeilen)
-const RANGED := {"mage": Color("ef7d57"), "ranger": Color("f4f4f4"), "necro": Color("a7f070"), "bard": Color("73eff7"), "cleric": Color("ffcd75"), "gambler": Color("ffcd75"), "cultist": Color("b13e53"), "plague": Color("a7f070"), "boss_crown": Color("b13e53"), "witch_ice": Color("73eff7"), "pyro": Color("ef7d57"), "witch_bog": Color("a7f070")}
+const RANGED := {"mage": Color("ef7d57"), "ranger": Color("f4f4f4"), "necro": Color("a7f070"), "bard": Color("73eff7"), "cleric": Color("ffcd75"), "gambler": Color("ffcd75"), "cultist": Color("b13e53"), "plague": Color("a7f070"), "boss_crown": Color("b13e53"), "witch_ice": Color("73eff7"), "pyro": Color("ef7d57"), "witch_bog": Color("a7f070"), "choir": Color("73eff7"), "alchemist": Color("a7f070"), "foreman": Color("ef7d57"), "banker": Color("ffcd75")}
 
 func setup(map: Dictionary, acc: Color, enemy_shape: String, boss_shape: String) -> void:
 	m = map
@@ -178,7 +178,8 @@ func play_events(evs: Array) -> void:
 			"blocked":
 				_pop(f, TranslationServer.translate("TXT_BLOCKED"), UIKit.BLUE, 15)
 			"gold":
-				_pop(f, "+" + Fmt.num(e["amount"]), UIKit.GOLD, 18)
+				var ga := float(e["amount"])
+				_pop(f, ("+" if ga >= 0.0 else "-") + Fmt.num(absf(ga)), UIKit.GOLD if ga >= 0.0 else UIKit.ORANGE, 18)
 			"death":
 				f.set_dead(true)
 			"swap":
@@ -186,6 +187,8 @@ func play_events(evs: Array) -> void:
 			"text":
 				if e["text"] == "TXT_REVIVE":
 					f.set_dead(false)
+				elif e["text"] == "TXT_FLED":
+					_pop(f, TranslationServer.translate("TXT_FLED"), UIKit.ORANGE, 16)
 	queue_redraw()
 
 func _pop(f: Control, text: String, col: Color, fs: int) -> void:
@@ -466,6 +469,19 @@ func draw_glow(ci: Control) -> void:
 					light.call(lp, 46.0, Color("ef7d57"), 0.32 * (0.7 + 0.3 * sin(_time * 2.0 + k2 + i)))
 			"ice":
 				light.call(tc, rs.x * 0.45, Color("73eff7"), 0.10 * (0.85 + 0.15 * sin(_time * 1.3 + i)))
+			"flood":
+				light.call(tc, rs.x * 0.5, Color("41a6f6"), 0.10 * (0.8 + 0.2 * sin(_time * 0.9 + i)))
+			"ore":
+				for k2 in 2:
+					var hh := _hash(i * 3 + k2, k2 * 17)
+					var lp := tc + Vector2(float(hh % 100) / 100.0 - 0.5, float((hh / 100) % 100) / 100.0 - 0.5) * rs * 0.7
+					light.call(lp, 30.0, Color("ffcd75"), 0.25 * (0.7 + 0.3 * sin(_time * 2.5 + k2 + i)))
+			"gold":
+				for k2 in 3:
+					var hh := _hash(i * 11 + k2, k2 * 7)
+					var lp := tc + Vector2(float(hh % 100) / 100.0 - 0.5, float((hh / 100) % 100) / 100.0 - 0.5) * rs * 0.7
+					light.call(lp, 26.0, Color("ffcd75"), 0.35 * maxf(0.0, sin(_time * 3.0 + k2 * 2.1 + i)))
+				light.call(tc, rs.x * 0.5, Color("ffcd75"), 0.10)
 			"slime":
 				for k2 in 2:
 					var hh := _hash(i * 5 + k2, k2 * 31)
@@ -766,6 +782,28 @@ func _theme_floor(deco: String, x: int, y: int, c: Color, mortar: Color) -> Colo
 				c = Color("29366f").lerp(Color("38b764"), 0.3)
 				if _hash(x, y) % 11 == 0:
 					c = Color("3b5dc9")
+		"flood":
+			if _hash(x / 8, y / 3) % 4 == 0 and c != mortar:
+				c = c.lerp(Color("257179"), 0.6)
+				if _hash(x, y) % 17 == 0:
+					c = Color("73eff7")
+		"ore":
+			if _hash(x / 2, y / 2) % 43 == 0:
+				c = Color("ffcd75") if _hash(x, y) % 2 else Color("ef7d57")
+			elif _hash(x / 4, y / 4) % 19 == 0:
+				c = Color("21180f")
+		"rugs":
+			# Teppichstreifen und verstreute Waren
+			if (y / 3) % 11 == 0 and _hash(x / 12, y / 33) % 3 == 0:
+				c = Color("8f1d21") if (x / 2) % 3 else Color("ffcd75")
+			elif _hash(x, y) % 89 == 0:
+				c = Color("b06cd6")
+		"gold":
+			var hg := _hash(x / 3, y / 3)
+			if hg % 9 == 0:
+				c = Color("ffcd75") if _hash(x, y) % 3 else Color("f4f4f4")
+			elif hg % 9 == 1 and _hash(x, y) % 2 == 0:
+				c = Color("ef7d57").lerp(Color("ffcd75"), 0.4)
 		"bones":
 			var h := _hash(x, y)
 			if h % 211 == 0:
@@ -893,9 +931,15 @@ func _render() -> Image:
 					"ice":    # Reif auf der Mauerkrone
 						if bl >= 4 and _hash(x, y) % 3 == 0:
 							c = Color("f4f4f4")
-					"slime", "water":   # Moos und Schleimspuren
+					"slime", "water", "flood":   # Moos und Schleimspuren
 						if _hash(x / 2, y) % 13 == 0:
 							c = Color("38b764").darkened(0.35)
+					"ore":    # Erzadern im Fels
+						if _hash(x / 2, (y + 50) / 2) % 23 == 0:
+							c = Color("ffcd75") if (x + y) % 2 else Color("ef7d57")
+					"gold":   # Goldmauer mit Glitzern
+						if _hash(x, y) % 17 == 0:
+							c = Color("f4f4f4")
 				# Bibliothek: Bücherregal statt Ziegeln
 				var wr := rid[(y + bl) * W + x]
 				if wr >= 0 and bl >= 2 and int(m["rooms"][wr].get("look", 0)) == 5:

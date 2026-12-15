@@ -13,6 +13,16 @@ const PAL := {
 
 static var _cache := {}
 
+## Rüstung je Evolutionsstufe: Metall (s/d) und dunkler Stoff (e) werden umgefärbt –
+## Veteran Stahl, Elite blankes Silber mit blauer Emaille, Champion Gold mit Purpur, Legende Weißgold.
+const ARMOR := [
+	{},
+	{"s": Color("c2c3c7"), "d": Color("6f88a2"), "e": Color("3c4766")},
+	{"s": Color("f4f4f4"), "d": Color("94b0c2"), "e": Color("29366f")},
+	{"s": Color("ffcd75"), "d": Color("d69a3a"), "e": Color("5d275d")},
+	{"s": Color("fff2c2"), "d": Color("ffcd75"), "e": Color("3b1d4f")},
+]
+
 var kind := "warrior"
 var accent := Color("b13e53")
 var dead := false
@@ -71,6 +81,7 @@ static func texture_for(shape: String, acc: Color, white := false, evo_i := 0, e
 	if _cache.has(key):
 		return _cache[key]
 	var rows: Array = PixelSprites.SPRITES.get(shape, PixelSprites.SPRITES["tomb"])
+	var armor: Dictionary = ARMOR[clampi(evo_i, 0, 4)] if not shape.begins_with("w_") else {}
 	var src := Image.create(16, 16, false, Image.FORMAT_RGBA8)
 	src.fill(Color(0, 0, 0, 0))
 	for y in 16:
@@ -79,7 +90,7 @@ static func texture_for(shape: String, acc: Color, white := false, evo_i := 0, e
 			var ch := row[x]
 			if ch == ".":
 				continue
-			src.set_pixel(x, y, acc if ch == "a" else PAL.get(ch, Color.MAGENTA))
+			src.set_pixel(x, y, acc if ch == "a" else armor.get(ch, PAL.get(ch, Color.MAGENTA)))
 	var img := _refine(src)
 	if evo_i > 0:
 		img = _evolve(img, evo_i, ecol, shape.begins_with("w_"))

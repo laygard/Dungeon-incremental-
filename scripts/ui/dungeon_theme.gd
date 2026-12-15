@@ -29,12 +29,33 @@ const THEMES := {
 		"stone": "3f5c3d", "stone_hi": "62844e", "stone_dk": "24362a",
 		"flame_out": "38b764", "flame_in": "a7f070", "flame_core": "f4f4f4", "light": "a7f070", "deco": "slime",
 	},
+	"cathedral": {
+		"bg": "07121a", "floor_a": "24404a", "floor_b": "1f3842", "mortar": "142830",
+		"stone": "4f6f7a", "stone_hi": "8fb8c0", "stone_dk": "2a434d",
+		"flame_out": "41a6f6", "flame_in": "dfeef5", "flame_core": "ffffff", "light": "73eff7", "deco": "flood",
+	},
+	"mines": {
+		"bg": "120c08", "floor_a": "3a2c22", "floor_b": "33261d", "mortar": "21180f",
+		"stone": "6b4a3a", "stone_hi": "9a7052", "stone_dk": "3a2820",
+		"flame_out": "ef7d57", "flame_in": "ffcd75", "flame_core": "ffffff", "light": "ef7d57", "deco": "ore",
+	},
+	"market": {
+		"bg": "100a14", "floor_a": "3a2a40", "floor_b": "332439", "mortar": "211726",
+		"stone": "5d4a6a", "stone_hi": "8f7aa0", "stone_dk": "322640",
+		"flame_out": "b13e53", "flame_in": "ef7d57", "flame_core": "ffcd75", "light": "b06cd6", "deco": "rugs",
+	},
+	"gold": {
+		"bg": "141005", "floor_a": "5a4420", "floor_b": "4e3b1c", "mortar": "33260f",
+		"stone": "a07a30", "stone_hi": "ffcd75", "stone_dk": "5e4518",
+		"flame_out": "ef7d57", "flame_in": "ffcd75", "flame_core": "ffffff", "light": "ffcd75", "deco": "gold",
+	},
 }
 
 static func id_for(dungeon: int, element: String) -> String:
 	if THEMES.has(element):
 		return element
-	return "sewer" if dungeon % 2 == 1 else "crypt"
+	var did := String(Defs.DUNGEONS[clampi(dungeon, 0, Defs.DUNGEONS.size() - 1)]["id"])
+	return did if THEMES.has(did) else "crypt"
 
 static func make(dungeon: int, element: String) -> Dictionary:
 	var id := id_for(dungeon, element)

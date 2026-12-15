@@ -116,6 +116,19 @@ func _initialize() -> void:
 			msel = mi + 1
 			break
 	await _shot(main, "02b_contract", "dungeons", {"sel": msel})
+	# Goldkammer: eine Stunde suchen, in der sie am Brett hängt
+	G.data["unlocked"] = 5
+	for hh in 2000:
+		if G.mission_board().any(func(mm): return mm.get("rare", false)):
+			break
+		G.time_offset += 3600.0
+	var gb: Array = G.mission_board()
+	var gsel := 0
+	for mi in gb.size():
+		if gb[mi].get("rare", false):
+			gsel = mi + 1
+	await _shot(main, "02g_gold_vault", "dungeons", {"sel": gsel})
+	G.data["unlocked"] = 2
 	G.time_offset = t_old
 	var dq: Dictionary = G.daily()
 	G.track(dq["quests"][0]["k"], 9999)
@@ -223,9 +236,31 @@ func _initialize() -> void:
 		await _frames(10)
 		_save("05u_boss_" + el)
 		G.run.in_combat = ""
+	G.run.mission["element"] = "gold"
+	await _shot(main, "04t_floor_gold", "floor")
+	main.go("combat", {"kind": "fight"})
+	await _frames(10)
+	_save("05t_combat_gold")
+	G.run.in_combat = ""
+	main.go("combat", {"kind": "boss"})
+	await _frames(10)
+	_save("05u_boss_gold")
+	G.run.in_combat = ""
 	G.run.mission["element"] = "none"
 	G.run.dungeon = 1
 	await _shot(main, "04t_floor_sewer", "floor")
+	for di in [2, 3, 4]:
+		G.run.dungeon = di
+		var did := String(Defs.DUNGEONS[di]["id"])
+		await _shot(main, "04t_floor_" + did, "floor")
+		main.go("combat", {"kind": "fight"})
+		await _frames(10)
+		_save("05t_combat_" + did)
+		G.run.in_combat = ""
+		main.go("combat", {"kind": "boss"})
+		await _frames(10)
+		_save("05u_boss_" + did)
+		G.run.in_combat = ""
 	G.run.dungeon = 0
 	main.go("hub")
 	await _frames(2)
@@ -283,6 +318,20 @@ func _initialize() -> void:
 	main.go("run_end", {"died": true, "depth": 7, "lost": 1234.0, "souls": 4.0, "items": 2})
 	await _frames(4)
 	_save("11_run_end")
+	var ps: Array = G.data["party"]
+	var fst := {"_fx": {"dmg": 1450.0, "heal": 300.0}}
+	var dm := [5400.0, 3100.0, 1900.0, 800.0]
+	for pi in ps.size():
+		fst[ps[pi]] = {"dmg": dm[pi % 4], "kills": float(9 - pi * 2), "heal": 1200.0 if pi == 3 else 0.0, "taken": 900.0 + pi * 300.0, "block": 600.0 - pi * 100.0}
+	main.go("run_end", {"died": false, "depth": 9, "gold": 48210.0, "souls": 12.0, "items": 3, "rooms": 31, "kills": 54,
+		"mats": {"bone": 14, "scrap": 6, "ember": 3, "gem": 1}, "stats": fst, "party": ps,
+		"journal": {"g_fight": 21000.0, "g_chest": 19500.0, "g_event": 7710.0, "fights": 17, "elites": 4, "bosses": 1, "chests": 6, "events": 3},
+		"weapons": [{"type": "sword", "rarity": 3, "plus": 0}, {"type": "bow", "rarity": 1, "plus": 0}, {"type": "staff", "rarity": 0, "plus": 0}]})
+	await _frames(6)
+	_save("11b_run_report")
+	main.current.scroller.scroll_vertical = 2000
+	await _frames(4)
+	_save("11c_run_report2")
 	# Tutorial
 	G.run = null
 	G.data["tut"] = {}

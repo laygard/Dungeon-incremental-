@@ -132,7 +132,7 @@ func _title(m: Dictionary) -> String:
 
 ## Jeder Zettel hat ein eigenes Aussehen: Papierfarbe nach Element, Form nach Auftragsart
 ## (Steckbrief, Schatzkarte, Säuberungsbefehl, Rätselpergament) und den Leitgegner als Bild.
-const PAPER := {"none": "f4e4c1", "ice": "d6ecf3", "fire": "f7d4b4", "venom": "dcedc2"}
+const PAPER := {"none": "f4e4c1", "ice": "d6ecf3", "fire": "f7d4b4", "venom": "dcedc2", "gold": "ffe08a"}
 const MOD_STYLE := {
 	"hunt": {"paper": "e8cf98", "ink": "3e281c", "kind": "8f1d21"},
 	"treasure": {"paper": "efd9a4", "ink": "4a3020", "kind": "8a5a3c"},
@@ -147,6 +147,7 @@ func _note(i: int) -> Control:
 	var story: bool = m["story"]
 	var el := Defs.element(m["element"])
 	var mod := String(m.get("mod", ""))
+	var rare := bool(m.get("rare", false))
 	var ms: Dictionary = MOD_STYLE.get(mod, {})
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(216, 152)
@@ -162,19 +163,29 @@ func _note(i: int) -> Control:
 		sb.shadow_size = 6
 		sb.shadow_offset = Vector2(3, 5)
 		var edge := Color(0, 0, 0, 0.15)
-		if mod == "hunt":
+		if rare:
+			edge = Color("ef7d57")
+		elif mod == "hunt":
 			edge = Color("5a3a28")
 		elif mod == "purge":
 			edge = Color("b13e53")
 		sb.border_color = UIKit.GOLD if i == sel else edge
-		sb.set_border_width_all(4 if i == sel else (3 if mod == "hunt" or mod == "purge" else 1))
+		sb.set_border_width_all(4 if i == sel or rare else (3 if mod == "hunt" or mod == "purge" else 1))
+		if rare:
+			sb.shadow_color = Color("ffcd75", 0.55)
+			sb.shadow_size = 14
+			sb.shadow_offset = Vector2.ZERO
 		b.add_theme_stylebox_override(st, sb)
 	# Hintergrund-Motiv je Auftragsart
 	var deco := Control.new()
 	deco.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	deco.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var seed_v := hash(String(m["id"]))
-	deco.draw.connect(func(): _draw_note_deco(deco, mod, el["accent"], seed_v))
+	deco.draw.connect(func(): _draw_note_deco(deco, "gold" if rare else mod, el["accent"], seed_v))
+	if rare:
+		# funkelt ständig
+		var tw := deco.create_tween().set_loops()
+		tw.tween_callback(deco.queue_redraw).set_delay(0.12)
 	b.add_child(deco)
 	# Leitgegner groß rechts (bei Hauptaufträgen der Boss)
 	var foe := String(m.get("foe", ""))
@@ -202,9 +213,13 @@ func _note(i: int) -> Control:
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(v)
 	var ktxt := tr("MS_STORY") if story else (tr("MS_CONTRACT") if mod == "" else tr("MOD_" + mod.to_upper()).to_upper())
+	if rare:
+		ktxt = tr("MS_GOLD")
 	var kc := Color("b13e53") if story else Color(ms.get("kind", "566c86"))
 	if not story and mod == "":
 		kc = (el["accent"] as Color).darkened(0.45)
+	if rare:
+		kc = Color("8f1d21")
 	var kind := UIKit.label(ktxt, 15, kc)
 	kind.autowrap_mode = TextServer.AUTOWRAP_OFF
 	v.add_child(kind)
@@ -260,6 +275,8 @@ func _note(i: int) -> Control:
 	b.add_child(pin)
 	if story and Game.data["bosses"].has(int(m["dungeon"])):
 		b.add_child(_stamp(tr("MS_BEATEN"), UIKit.GREEN, Vector2(92, 84), -0.2))
+	if rare:
+		b.add_child(_stamp(tr("MS_RARE"), Color("b13e53"), Vector2(118, 98), -0.18))
 	b.set_meta("rot", randf_range(-0.05, 0.05))
 	b.rotation = b.get_meta("rot")
 	if i == sel:
@@ -276,6 +293,19 @@ func _draw_note_deco(c: Control, mod: String, acc: Color, sd: int) -> void:
 	r.seed = sd
 	var s := c.size
 	match mod:
+		"gold":
+			# Münzen und Funkeln (Funkeln wandert mit der Zeit)
+			for k in 12:
+				var at := Vector2(r.randf() * s.x, 20 + r.randf() * (s.y - 26))
+				c.draw_circle(at, 4.0 + r.randf() * 3.0, Color("ef7d57", 0.35))
+				c.draw_circle(at + Vector2(-1, -1), 2.5 + r.randf() * 2.0, Color("ffcd75", 0.8))
+			var tt := Time.get_ticks_msec() / 1000.0
+			for k in 5:
+				var sp := Vector2(r.randf() * s.x, r.randf() * s.y)
+				var a := maxf(0.0, sin(tt * 3.0 + k * 1.7))
+				var ln := 3.0 + 5.0 * a
+				c.draw_line(sp - Vector2(ln, 0), sp + Vector2(ln, 0), Color(1, 1, 1, a), 2.0)
+				c.draw_line(sp - Vector2(0, ln), sp + Vector2(0, ln), Color(1, 1, 1, a), 2.0)
 		"treasure":
 			var p := Vector2(20, s.y - 30)
 			for k in 7:
@@ -498,6 +528,8 @@ func _show_detail() -> void:
 	detail.add_child(UIKit.label(desc, 17, UIKit.GREY))
 	if m["story"] and Game.data["bosses"].has(int(m["dungeon"])):
 		detail.add_child(UIKit.label(tr("MS_BEATEN_D"), 16, UIKit.GREEN))
+	if m.get("rare", false):
+		detail.add_child(UIKit.label("★ " + tr("MS_GOLD_D"), 17, UIKit.GOLD))
 	var mod := String(m.get("mod", ""))
 	if mod != "":
 		var mh := UIKit.hbox(8)
@@ -558,7 +590,7 @@ func _mat_info(m: Dictionary) -> Control:
 	list.append([Defs.dungeon_mat(d), ""])
 	if int(m["floors"]) >= Defs.DEEP_DEPTH:
 		list.append([Defs.deep_mat(d), tr("MTAG_DEEP") % Defs.DEEP_DEPTH])
-	if Defs.ELEMENT_MAT.has(String(m["element"])):
+	if Defs.ELEMENT_MAT.has(String(m["element"])) and not list.any(func(e): return e[0] == Defs.ELEMENT_MAT[m["element"]]):
 		list.append([Defs.ELEMENT_MAT[m["element"]], ""])
 	if int(m["tier"]) >= Defs.OBSIDIAN_TIER:
 		list.append(["obsidian", tr("MTAG_TIER")])

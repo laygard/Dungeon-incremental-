@@ -149,6 +149,9 @@ func _apply_theme(img: Image, fy: int) -> void:
 				c = map[key]
 			else:
 				c = c.lerp(Color(tint.r * 0.4, tint.g * 0.4, tint.b * 0.4), 0.18)
+				if y < fy:
+					# Mauerwerk deutlich in Richtung der Themen-Steinfarbe ziehen
+					c = c.lerp(dtheme["stone"], 0.35)
 			if y >= fy:
 				var t := float(y - fy) / float(H - fy)
 				match deco:
@@ -168,12 +171,38 @@ func _apply_theme(img: Image, fy: int) -> void:
 					"water":
 						if _h(x / 12, y / 2) % 5 == 0:
 							c = Color("29366f").lerp(Color("38b764"), 0.3)
+					"flood":
+						if _h(x / 14, y / 2) % 3 == 0:
+							c = c.lerp(Color("257179"), 0.55)
+							if _h(x, y) % 13 == 0:
+								c = Color("73eff7")
+					"ore":
+						if _h(x / 2, y / 2) % 71 == 0:
+							c = Color("ffcd75") if _h(x, y) % 2 else Color("ef7d57")
+					"rugs":
+						var cx := x - W / 2
+						if absi(cx) < W / 5 and y > fy + 2:
+							c = Color("8f1d21") if (y / 3) % 4 != 0 else Color("ffcd75")
+							if absi(cx) >= W / 5 - 2:
+								c = Color("ffcd75")
+					"gold":
+						c = c.lerp(Color("5a4420"), 0.45)
+						if _h(x / 2, y / 2) % 29 == 0:
+							c = Color("ffcd75") if _h(x, y) % 4 else Color("f4f4f4")
+						elif _h(x / 6, y / 3) % 13 == 0:
+							c = c.lerp(Color("ffcd75"), 0.35)
 			elif y < fy and y >= 3:
 				# Eiszapfen und Schleimtropfen unter den Ziegelreihen
 				if (deco == "ice" or deco == "slime") and y % 8 < 3 and _h(x, y / 8) % 23 == 0 and y % 8 < 1 + _h(x, 3) % 3:
 					c = Color("dfeef5") if deco == "ice" else Color("38b764")
 				if deco == "lava" and _h(x / 2, y / 4) % 17 == 0 and (x + y) % 2 == 0:
 					c = Color("b13e53")
+				if deco == "ore" and _h(x / 2, y / 2) % 29 == 0:
+					c = Color("ffcd75") if (x + y) % 2 else Color("ef7d57")
+				if deco == "gold" and _h(x, y) % 41 == 0:
+					c = Color("f4f4f4")
+				if deco == "flood" and y % 8 < 2 and _h(x, y / 8) % 19 == 0:
+					c = Color("38b764").darkened(0.3)
 			img.set_pixel(x, y, c)
 
 func _banner(img: Image, x0: int, y0: int, col: Color) -> void:

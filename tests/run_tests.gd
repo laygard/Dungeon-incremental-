@@ -46,6 +46,7 @@ func _initialize() -> void:
 	_test_events()
 	_test_mats()
 	_test_element_foes()
+	_test_new_dungeons()
 	_test_board()
 	_test_weapon_drops()
 	_test_transfer()
@@ -901,6 +902,110 @@ func _test_ui() -> void:
 	check(TranslationServer.translate("BTN_BANK") == "SICHERN", "Deutsch aktiv")
 	main.queue_free()
 	await process_frame
+
+func _test_new_dungeons() -> void:
+	print("\n[Neue Dungeons & Goldkammer]")
+	_fresh()
+	check(Defs.playable_dungeons() >= 5, "5 spielbare Dungeons")
+	for i in Defs.playable_dungeons():
+		var dg: Dictionary = Defs.DUNGEONS[i]
+		for k in (dg["front"] as Array) + (dg["back"] as Array) + [dg["boss"]] + (dg["boss_adds"] as Array):
+			check(Defs.ENEMIES.has(k) and PixelSprites.SPRITES.has(Defs.ENEMIES[k]["shape"]), "%s: Gegner %s mit Sprite" % [dg["id"], k])
+			check(tr(Defs.ENEMIES[k]["name"]) != Defs.ENEMIES[k]["name"], "Name übersetzt: %s" % k)
+		check(tr(dg["desc"]) != dg["desc"] and dg["desc"] != "DG_SOON", "%s: Beschreibung" % dg["id"])
+		check(DungeonTheme.id_for(i, "none") != "crypt" or i == 0, "%s: eigenes Aussehen" % dg["id"])
+		G.start_run(i)
+		G.run.depth = 4
+		check(G.build_enemies("fight").size() >= 2 and G.build_enemies("boss")[0].boss, "%s: Kampf + Boss baubar" % dg["id"])
+	# Freischalten: Boss von Dungeon 2 besiegt → Dungeon 3 offen
+	G.data["unlocked"] = 2
+	G.start_run(1)
+	G.run.depth = G.run.floors()
+	var cb: Combat = G.create_combat("boss")
+	for e in cb.enemies:
+		e.hp = 0.0
+	G.on_combat_won("boss", cb)
+	check(int(G.data["unlocked"]) == 3, "Rattenkönig besiegt → Kathedrale frei")
+	G.run = null
+	# Goldkammer: selten
+	var hits := 0
+	for p in 1000:
+		if not G.gold_vault(3, 1, p).is_empty():
+			hits += 1
+	check(hits >= 25 and hits <= 110, "Goldkammer selten (%d von 1000 Stunden)" % hits)
+	var gv: Dictionary = {}
+	for p in 1000:
+		gv = G.gold_vault(3, 1, p)
+		if not gv.is_empty():
+			break
+	check(gv["element"] == "gold" and int(gv["floors"]) == Defs.GOLD_VAULT_FLOORS and int(gv["dungeon"]) == 2, "Goldkammer: Gold-Element, 5 Level, schwerster Dungeon")
+	var normal: Dictionary = G._mission(2, "fire", int(gv["tier"]), 5, false, "x")
+	check(float(gv["gold"]) > float(normal["gold"]) * 2.0, "Goldkammer bringt viel mehr Gold")
+	G.start_run(0, gv)
+	G.run.depth = 2
+	var only_gold := true
+	for k in 20:
+		for u in G.build_enemies("fight"):
+			only_gold = only_gold and ["gold_goblin", "coin_golem", "goblin_banker"].has(u.id)
+	check(only_gold, "Goldkammer: nur Goldgegner")
+	check(G.build_enemies("boss")[0].id == "goblin_king", "Goldkammer-Boss: Goblinkönig")
+	# Goldgoblin flieht in Runde 3 mit seiner Beute
+	var gob: Combat.Unit = G._make_enemy("gold_goblin", 0)
+	gob.hp = 1.0e9
+	gob.max_hp = 1.0e9
+	var c := Combat.new(G.build_heroes(), [gob], G.run.rng, 4, 100.0)
+	var turns := 0
+	while c.result == "" and turns < 6:
+		c.begin_enemy_phase()
+		c.enemy_act(0)
+		c.end_enemy_phase()
+		turns += 1
+	check(gob.fled and c.result == "win" and turns == 3, "Goldgoblin flieht nach 3 Runden (%d)" % turns)
+	check(c.stolen <= 0.0, "Geflohener Goblin: keine Beute")
+	# Erwischt: Beute fällt
+	var gob2: Combat.Unit = G._make_enemy("gold_goblin", 0)
+	var c2 := Combat.new(G.build_heroes(), [gob2], G.run.rng, 4, 100.0)
+	c2._damage(gob2, gob2.max_hp * 10.0)
+	check(not gob2.fled and c2.stolen >= 300.0, "Besiegter Goldgoblin lässt Gold fallen (%d)" % int(c2.stolen))
+	# Taschendieb klaut – und gibt es zurück, wenn man ihn erwischt
+	var th: Combat.Unit = G._make_enemy("pickpocket", 0)
+	th.pattern = [["rob", 1.0]]
+	var c3 := Combat.new(G.build_heroes(), [th], G.run.rng, 4, 100.0)
+	c3.begin_enemy_phase()
+	c3.enemy_act(0)
+	check(c3.stolen < 0.0 and th.robbed > 0.0, "Taschendieb klaut Gold")
+	c3._damage(th, th.max_hp * 10.0)
+	check(c3.stolen >= 0.0, "Dieb erwischt → Gold zurück")
+	G.run = null
+	# Auswertung: Kampfwerte je Held landen in der Run-Zusammenfassung
+	G.start_run(0)
+	G.run.depth = 2
+	var ca: Combat = G.create_combat("fight")
+	var tt := 0
+	while ca.result == "" and tt < 60:
+		while ca.auto_step():
+			pass
+		if ca.result != "":
+			break
+		ca.begin_enemy_phase()
+		for i in ca.enemies.size():
+			ca.enemy_act(i)
+		ca.end_enemy_phase()
+		tt += 1
+	var total_dmg := 0.0
+	for id in ca.stats.keys():
+		total_dmg += float(ca.stats[id]["dmg"])
+	check(total_dmg > 0.0, "Auswertung: Schaden gezählt (%d)" % int(total_dmg))
+	if ca.result == "win":
+		G.on_combat_won("fight", ca)
+		check(int(G.run.journal.get("fights", 0)) == 1 and float(G.run.journal.get("g_fight", 0.0)) > 0.0, "Tagebuch: Kampf + Gold")
+	else:
+		G.absorb_stats(ca)
+	var sm: Dictionary = G.end_run(false)
+	var hd := 0.0
+	for hid in sm["party"]:
+		hd += float((sm["stats"].get(hid, {}) as Dictionary).get("dmg", 0.0))
+	check(hd > 0.0 and sm.has("journal"), "Zusammenfassung enthält Heldenwerte")
 
 func _test_element_foes() -> void:
 	print("\n[Element-Gegner]")

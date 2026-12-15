@@ -227,6 +227,48 @@ const ENEMIES := {
 		"pattern": [["poison_all", 0.45], ["heal_allies", 1.4], ["attack", 0.9]]},
 	"spider_queen": {"name": "EN_SPIDER_QUEEN", "hp": 240.0, "atk": 9.0, "row": "front", "shape": "boss_spider", "boss": true,
 		"pattern": [["poison_all", 0.55], ["attack", 1.4], ["heal_allies", 2.0], ["attack_all", 0.8]]},
+	# Dungeon 3 – Die Ertrunkene Kathedrale: zäh, schwächen, heilen
+	"drowned": {"name": "EN_DROWNED", "hp": 26.0, "atk": 6.0, "row": "front", "shape": "drowned",
+		"pattern": [["attack", 1.1], ["weak", 1], ["attack", 1.0]]},
+	"eel": {"name": "EN_EEL", "hp": 15.0, "atk": 8.0, "row": "front", "shape": "eel",
+		"pattern": [["attack", 1.2], ["vuln", 1], ["attack", 1.0]]},
+	"drowned_knight": {"name": "EN_DROWNED_KNIGHT", "hp": 40.0, "atk": 6.0, "row": "front", "shape": "knight_drowned",
+		"pattern": [["block", 1.6], ["attack", 1.4], ["guard_all", 0.8]]},
+	"choir_ghost": {"name": "EN_CHOIR", "hp": 18.0, "atk": 5.0, "row": "back", "shape": "choir",
+		"pattern": [["attack_all", 0.5], ["heal_allies", 1.3], ["weak", 2]]},
+	"abbess": {"name": "EN_ABBESS", "hp": 300.0, "atk": 10.0, "row": "front", "shape": "boss_abbess", "boss": true,
+		"pattern": [["attack_all", 0.8], ["heal_allies", 2.0], ["attack", 1.5], ["weak", 2]]},
+	# Dungeon 4 – Glutminen von Karrag: harte Schläge, Brand, Schutz
+	"kobold": {"name": "EN_KOBOLD", "hp": 14.0, "atk": 7.0, "row": "front", "shape": "kobold",
+		"pattern": [["attack", 1.1], ["burn", 0.5], ["attack", 1.0]]},
+	"minecart": {"name": "EN_MINECART", "hp": 30.0, "atk": 9.0, "row": "front", "shape": "cart",
+		"pattern": [["block", 1.0], ["attack", 1.8]]},
+	"ember_spirit": {"name": "EN_EMBER", "hp": 22.0, "atk": 6.0, "row": "front", "shape": "ember",
+		"pattern": [["burn", 0.7], ["attack", 1.1], ["burn_all", 0.4]]},
+	"foreman": {"name": "EN_FOREMAN", "hp": 20.0, "atk": 6.0, "row": "back", "shape": "foreman",
+		"pattern": [["guard_all", 1.0], ["attack_all", 0.6], ["burn", 0.6]]},
+	"karrag": {"name": "EN_KARRAG", "hp": 320.0, "atk": 11.0, "row": "front", "shape": "boss_smith", "boss": true,
+		"pattern": [["attack", 1.6], ["burn_all", 0.6], ["block", 2.2], ["attack_all", 0.9]]},
+	# Dungeon 5 – Schwarzmarkt der Verdammten: Diebe klauen Beute (zurück, wenn man sie erwischt)
+	"pickpocket": {"name": "EN_PICKPOCKET", "hp": 14.0, "atk": 5.0, "row": "front", "shape": "thief", "flees": 4,
+		"pattern": [["rob", 0.6], ["attack", 1.0], ["rob", 0.6]]},
+	"mimic": {"name": "EN_MIMIC", "hp": 42.0, "atk": 7.0, "row": "front", "shape": "mimic", "loot": 1.5,
+		"pattern": [["block", 1.2], ["attack", 1.6], ["vuln", 1]]},
+	"assassin": {"name": "EN_ASSASSIN", "hp": 18.0, "atk": 8.0, "row": "front", "shape": "assassin",
+		"pattern": [["vuln", 1], ["attack", 1.5]]},
+	"alchemist": {"name": "EN_ALCHEMIST", "hp": 18.0, "atk": 5.0, "row": "back", "shape": "alchemist",
+		"pattern": [["poison_all", 0.4], ["heal_allies", 1.3], ["attack", 0.9]]},
+	"fence": {"name": "EN_FENCE", "hp": 300.0, "atk": 11.0, "row": "front", "shape": "boss_fence", "boss": true, "loot": 4.0,
+		"pattern": [["rob_all", 0.5], ["attack", 1.5], ["vuln", 2], ["attack_all", 0.9]]},
+	# Goldene Schatzkammer (ganz selten): Goldgoblins fliehen mit ihrer Beute, wenn man zu langsam ist
+	"gold_goblin": {"name": "EN_GOLD_GOBLIN", "hp": 20.0, "atk": 4.0, "row": "front", "shape": "goblin_gold", "flees": 3, "loot": 3.0,
+		"pattern": [["attack", 0.8], ["block", 1.0]]},
+	"coin_golem": {"name": "EN_COIN_GOLEM", "hp": 44.0, "atk": 6.0, "row": "front", "shape": "golem_coin", "loot": 1.5,
+		"pattern": [["block", 1.6], ["attack", 1.4]]},
+	"goblin_banker": {"name": "EN_BANKER", "hp": 16.0, "atk": 4.0, "row": "back", "shape": "banker", "flees": 4, "loot": 4.0,
+		"pattern": [["guard_all", 1.0], ["heal_allies", 1.2]]},
+	"goblin_king": {"name": "EN_GOBLIN_KING", "hp": 260.0, "atk": 9.0, "row": "front", "shape": "boss_goblin", "boss": true, "loot": 12.0,
+		"pattern": [["rob_all", 0.5], ["attack", 1.4], ["guard_all", 1.5], ["attack_all", 0.8]]},
 }
 ## Element-Dungeons bringen eigene Gegner mit (gemischt mit einzelnen Einheimischen).
 const ELEMENT_FOES := {
@@ -236,6 +278,9 @@ const ELEMENT_FOES := {
 		"boss": "magma_wyrm", "boss_adds": ["imp", "hellhound", "pyromancer"]},
 	"venom": {"front": ["spider", "bog_toad", "viper"], "back": ["bog_witch"],
 		"boss": "spider_queen", "boss_adds": ["spider", "viper", "bog_witch"]},
+	# pure = keine einheimischen Gegner dazwischen
+	"gold": {"front": ["gold_goblin", "gold_goblin", "coin_golem"], "back": ["goblin_banker"], "pure": true,
+		"boss": "goblin_king", "boss_adds": ["gold_goblin", "goblin_banker", "coin_golem"]},
 }
 
 ## Gegnerliste eines Laufs: Element-Gegner ersetzen die Einheimischen größtenteils,
@@ -246,7 +291,8 @@ static func foes(dungeon: int, element: String) -> Dictionary:
 		return {"front": dg["front"], "back": dg["back"], "boss": dg["boss"], "boss_adds": dg["boss_adds"]}
 	var ef: Dictionary = ELEMENT_FOES[element]
 	var fr: Array = (ef["front"] as Array).duplicate()
-	fr.append((dg["front"] as Array)[0])
+	if not ef.get("pure", false):
+		fr.append((dg["front"] as Array)[0])
 	return {"front": fr, "back": ef["back"], "boss": ef["boss"], "boss_adds": ef["boss_adds"]}
 
 # --- Dungeons ----------------------------------------------------------------------
@@ -259,9 +305,18 @@ const DUNGEONS := [
 		"accent": Color(0.44, 0.66, 0.23),
 		"front": ["rat", "ratman", "slime", "rat"], "back": ["plague_doc"],
 		"boss": "rat_king", "boss_adds": ["rat", "rat", "plague_doc"]},
-	{"id": "cathedral", "name": "DG_CATHEDRAL", "desc": "DG_SOON", "floors": 12, "playable": false, "accent": Color(0.25, 0.55, 0.75)},
-	{"id": "mines", "name": "DG_MINES", "desc": "DG_SOON", "floors": 14, "playable": false, "accent": Color(0.95, 0.45, 0.10)},
-	{"id": "market", "name": "DG_MARKET", "desc": "DG_SOON", "floors": 14, "playable": false, "accent": Color(0.60, 0.25, 0.70)},
+	{"id": "cathedral", "name": "DG_CATHEDRAL", "desc": "DG_CATHEDRAL_D", "floors": 12, "playable": true,
+		"accent": Color(0.25, 0.55, 0.75),
+		"front": ["drowned", "eel", "drowned_knight"], "back": ["choir_ghost"],
+		"boss": "abbess", "boss_adds": ["drowned", "choir_ghost", "drowned_knight"]},
+	{"id": "mines", "name": "DG_MINES", "desc": "DG_MINES_D", "floors": 14, "playable": true,
+		"accent": Color(0.95, 0.45, 0.10),
+		"front": ["kobold", "minecart", "ember_spirit", "kobold"], "back": ["foreman"],
+		"boss": "karrag", "boss_adds": ["kobold", "foreman", "minecart"]},
+	{"id": "market", "name": "DG_MARKET", "desc": "DG_MARKET_D", "floors": 14, "playable": true,
+		"accent": Color(0.60, 0.25, 0.70),
+		"front": ["pickpocket", "mimic", "assassin"], "back": ["alchemist"],
+		"boss": "fence", "boss_adds": ["pickpocket", "alchemist", "assassin"]},
 	{"id": "mirror", "name": "DG_MIRROR", "desc": "DG_SOON", "floors": 15, "playable": false, "accent": Color(0.70, 0.75, 0.80)},
 	{"id": "maw", "name": "DG_MAW", "desc": "DG_SOON", "floors": 15, "playable": false, "accent": Color(0.85, 0.65, 0.15)},
 ]
@@ -363,7 +418,11 @@ const ELEMENTS := {
 	"fire": {"name": "EL_FIRE", "desc": "EL_FIRE_D", "accent": Color("ef7d57"), "hp": 1.0, "atk": 1.2, "gold": 1.3, "icon": "sp_fire", "on_hit": "burn"},
 	"ice": {"name": "EL_ICE", "desc": "EL_ICE_D", "accent": Color("73eff7"), "hp": 1.35, "atk": 0.95, "gold": 1.3, "icon": "sp_frost", "on_hit": "weak"},
 	"venom": {"name": "EL_VENOM", "desc": "EL_VENOM_D", "accent": Color("a7f070"), "hp": 1.1, "atk": 1.05, "gold": 1.3, "icon": "potion", "on_hit": "poison"},
+	"gold": {"name": "EL_GOLD", "desc": "EL_GOLD_D", "accent": Color("ffcd75"), "hp": 0.9, "atk": 0.85, "gold": 3.5, "icon": "coins", "on_hit": ""},
 }
+## Goldene Schatzkammer: taucht ganz selten am Gildenbrett auf (Chance je Stunde), kurz und voller Gold.
+const GOLD_VAULT_CHANCE := 0.06
+const GOLD_VAULT_FLOORS := 5
 const ELEMENT_ORDER := ["fire", "ice", "venom"]
 ## Schwierigkeitsgrade: Gegner-Multiplikator, Belohnungs-Multiplikator, Totenköpfe.
 const TIERS := [
@@ -598,7 +657,7 @@ const DUNGEON_MAT := ["bone", "scrap", "bone", "scrap", "bone", "scrap", "bone"]
 const DEEP_MAT := ["silver", "slime", "silver", "slime", "silver", "slime", "silver"]
 const DEEP_DEPTH := 5
 const OBSIDIAN_TIER := 1
-const ELEMENT_MAT := {"fire": "ember", "ice": "frost", "venom": "venom"}
+const ELEMENT_MAT := {"fire": "ember", "ice": "frost", "venom": "venom", "gold": "silver"}
 ## Welches Element-Material ein Gebäude ab dem 4. Ausbau braucht – und welches Tiefenmaterial ab dem 5.
 const BUILDING_ELEM := {"tavern": "frost", "forge": "ember", "store": "venom", "merchant": "ember", "guild": "venom", "temple": "frost", "treasury": "ember"}
 const BUILDING_DEEP := {"tavern": "silver", "forge": "slime", "store": "slime", "merchant": "silver", "guild": "silver", "temple": "silver", "treasury": "slime"}

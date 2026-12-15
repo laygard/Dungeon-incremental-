@@ -20,6 +20,8 @@ var resolved := false          # Treppe erreicht → Entscheidung (Sichern/Teile
 var last_reward := {}
 var rooms_done := 0              # Statistik für die Run-Zusammenfassung
 var kills := 0
+var stats := {}                  # Auswertung je Held: dmg, kills, heal, taken, block
+var journal := {}                # Beute-Tagebuch: Gold je Quelle, Kämpfe, Truhen …
 var mission := {}                # Auftrag vom Gildenbrett (Element, Schwierigkeit, Etagen …)
 var in_combat := ""            # Art des laufenden Kampfes ("" = keiner)
 var room_rng_state := ""       # RNG-Zustand bei Kampfbeginn → gleicher Kampf nach Neustart
@@ -65,7 +67,7 @@ func to_dict() -> Dictionary:
 		"dungeon": dungeon, "depth": depth, "bag": bag, "items": items, "greed": greed, "mats": mats,
 		"party": party, "hp": hp, "slots": slots, "chest_used": chest_used, "boss_done": boss_done,
 		"doors": doors, "map": map, "resolved": resolved, "last_reward": last_reward,
-		"in_combat": in_combat, "room_rng_state": room_rng_state, "mission": mission, "rooms_done": rooms_done, "kills": kills,
+		"in_combat": in_combat, "room_rng_state": room_rng_state, "mission": mission, "rooms_done": rooms_done, "kills": kills, "stats": stats, "journal": journal,
 		"rng_state": str(rng.state),
 	}
 
@@ -103,6 +105,8 @@ static func from_dict(d: Dictionary) -> RunState:
 			r.mission[k] = int(r.mission[k])
 	r.rooms_done = int(d.get("rooms_done", 0))
 	r.kills = int(d.get("kills", 0))
+	r.stats = d.get("stats", {})
+	r.journal = d.get("journal", {})
 	r.in_combat = String(d.get("in_combat", ""))
 	r.room_rng_state = String(d.get("room_rng_state", ""))
 	var st := String(d.get("rng_state", ""))

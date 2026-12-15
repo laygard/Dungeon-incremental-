@@ -486,6 +486,7 @@ func _auto_battle(kind: String) -> void:
 		Game.on_combat_won(kind, combat)
 		go("floor")
 	else:
+		Game.absorb_stats(combat)
 		var s := Game.end_run(true)
 		go("run_end", s)
 

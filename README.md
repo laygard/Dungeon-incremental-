@@ -14,8 +14,12 @@ Das vollständige Spielkonzept steht in [`KONZEPT.md`](KONZEPT.md).
 | **Helden & Prestige** | **Krämerladen** | **Kampf (manuell)** |
 | ![](docs/screenshots/03_heroes.png) | ![](docs/screenshots/13_store.png) | ![](docs/screenshots/06_combat_hit.png) |
 
-## Was der Prototyp kann (v0.15)
+## Was der Prototyp kann (v0.16)
 
+- **Fünf spielbare Dungeons:** Neu sind die *Ertrunkene Kathedrale* (Ertrunkene, Tiefenaale, Geisterchor, Boss: die Ertrunkene Äbtissin), die *Glutminen von Karrag* (Koboldhauer, Amok-Loren, Glutgeister, Boss: Karrag der Glutschmied) und der *Schwarzmarkt der Verdammten* (Taschendiebe klauen Beute und geben sie zurück, wenn man sie erwischt; dazu Mimik-Truhen, Meuchler, Giftmischer und als Boss Hehlerfürst Morvan). Jeder Dungeon hat sein eigenes Aussehen: Flutwasser, Erzadern oder Teppiche.
+- **Goldene Schatzkammer (ganz selten):** Hängt nur in manchen Stunden funkelnd am Gildenbrett. Sie hat 5 Level, bringt ×3,5 Gold und viele Schätze. Goldgoblins verlieren bei jedem Treffer Münzen und fliehen nach 3 Runden mit ihrer Beute. Boss ist Goblinkönig Klunker.
+- **Auswertung am Run-Ende:** Gold nach Quelle (Kämpfe, Schätze, Ereignisse), Zähler für Kämpfe, Elite, Bosse und Truhen sowie die gefundenen Waffen. Für jeden Helden stehen Schaden, Kills, Heilung, erlittener und geblockter Schaden da; der stärkste Held wird als MVP markiert.
+- **Rüstung entwickelt sich:** Mit der Evolutionsstufe wird die Rüstung zu Stahl, Silber mit blauer Emaille, Gold mit Purpur und schließlich Weißgold.
 - **Auftragsbrett der Abenteurergilde:** Zettel an der Wand. Hauptaufträge führen durch ganze Dungeons, Gildenaufträge (alle 6 h neu) bringen **Feuer, Eis oder Gift** und Schwierigkeitsgrade von Normal bis Verdammnis – mit Anforderungen, empfohlener Kampfkraft und Belohnung.
 - **Tagesaufgaben:** Jeden Tag drei neue Aufgaben am Gildenbrett (Gegner besiegen, Level erreichen, Würfelspiele gewinnen …) mit Belohnung und Tagesbonus.
 - **Tutorial:** Mortis, der Gruftwächter, erklärt alles Schritt für Schritt mit Spotlight auf dem jeweiligen Element (überspringbar, in der Stadt neu startbar).
