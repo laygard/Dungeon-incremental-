@@ -31,7 +31,7 @@ Das vollständige Spielkonzept steht in [`KONZEPT.md`](KONZEPT.md).
   - 10 Farben
 - **Wächter-Vorschau:** Der Hauptgruft-Tab in der Gilde zeigt den Wächter des gewählten Kapitels mit Figur.
 - **Waffen-Generator:** Ab „Selten“ ist jede Waffe ein Unikat mit Beinamen, z. B. Dolche »Goldfluch« oder Stab »Sternensänger«. Dazu kommt ein Bonus: Angriff, Leben, Krit, Lebensraub, Startschild, Gold oder EP. Legendäre Waffen haben zwei. Waffen aus älteren Spielständen bekommen ihren Beinamen nachträglich.
-- **Helden-Generator:** Rekruten und Heldenaufträge haben jetzt Nachnamen, z. B. „Runa Raben­feder“ oder auf Englisch „Runa Ravenfeather“. Dazu kommen 41 Vornamen und 14 Farben. Ab „Episch“ bringen Helden eine zweite Eigenschaft mit.
+- **Helden-Generator:** Rekruten und Heldenaufträge haben jetzt Nachnamen, z. B. „Runa Rabenfeder“ oder auf Englisch „Runa Ravenfeather“. Dazu kommen 41 Vornamen und 14 Farben. Ab „Episch“ bringen Helden eine zweite Eigenschaft mit.
 
 ### v0.21
 
