@@ -139,6 +139,17 @@ func _initialize() -> void:
 	evr["t"] = old_t
 	evr.erase("ev")
 	evr["done"] = true
+	for el in ["ice", "fire", "venom"]:
+		G.run.mission["element"] = el
+		await _shot(main, "04t_floor_" + el, "floor")
+		main.go("combat", {"kind": "fight"})
+		await _frames(10)
+		_save("05t_combat_" + el)
+		G.run.in_combat = ""
+	G.run.mission["element"] = "none"
+	G.run.dungeon = 1
+	await _shot(main, "04t_floor_sewer", "floor")
+	G.run.dungeon = 0
 	main.go("hub")
 	await _frames(2)
 	main.go("combat", {"kind": "fight"})

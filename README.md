@@ -34,6 +34,7 @@ Das vollständige Spielkonzept steht in [`KONZEPT.md`](KONZEPT.md).
   - Abyss-Splitter gibt es nur ganz selten im Abgrund.
 
   Wie Gold sind die Materialien erst sicher, wenn du die Gruft verlässt.
+- **Dungeon-Themen (ab v0.13.1):** Jede Gruft sieht nach ihrem Typ aus: Eis mit Reif, Eiszapfen und blauem Licht, Feuer mit glühenden Lavarissen und roten Flammen, Gift mit Schleimpfützen und grünem Licht, Kanalisation mit Wasserrinnen und Moos, Krypta mit Knochen. Das gilt für die Karte und für den Kampfraum.
 - **Gebäude-Evolution (ab v0.13):** Jedes Haus hat 5 Evolutionsstufen: Hütte, Haus, Ausgebaut, Prachtbau, Legendär. Mit jeder Stufe wächst es sichtbar (Sockel, Laternen, zweites Stockwerk, goldener First und Banner, goldener Schein). Ausgebaut wird im Gebäude selbst, oben in der Ausbau-Leiste.
 - **Ereignisräume (ab v0.12):** Blutaltar, Mondquelle, gefangener Wicht, goldener Götze, gefallener Abenteurer. Jedes Ereignis bietet eine Entscheidung mit Risiko und Lohn.
 - **Stadt mit Gebäuden:** Taverne, Schmiede, Krämerladen, Händler, Gildenhaus, Tempel und Schatzkammer lassen sich ausbauen.

@@ -46,6 +46,7 @@ func build() -> void:
 	frame.add_child(vp)
 	map_view = MapView.new()
 	map_view.transposed = UIKit.portrait()
+	map_view.dtheme = DungeonTheme.make(r.dungeon, r.element())
 	var front: Array = dg.get("front", ["skeleton"])
 	map_view.setup(r.map, accent, Defs.ENEMIES[front[0]]["shape"], Defs.ENEMIES[dg.get("boss", "ash_lord")]["shape"])
 	vp.add_child(map_view)

@@ -10,6 +10,7 @@ var _t := 0.0
 var _room: ImageTexture
 var _room_size := Vector2.ZERO
 var floor_frac := 0.40
+var dtheme := DungeonTheme.make(0, "none")
 
 func _init(acc := Color("b13e53")) -> void:
 	accent = acc
@@ -119,7 +120,61 @@ func _build_room(W: int, H: int) -> ImageTexture:
 	# Kette & Banner links/rechts an der Wand
 	_banner(img, int(W * 0.30), 6, accent)
 	_banner(img, int(W * 0.70) - 5, 6, accent)
+	_apply_theme(img, fy)
 	return ImageTexture.create_from_image(img)
+
+## Grundfarben des Raums auf das Dungeon-Thema umfärben und Deko ergänzen
+## (Eiszapfen + Reif, Lavarisse, Giftpfützen, Abwasser).
+func _apply_theme(img: Image, fy: int) -> void:
+	var id := String(dtheme["id"])
+	if id == "crypt":
+		return
+	var map := {
+		Color("566c86").to_html(false): dtheme["stone"], Color("333c57").to_html(false): dtheme["stone_dk"],
+		Color("94b0c2").to_html(false): dtheme["stone_hi"], Color("29366f").to_html(false): (dtheme["stone_dk"] as Color).darkened(0.2),
+		Color("262b44").to_html(false): (dtheme["stone_dk"] as Color).darkened(0.3), Color("2b3150").to_html(false): dtheme["floor_b"],
+		Color("1e2236").to_html(false): dtheme["mortar"],
+		Color("41a6f6").to_html(false): (dtheme["light"] as Color).darkened(0.25), Color("73eff7").to_html(false): (dtheme["light"] as Color).lightened(0.3),
+		Color("3b5dc9").to_html(false): (dtheme["stone"] as Color).darkened(0.1),
+	}
+	var W := img.get_width()
+	var H := img.get_height()
+	var deco := String(dtheme["deco"])
+	var tint: Color = dtheme["light"]
+	for y in H:
+		for x in W:
+			var c := img.get_pixel(x, y)
+			var key := c.to_html(false)
+			if map.has(key):
+				c = map[key]
+			else:
+				c = c.lerp(Color(tint.r * 0.4, tint.g * 0.4, tint.b * 0.4), 0.18)
+			if y >= fy:
+				var t := float(y - fy) / float(H - fy)
+				match deco:
+					"lava":
+						c = c.lerp(Color("5d275d"), 0.25)
+						var band := (x + _h(x / 5, y / 3) % 3) % 23
+						if band == 0 and _h(x / 3, y / 4) % 3 == 0:
+							c = Color("ef7d57") if y % 2 else Color("ffcd75")
+					"ice":
+						if _h(x / 9, y / 4) % 9 == 0:
+							c = c.lerp(Color("9fd6ea"), 0.35 + 0.2 * t)
+						elif _h(x, y) % 97 == 0:
+							c = Color("dfeef5")
+					"slime":
+						if _h(x / 10, y / 4) % 11 == 0:
+							c = c.lerp(Color("38b764"), 0.45) if _h(x, y) % 9 else Color("a7f070")
+					"water":
+						if _h(x / 12, y / 2) % 5 == 0:
+							c = Color("29366f").lerp(Color("38b764"), 0.3)
+			elif y < fy and y >= 3:
+				# Eiszapfen und Schleimtropfen unter den Ziegelreihen
+				if (deco == "ice" or deco == "slime") and y % 8 < 3 and _h(x, y / 8) % 23 == 0 and y % 8 < 1 + _h(x, 3) % 3:
+					c = Color("dfeef5") if deco == "ice" else Color("38b764")
+				if deco == "lava" and _h(x / 2, y / 4) % 17 == 0 and (x + y) % 2 == 0:
+					c = Color("b13e53")
+			img.set_pixel(x, y, c)
 
 func _banner(img: Image, x0: int, y0: int, col: Color) -> void:
 	for y in range(y0, y0 + 14):
@@ -156,13 +211,14 @@ func _draw() -> void:
 	# Wandfackeln (an den Seitenwänden + Rückwand)
 	for fx in [w * 0.15, w * 0.85]:
 		var base := Vector2(floor(fx / PX) * PX, floor_y - PX * 20)
-		draw_circle(base + Vector2(PX, PX), PX * 22, Color(accent.r, accent.g, accent.b, 0.06 + 0.02 * flick))
+		var lc: Color = dtheme["light"]
+		draw_circle(base + Vector2(PX, PX), PX * 22, Color(lc.r, lc.g, lc.b, 0.07 + 0.02 * flick))
 		draw_circle(base + Vector2(PX, PX), PX * 11, Color(1.0, 0.8, 0.45, 0.06))
 		draw_rect(Rect2(base + Vector2(-PX, PX * 6), Vector2(PX * 4, PX)), Color("566c86"))
 		draw_rect(Rect2(base + Vector2(0, PX * 3), Vector2(PX * 2, PX * 6)), Color("8a5a3c"))
-		draw_rect(Rect2(base + Vector2(-PX, -PX * flick), Vector2(PX * 4, PX * 3)), accent)
-		draw_rect(Rect2(base + Vector2(0, -PX * 2 - PX * flick), Vector2(PX * 2, PX * 2)), Color("ef7d57"))
-		draw_rect(Rect2(base + Vector2(0, PX - PX * flick), Vector2(PX * 2, PX * 2)), Color("ffcd75"))
+		draw_rect(Rect2(base + Vector2(-PX, -PX * flick), Vector2(PX * 4, PX * 3)), dtheme["flame_out"])
+		draw_rect(Rect2(base + Vector2(0, -PX * 2 - PX * flick), Vector2(PX * 2, PX * 2)), dtheme["flame_in"])
+		draw_rect(Rect2(base + Vector2(0, PX - PX * flick), Vector2(PX * 2, PX * 2)), dtheme["flame_core"])
 	# Vignette unten/seitlich
 	for i in 6:
 		var a := 0.10 - i * 0.015

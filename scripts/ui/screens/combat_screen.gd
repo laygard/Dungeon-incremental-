@@ -30,6 +30,7 @@ func build() -> void:
 
 	# Kampfbühne in Seitenansicht: Helden links, Gegner rechts
 	stage = Stage.new(accent)
+	stage.dtheme = DungeonTheme.make(Game.run.dungeon, Game.run.element())
 	stage.custom_minimum_size = Vector2(0, 380)
 	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(stage)

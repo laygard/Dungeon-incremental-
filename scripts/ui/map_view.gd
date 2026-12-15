@@ -13,6 +13,7 @@ const ZOOM := 1.8                     # Karte ist größer als der Ausschnitt �
 
 var m: Dictionary
 var accent := Color("b13e53")
+var dtheme := DungeonTheme.make(0, "none")   # Farben/Deko je Dungeon-Art (Eis, Feuer, Gift …)
 var walking := false
 var _img_tex: ImageTexture
 var _img_size := Vector2.ZERO
@@ -430,9 +431,9 @@ func _draw_torches(i: int) -> void:
 		draw_rect(Rect2((p + Vector2(-3, 2)).round(), Vector2(6, 12)), Color("4a3328"))
 		draw_rect(Rect2((p + Vector2(-5, 0)).round(), Vector2(10, 4)), Color("8a5a3c"))
 		var h := roundf(10.0 * f)
-		draw_rect(Rect2((p + Vector2(-5, -h)).round(), Vector2(10, h)), Color("ef7d57"))
-		draw_rect(Rect2((p + Vector2(-3, -h * 0.7)).round(), Vector2(6, h * 0.7)), Color("ffcd75"))
-		draw_rect(Rect2((p + Vector2(-1, -h * 0.4)).round(), Vector2(2, h * 0.3)), Color.WHITE)
+		draw_rect(Rect2((p + Vector2(-5, -h)).round(), Vector2(10, h)), dtheme["flame_out"])
+		draw_rect(Rect2((p + Vector2(-3, -h * 0.7)).round(), Vector2(6, h * 0.7)), dtheme["flame_in"])
+		draw_rect(Rect2((p + Vector2(-1, -h * 0.4)).round(), Vector2(2, h * 0.3)), dtheme["flame_core"])
 
 ## Lichtquellen (additiv) – vom GlowLayer aufgerufen.
 func draw_glow(ci: Control) -> void:
@@ -449,8 +450,24 @@ func draw_glow(ci: Control) -> void:
 		for p in _torch_spots(i):
 			k += 1
 			var f := _flick(float(i * 3 + k))
-			light.call(p + Vector2(0, -4), 26.0, Color("ffcd75"), 0.55 * f)
-			light.call(p + Vector2(0, 30), 110.0 * (0.95 + f * 0.05), Color("ef7d57"), 0.22 * f)
+			light.call(p + Vector2(0, -4), 26.0, dtheme["flame_in"], 0.55 * f)
+			light.call(p + Vector2(0, 30), 110.0 * (0.95 + f * 0.05), dtheme["light"], 0.22 * f)
+		# Themen-Licht im Raum: Lavaglut, Eisschimmer, Giftblasen
+		var tc := room_center(i)
+		var rs := room_rect(i).size
+		match String(dtheme["deco"]):
+			"lava":
+				for k2 in 3:
+					var hh := _hash(i * 7 + k2, k2 * 13)
+					var lp := tc + Vector2(float(hh % 100) / 100.0 - 0.5, float((hh / 100) % 100) / 100.0 - 0.5) * rs * 0.7
+					light.call(lp, 46.0, Color("ef7d57"), 0.32 * (0.7 + 0.3 * sin(_time * 2.0 + k2 + i)))
+			"ice":
+				light.call(tc, rs.x * 0.45, Color("73eff7"), 0.10 * (0.85 + 0.15 * sin(_time * 1.3 + i)))
+			"slime":
+				for k2 in 2:
+					var hh := _hash(i * 5 + k2, k2 * 31)
+					var lp := tc + Vector2(float(hh % 100) / 100.0 - 0.5, float((hh / 100) % 100) / 100.0 - 0.5) * rs * 0.6
+					light.call(lp, 34.0, Color("a7f070"), 0.26 * (0.6 + 0.4 * sin(_time * 3.0 + k2 * 2.0 + i)))
 		var c := room_center(i)
 		var pulse := 0.75 + 0.25 * sin(_time * 2.2 + i)
 		if int(r.get("look", 0)) == 6:
@@ -718,12 +735,46 @@ func _floor_look(look: int, x: int, y: int, rr: Rect2i, c: Color, mortar: Color)
 				c = Color("b13e53").darkened(0.15)
 	return c
 
+## Boden je Dungeon-Thema: Eisflecken, Lavarisse, Giftpfützen, Abwasserrinnen, Gebeine.
+func _theme_floor(deco: String, x: int, y: int, c: Color, mortar: Color) -> Color:
+	match deco:
+		"ice":
+			var hp := _hash(x / 7, y / 5)
+			if hp % 5 == 0:
+				c = Color("6b8fb0") if (x + y) % 9 != 0 else Color("9fd6ea")
+			elif _hash(x, y) % 29 == 0:
+				c = Color("dfeef5")
+		"lava":
+			# Zickzack-Risse mit Glut
+			var band := (x + _hash(x / 6, y / 6) % 4) % 23
+			if band == 0 and _hash(x / 3, y / 9) % 3 == 0:
+				c = Color("ef7d57") if y % 3 else Color("ffcd75")
+			elif band == 1 and _hash(x / 3, y / 9) % 3 == 0:
+				c = Color("b13e53")
+			elif _hash(x, y) % 47 == 0:
+				c = Color("5d275d")
+		"slime":
+			if _hash(x / 6, y / 4) % 6 == 0:
+				c = Color("2a5d32") if _hash(x, y) % 5 else Color("a7f070")
+			elif _hash(x, y) % 53 == 0:
+				c = Color("38b764")
+		"water":
+			if _hash(x / 9, y / 2) % 9 == 0 and c != mortar:
+				c = Color("29366f").lerp(Color("38b764"), 0.3)
+				if _hash(x, y) % 11 == 0:
+					c = Color("3b5dc9")
+		"bones":
+			var h := _hash(x, y)
+			if h % 211 == 0:
+				c = Color("c2c3c7")
+	return c
+
 ## Grundbild des ganzen Levels (alle Räume + Gänge, voll beleuchtet). Wird nur einmal je
 ## Level und Größe erzeugt und zwischengespeichert; Sichtbarkeit wird beim Zeichnen darübergelegt.
 static var _base_cache := {}
 
 func _base_key() -> String:
-	var parts := PackedStringArray([str(Vector2i(size)), str(transposed)])
+	var parts := PackedStringArray([str(Vector2i(size)), str(transposed), String(dtheme["id"])])
 	for r in m["rooms"]:
 		parts.append("%d,%d,%d" % [int(r["x"]), int(r["y"]), int(r.get("look", 0))])
 	for l in m["links"]:
@@ -786,13 +837,14 @@ func _render() -> Image:
 				below[idx] = nearest - y
 	var data := PackedByteArray()
 	data.resize(W * H * 4)
-	var bg := Color("0d0e17")
-	var floor_a := Color("2e2a40")
-	var floor_b := Color("27243a")
-	var mortar := Color("1f1c2e")
-	var stone := Color("566c86")
-	var stone_hi := Color("94b0c2")
-	var stone_dk := Color("333c57")
+	var bg: Color = dtheme["bg"]
+	var floor_a: Color = dtheme["floor_a"]
+	var floor_b: Color = dtheme["floor_b"]
+	var mortar: Color = dtheme["mortar"]
+	var stone: Color = dtheme["stone"]
+	var stone_hi: Color = dtheme["stone_hi"]
+	var stone_dk: Color = dtheme["stone_dk"]
+	var deco := String(dtheme["deco"])
 	var books := [Color("b13e53"), Color("3b5dc9"), Color("38b764"), Color("ffcd75"), Color("5d275d"), Color("ef7d57")]
 	for y in H:
 		for x in W:
@@ -810,6 +862,19 @@ func _render() -> Image:
 				var ri := rid[idx]
 				if ri >= 0:
 					c = _floor_look(int(m["rooms"][ri].get("look", 0)), x, y, rects[ri], c, mortar)
+				c = _theme_floor(deco, x, y, c, mortar)
+				# Eiszapfen / Schleimtropfen hängen von der Wand über dem Boden
+				if deco == "ice" or deco == "slime":
+					var up := 0
+					while up < 4 and y - up - 1 >= 0 and walk[(y - up - 1) * W + x] == 1:
+						up += 1
+					if up < 4 and y - up - 1 >= 0:
+						var hx := _hash(x, 77)
+						var ln := 1 + hx % 4
+						if hx % 3 == 0 and up < ln:
+							c = Color("dfeef5") if deco == "ice" else Color("38b764")
+							if up == ln - 1:
+								c = Color("73eff7") if deco == "ice" else Color("a7f070")
 			elif below[idx] > 0:
 				var bl := int(below[idx])
 				var brow := (y + 50) / 3
@@ -818,6 +883,16 @@ func _render() -> Image:
 					c = stone_hi if _hash(x / 5, brow) % 4 == 0 else stone
 				if bl == 5:
 					c = stone_hi.darkened(0.15)
+				match deco:
+					"lava":   # glühende Risse im Gestein
+						if _hash(x / 2, (y + 50) / 3) % 11 == 0 and (x + y) % 2 == 0:
+							c = Color("b13e53") if _hash(x, y) % 3 else Color("ef7d57")
+					"ice":    # Reif auf der Mauerkrone
+						if bl >= 4 and _hash(x, y) % 3 == 0:
+							c = Color("f4f4f4")
+					"slime", "water":   # Moos und Schleimspuren
+						if _hash(x / 2, y) % 13 == 0:
+							c = Color("38b764").darkened(0.35)
 				# Bibliothek: Bücherregal statt Ziegeln
 				var wr := rid[(y + bl) * W + x]
 				if wr >= 0 and bl >= 2 and int(m["rooms"][wr].get("look", 0)) == 5:
