@@ -10,13 +10,9 @@ func build() -> void:
 	if info != "":
 		root.add_child(UIKit.label(info, 20, UIKit.GOLD))
 	root.add_child(UIKit.label(tr("HEROES_SUB") % [Defs.PRESTIGE_LEVEL, int(Defs.STAR_BONUS * 100)], 16, UIKit.GREY))
-	var grid := GridContainer.new()
-	grid.columns = 1 if UIKit.portrait() else 2
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 12)
-	root.add_child(grid)
-	for hid in Game.unlocked_heroes():
-		grid.add_child(_hero_card(Defs.hero_def(hid)))
+	var por := UIKit.portrait()
+	root.add_child(UIKit.paged("heroes", Game.unlocked_heroes(), func(hid): return _hero_card(Defs.hero_def(hid)),
+		4 if por else 4, 1 if por else 2, 12))
 	root.add_child(UIKit.button(tr("BTN_TO_FORGE"), func(): go("forge"), 18, 52))
 
 func _hero_card(h: Dictionary) -> Control:

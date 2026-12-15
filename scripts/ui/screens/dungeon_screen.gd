@@ -9,53 +9,92 @@ var notes: Array = []
 var missions: Array = []
 var sel := 0
 var timer_lbl: Label
-var board_scroll: ScrollContainer
 var action: VBoxContainer          # feste Knöpfe unter den Details (scrollen nicht weg)
-var _down_scroll := 0
 
 func _init() -> void:
 	nav_tab = "dungeons"
 	nav_title = TranslationServer.translate("MS_BOARD")
 	scrollable = false
 
+const PER_PAGE := 6                 # Zettel je Seite (kein Scrollen: lieber blättern)
+var tab := "main"
+var page := 0
+var page_lbl: Label
+var first_contract := 3              # Index des ersten echten Auftrags in missions
+
 func build() -> void:
 	missions = Game.mission_board()
 	missions.insert(0, {"daily": true})
 	missions.insert(1, {"main": true})
 	missions.insert(2, {"bounty": true})
-	if params.has("sel"):
-		pass
-	elif Game.daily_claimable() == 0:
-		params["sel"] = 1
-	sel = clampi(int(params.get("sel", 0)), 0, maxi(0, missions.size() - 1))
-	var h := UIKit.split(16)
+	# Tab aus den Parametern; alte Aufrufe mit "sel" landen im passenden Tab
+	if params.has("tab"):
+		tab = String(params["tab"])
+	elif params.has("sel"):
+		tab = ["daily", "main", "bounty"][int(params["sel"])] if int(params["sel"]) < first_contract else "contracts"
+	match tab:
+		"daily":
+			sel = 0
+		"main":
+			sel = 1
+		"bounty":
+			sel = 2
+		_:
+			sel = clampi(int(params.get("sel", first_contract)), first_contract, maxi(first_contract, missions.size() - 1))
+	page = clampi(int(params.get("page", (sel - first_contract) / PER_PAGE)), 0, _pages() - 1)
+	if tab == "contracts" and (sel - first_contract) / PER_PAGE != page:
+		sel = first_contract + page * PER_PAGE
+	# Reiter oben – mit Hinweis-Zahl, wenn etwas abzuholen ist
+	var items := [["main", tr("MAIN_T")], ["contracts", tr("MS_TAB_CONTRACTS")],
+		["bounty", tr("BT_T"), Game.bounty_claimable()], ["daily", tr("MS_TAB_DAILY"), Game.daily_claimable()]]
+	root.add_child(UIKit.tab_bar(items, tab, func(id): go("dungeons", {"tab": id})))
+	var h := UIKit.split(12)
 	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(h)
-	var frame := PanelContainer.new()
-	frame.add_theme_stylebox_override("panel", UIKit.box(Color("3e281c"), Color("8a5a3c"), 6, 0, 8))
-	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	h.add_child(frame)
-	# Viele Zettel: das Brett scrollt senkrecht
-	board_scroll = ScrollContainer.new()
-	board_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	frame.add_child(board_scroll)
-	board = Control.new()
-	board.clip_contents = true
-	board.mouse_filter = Control.MOUSE_FILTER_PASS
-	board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	board.draw.connect(_draw_board)
-	board_scroll.add_child(board)
-	board_scroll.resized.connect(_layout)
-	for i in missions.size():
-		var n := _note(i)
-		board.add_child(n)
-		notes.append(n)
-	board.resized.connect(_layout)
-	timer_lbl = UIKit.label("", 16, Color("f4e4c1"))
-	board.add_child(timer_lbl)
+	if tab == "contracts":
+		var frame := PanelContainer.new()
+		frame.add_theme_stylebox_override("panel", UIKit.box(Color("3e281c"), Color("8a5a3c"), 6, 0, 8))
+		frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		frame.custom_minimum_size = Vector2(0, 410) if UIKit.portrait() else Vector2(0, 0)
+		h.add_child(frame)
+		var bv := UIKit.vbox(4)
+		frame.add_child(bv)
+		board = Control.new()
+		board.clip_contents = true
+		board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		board.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		board.draw.connect(_draw_board)
+		bv.add_child(board)
+		for i in range(first_contract + page * PER_PAGE, mini(missions.size(), first_contract + (page + 1) * PER_PAGE)):
+			var n := _note(i)
+			board.add_child(n)
+			n.set_meta("idx", i)
+			notes.append(n)
+		board.resized.connect(_layout)
+		# Blättern statt Scrollen
+		var pr := UIKit.hbox(10)
+		pr.alignment = BoxContainer.ALIGNMENT_CENTER
+		bv.add_child(pr)
+		var prev := UIKit.button("◀", func(): go("dungeons", {"tab": "contracts", "page": page - 1}), 20, 48)
+		prev.custom_minimum_size.x = 90
+		prev.disabled = page <= 0
+		pr.add_child(prev)
+		page_lbl = UIKit.label(tr("MS_PAGE") % [page + 1, _pages()], 17, Color("f4e4c1"))
+		page_lbl.custom_minimum_size.x = 120
+		pr.add_child(page_lbl)
+		var nxt := UIKit.button("▶", func(): go("dungeons", {"tab": "contracts", "page": page + 1}), 20, 48)
+		nxt.custom_minimum_size.x = 90
+		nxt.disabled = page >= _pages() - 1
+		pr.add_child(nxt)
+		timer_lbl = UIKit.label("", 14, Color("f4e4c1"))
+		bv.add_child(timer_lbl)
 	var dp := UIKit.panel(UIKit.GOLD)
-	dp.custom_minimum_size = Vector2(0, maxf(560.0, UIKit.view_size().y * 0.44)) if UIKit.portrait() else Vector2(430, 0)
+	dp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	dp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if tab == "contracts" and not UIKit.portrait():
+		dp.custom_minimum_size = Vector2(430, 0)
+		dp.size_flags_horizontal = Control.SIZE_FILL
 	h.add_child(dp)
 	var dcol := UIKit.vbox(8)
 	dp.add_child(dcol)
@@ -68,46 +107,36 @@ func build() -> void:
 	detail = UIKit.vbox(8)
 	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dscroll.add_child(detail)
-	# Mindesthöhe = sichtbare Höhe, damit Abstandhalter den Knopf nach unten schieben
 	dscroll.resized.connect(func(): detail.custom_minimum_size.y = dscroll.size.y)
 	_show_detail()
-	var sv := int(params.get("bscroll", 0))
-	if sv > 0:
-		_restore_board.call_deferred(sv)
-	Tutorial.offer(self, [{"id": "board", "target": frame}, {"id": "daily", "target": notes[0]}, {"id": "dungeon", "target": dp}])
+	Tutorial.offer(self, [{"id": "dungeon", "target": dp}])
+
+func _pages() -> int:
+	return maxi(1, ceili(float(missions.size() - first_contract) / float(PER_PAGE)))
 
 func _process(_d: float) -> void:
 	var t := Time.get_ticks_msec() / 1000.0
-	for i in notes.size():
-		var n: Control = notes[i]
-		if i != sel:
-			n.rotation = n.get_meta("rot") + sin(t * 1.3 + i * 1.7) * 0.018
+	for k in notes.size():
+		var n: Control = notes[k]
+		if int(n.get_meta("idx", -1)) != sel:
+			n.rotation = n.get_meta("rot") + sin(t * 1.3 + k * 1.7) * 0.018
 	if timer_lbl:
 		var left := int(Game.mission_time_left())
 		timer_lbl.text = tr("MS_REFRESH") % ["%d:%02d" % [left / 3600, (left % 3600) / 60]]
 
-func _restore_board(v: int) -> void:
-	await get_tree().process_frame
-	await get_tree().process_frame
-	board_scroll.scroll_vertical = v
-
 func _layout() -> void:
+	if board == null:
+		return
 	var cols := 3
+	var rows := 2
 	var cw := board.size.x / cols
-	var rh := 172.0
-	var need := 22.0 + ceilf(notes.size() / float(cols)) * rh + 44.0
-	var hgt := maxf(need, board_scroll.size.y)
-	if absf(board.custom_minimum_size.y - hgt) > 0.5:
-		board.custom_minimum_size.y = hgt
-	for i in notes.size():
-		var n: Control = notes[i]
-		var c := i % cols
-		var r := i / cols
-		n.position = Vector2(c * cw + (cw - n.size.x) / 2.0, 22 + r * rh + (8 if c % 2 else 0))
+	var rh := board.size.y / rows
+	for k in notes.size():
+		var n: Control = notes[k]
+		var c := k % cols
+		var r := k / cols
+		n.position = Vector2(c * cw + (cw - n.size.x) / 2.0, r * rh + (rh - n.size.y) / 2.0 + (6 if c % 2 else 0))
 		n.pivot_offset = Vector2(n.size.x / 2.0, 6)
-	timer_lbl.position = Vector2(14, hgt - 30)
-	timer_lbl.size = Vector2(board.size.x - 28, 24)
-	timer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	board.queue_redraw()
 
 ## Holzwand mit Brettern
@@ -359,11 +388,7 @@ func _stamp(txt: String, col: Color, pos: Vector2, rot: float) -> Control:
 ## Tinte auf Papier: ohne den dunklen Umriss des Standard-Themes
 ## Antippen wählt aus, Wischen scrollt das Brett (ohne versehentliche Auswahl).
 func _tap(b: Button, i: int) -> void:
-	b.mouse_filter = Control.MOUSE_FILTER_PASS
-	b.button_down.connect(func(): _down_scroll = board_scroll.scroll_vertical)
-	b.pressed.connect(func():
-		if absi(board_scroll.scroll_vertical - _down_scroll) <= 6:
-			_select(i))
+	b.pressed.connect(func(): _select(i))
 
 func _no_outline(n: Node) -> void:
 	for c in n.get_children():
@@ -462,7 +487,7 @@ func _show_daily() -> void:
 			var idx: int = i
 			var cb := UIKit.accent_button(tr("DQ_CLAIM"), func():
 				Game.claim_daily(idx)
-				go("dungeons", {"sel": sel, "bscroll": board_scroll.scroll_vertical}), UIKit.GOLD, 17, 54)
+				go("dungeons", {"tab": tab, "sel": sel, "page": page}), UIKit.GOLD, 17, 54)
 			cb.custom_minimum_size.x = 120
 			h.add_child(cb)
 	var sp := Control.new()
@@ -474,7 +499,7 @@ func _show_daily() -> void:
 		detail.add_child(UIKit.label(tr("DQ_REFILL") % left_r, 14, UIKit.GREY))
 	var bonus := UIKit.accent_button(tr("DQ_BONUS"), func():
 		Game.claim_daily_bonus()
-		go("dungeons", {"sel": sel, "bscroll": board_scroll.scroll_vertical}), UIKit.RED, 18, 60)
+		go("dungeons", {"tab": tab, "sel": sel, "page": page}), UIKit.RED, 18, 60)
 	bonus.disabled = not Game.daily_bonus_ready()
 	if d["bonus"]:
 		bonus.text = tr("DQ_BONUS_DONE")
@@ -695,7 +720,7 @@ func _show_bounty() -> void:
 			var idx: int = i
 			var cb := UIKit.accent_button(tr("DQ_CLAIM"), func():
 				Game.claim_bounty(idx)
-				go("dungeons", {"sel": sel, "bscroll": board_scroll.scroll_vertical}), UIKit.GOLD, 17, 54)
+				go("dungeons", {"tab": tab, "sel": sel, "page": page}), UIKit.GOLD, 17, 54)
 			cb.custom_minimum_size.x = 110
 			h.add_child(cb)
 	var sp := Control.new()
@@ -710,12 +735,15 @@ func _skulls(t: int) -> String:
 func _select(i: int) -> void:
 	if i == sel:
 		return
-	var old: Control = notes[sel]
-	old.create_tween().tween_property(old, "scale", Vector2.ONE, 0.15)
-	old.z_index = 0
-	_restyle(old, false)
+	var old := _note_of(sel)
+	if old:
+		old.create_tween().tween_property(old, "scale", Vector2.ONE, 0.15)
+		old.z_index = 0
+		_restyle(old, false)
 	sel = i
-	var n: Control = notes[i]
+	var n := _note_of(i)
+	if n == null:
+		return
 	n.z_index = 5
 	_restyle(n, true)
 	var tw := n.create_tween()
@@ -729,6 +757,12 @@ func _select(i: int) -> void:
 	_show_detail()
 	detail.modulate.a = 0.0
 	detail.create_tween().tween_property(detail, "modulate:a", 1.0, 0.2)
+
+func _note_of(i: int) -> Button:
+	for n in notes:
+		if int(n.get_meta("idx", -1)) == i:
+			return n
+	return null
 
 func _restyle(n: Button, on: bool) -> void:
 	for st in ["normal", "hover", "pressed"]:

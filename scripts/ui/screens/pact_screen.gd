@@ -44,13 +44,9 @@ func build() -> void:
 
 	# Segen
 	root.add_child(UIKit.label(tr("PACT_BOONS"), 22, UIKit.GOLD, HORIZONTAL_ALIGNMENT_LEFT))
-	var grid := GridContainer.new()
-	grid.columns = 1 if UIKit.portrait() else 2
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 12)
-	root.add_child(grid)
-	for id in Defs.PACT.keys():
-		grid.add_child(_boon_card(id))
+	var por := UIKit.portrait()
+	root.add_child(UIKit.paged("pact", Defs.PACT.keys(), func(id): return _boon_card(id),
+		3 if por else 4, 1 if por else 2, 12))
 	root.add_child(UIKit.button(tr("BACK_TOWN"), func(): go("hub"), 18, 52))
 
 func _banner(text: String) -> Control:

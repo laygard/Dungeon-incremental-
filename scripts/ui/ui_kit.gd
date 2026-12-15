@@ -237,6 +237,49 @@ static func juice(b: Control) -> void:
 		tw.tween_property(b, "scale", Vector2.ONE, 0.08))
 
 ## Tab-Leiste (Segment-Umschalter). items: [[id, Text, Badge-Zahl], …]. on_pick(id) beim Wechsel.
+## Blättern statt Scrollen: zeigt `per` Einträge je Seite in einem Raster, darunter ◀ Seite x/y ▶.
+## make(item) baut die Karte eines Eintrags. Die Seite wechselt an Ort und Stelle.
+static var _pages := {}
+
+static func paged(key: String, items: Array, make: Callable, per: int, columns := 1, sep := 10) -> Control:
+	var start_page := int(_pages.get(key, 0))
+	var v := vbox(8)
+	var grid := GridContainer.new()
+	grid.columns = columns
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", sep)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(grid)
+	var pages := maxi(1, ceili(float(items.size()) / float(maxi(1, per))))
+	var nav := hbox(10)
+	nav.alignment = BoxContainer.ALIGNMENT_CENTER
+	var prev := button("◀", Callable(), 20, 50)
+	prev.custom_minimum_size.x = 96
+	var lbl := label("", 17, BONE)
+	lbl.custom_minimum_size.x = 130
+	var nxt := button("▶", Callable(), 20, 50)
+	nxt.custom_minimum_size.x = 96
+	nav.add_child(prev)
+	nav.add_child(lbl)
+	nav.add_child(nxt)
+	if pages > 1:
+		v.add_child(nav)
+	var state := {"p": clampi(start_page, 0, pages - 1)}
+	var show := func(pg: int) -> void:
+		state["p"] = clampi(pg, 0, pages - 1)
+		for c in grid.get_children():
+			c.queue_free()
+		for i in range(state["p"] * per, mini(items.size(), (state["p"] + 1) * per)):
+			grid.add_child(make.call(items[i]))
+		lbl.text = TranslationServer.translate("MS_PAGE") % [state["p"] + 1, pages]
+		prev.disabled = state["p"] <= 0
+		nxt.disabled = state["p"] >= pages - 1
+		_pages[key] = state["p"]
+	prev.pressed.connect(func(): show.call(state["p"] - 1))
+	nxt.pressed.connect(func(): show.call(state["p"] + 1))
+	show.call(state["p"])
+	return v
+
 static func tab_bar(items: Array, active: String, on_pick: Callable, accent := GOLD) -> Control:
 	var bar := PanelContainer.new()
 	bar.add_theme_stylebox_override("panel", box(Color(0, 0, 0, 0.35), Color(1, 1, 1, 0.08), 2, 0, 6))

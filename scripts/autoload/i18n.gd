@@ -69,6 +69,9 @@ const STRINGS := {
 	# --- Run ---
 	"MAIN_T": ["Hauptgruft", "Great Crypt"],
 	"MAIN_FLOOR": ["Ebene %d (Rast: %d)", "Floor %d (rest: %d)"],
+	"MS_TAB_CONTRACTS": ["Aufträge", "Contracts"],
+	"MS_TAB_DAILY": ["Täglich", "Daily"],
+	"MS_PAGE": ["Seite %d/%d", "Page %d/%d"],
 	"BT_NOTE": ["Steckbriefe", "Wanted Posters"],
 	"BT_T": ["Kopfgelder", "Bounties"],
 	"BT_D": ["Die Gilde zahlt für jeden erlegten Gegner dieser Art – egal in welchem Dungeon oder in der Hauptgruft. Neue Steckbriefe jeden Tag.", "The guild pays for every foe of this kind you slay – in any dungeon or the Great Crypt. New posters every day."],

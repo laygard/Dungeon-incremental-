@@ -14,7 +14,13 @@ Das vollständige Spielkonzept steht in [`KONZEPT.md`](KONZEPT.md).
 | **Helden & Prestige** | **Krämerladen** | **Kampf (manuell)** |
 | ![](docs/screenshots/03_heroes.png) | ![](docs/screenshots/13_store.png) | ![](docs/screenshots/06_combat_hit.png) |
 
-## Was der Prototyp kann (v0.20)
+## Was der Prototyp kann (v0.20.1)
+
+- **Tabs statt Scrollen:** Das Gildenbrett hat jetzt die Tabs Hauptgruft, Aufträge, Kopfgelder und Täglich. Aufträge zeigt 6 Zettel je Seite (◀ Seite x/y ▶).
+- **Blättern statt Scrollen:** Helden, Schmiede (Waffen und Lager) und Pakt-Segen werden auf Seiten verteilt. Die zuletzt offene Seite bleibt gemerkt.
+- **Neues Treppen-Symbol:** Ein gemauerter Bogen mit Schlussstein, aus dem eine Treppe ins Dunkel hinabführt.
+
+### v0.20
 
 - **Hauptgruft (Hauptstory):** Eine lange Gruft, die immer tiefer führt, bis hinab zu Vorrax.
   - Alle 5 Ebenen wartet ein Wächter (der Boss des Kapitels), dahinter ein Rastplatz.

@@ -49,11 +49,6 @@ func _page_weapons() -> Control:
 		else:
 			_reload({"info": tr("AUTO_WEAPONS_OK") % [int(res[0]), Fmt.num(float(res[1]))]}), UIKit.GOLD, 18, 58)
 	v.add_child(auto)
-	var grid := GridContainer.new()
-	grid.columns = 1 if UIKit.portrait() else 2
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 10)
-	v.add_child(grid)
 	var heroes: Array = Game.unlocked_heroes().duplicate()
 	var party: Array = Game.data["party"]
 	heroes.sort_custom(func(a, b):
@@ -62,8 +57,9 @@ func _page_weapons() -> Control:
 		if pa != pb:
 			return pa
 		return Defs.weapon_mult(Game.hero_weapon(a)) > Defs.weapon_mult(Game.hero_weapon(b)))
-	for hid in heroes:
-		grid.add_child(_weapon_card(hid, party.has(hid)))
+	var por := UIKit.portrait()
+	v.add_child(UIKit.paged("forge_w", heroes, func(hid): return _weapon_card(hid, party.has(hid)),
+		5 if por else 4, 1 if por else 2))
 	return v
 
 func _page_anvil(groups: Array) -> Control:
@@ -119,12 +115,11 @@ func _page_store(spare: Array) -> Control:
 		return v
 	var list := spare.duplicate()
 	list.sort_custom(func(a, b): return Defs.weapon_mult(a) > Defs.weapon_mult(b))
-	var grid := GridContainer.new()
-	grid.columns = 2 if UIKit.portrait() else 4
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
-	v.add_child(grid)
-	for w in list:
+	var por := UIKit.portrait()
+	v.add_child(UIKit.paged("forge_s", list, _store_card, 12 if por else 12, 2 if por else 4, 8))
+	return v
+
+func _store_card(w: Dictionary) -> Control:
 		var rc: Color = Defs.RARITY_COLORS[int(w["rarity"])]
 		# Ganze Karte antippbar → Dialog „Waffe anlegen“ (mit Übertragen)
 		var c := Button.new()
@@ -168,8 +163,7 @@ func _page_store(spare: Array) -> Control:
 		# Button kennt die Größe seines Inhalts nicht → Mindesthöhe aus dem Inhalt
 		h.minimum_size_changed.connect(func(): c.custom_minimum_size.y = h.get_combined_minimum_size().y + 12)
 		c.custom_minimum_size.y = 64
-		grid.add_child(c)
-	return v
+		return c
 
 ## Dialog: diese Waffe einem Helden anlegen – wahlweise mit Übertragen der Verbesserungen.
 func _equip_dialog(w: Dictionary) -> void:

@@ -108,7 +108,7 @@ func _initialize() -> void:
 		if G.mission_board().any(func(mm): return String(mm.get("mod", "")) == "hunt"):
 			break
 		G.time_offset += 3600.0
-	await _shot(main, "02_dungeons", "dungeons")
+	await _shot(main, "02_dungeons", "dungeons", {"tab": "contracts"})
 	var msel := 4
 	var mb: Array = G.mission_board()
 	for mi in mb.size():
