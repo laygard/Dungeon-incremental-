@@ -61,10 +61,11 @@ func sk() -> int:
 ## Gegner dieses Laufs (in der Hauptgruft mit Siegelhüter alle 25 Ebenen).
 func foes() -> Dictionary:
 	var fo: Dictionary = Defs.foes(dungeon, element())
-	if is_main() and depth % Defs.MAIN_WARDEN_EVERY == 0:
+	if is_main() and is_boss_floor():
 		fo = fo.duplicate()
-		fo["boss"] = "seal_keeper"
-		fo["boss_adds"] = ["seal_warden", "chain_ghoul", "herald"]
+		fo["boss"] = Defs.main_boss(depth)
+		if fo["boss"] == "seal_keeper":
+			fo["boss_adds"] = [Defs.chapter_boss(depth), "chain_ghoul", "herald"]
 	return fo
 
 func element() -> String:

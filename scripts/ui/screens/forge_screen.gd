@@ -144,13 +144,19 @@ func _store_card(w: Dictionary) -> Control:
 		var tv := UIKit.vbox(0)
 		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(tv)
-		var nm := UIKit.label(tr(Defs.WEAPON_TYPES[w["type"]]["name"]), 16, rc, HORIZONTAL_ALIGNMENT_LEFT)
+		var nm := UIKit.label(ItemGen.title(w), 16, rc, HORIZONTAL_ALIGNMENT_LEFT)
 		nm.autowrap_mode = TextServer.AUTOWRAP_OFF
 		nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		nm.clip_text = true
 		tv.add_child(nm)
 		var sub := "Lv %d%s  ·  ×%s" % [int(w["level"]), ("  +%d" % int(w["plus"])) if int(w["plus"]) > 0 else "", Fmt._dec(Defs.weapon_mult(w), 2)]
 		tv.add_child(UIKit.label(sub, 14, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT))
+		if ItemGen.is_unique(w):
+			var ax := UIKit.label(ItemGen.affix_text(w), 13, Color("c9a0ef"), HORIZONTAL_ALIGNMENT_LEFT)
+			ax.autowrap_mode = TextServer.AUTOWRAP_OFF
+			ax.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			ax.clip_text = true
+			tv.add_child(ax)
 		# Vergleich mit der angelegten Waffe dieser Art
 		var gain := Game.weapon_gain(w)
 		if gain > 0.005:
@@ -297,6 +303,12 @@ func _weapon_card(hid: String, in_party: bool) -> Control:
 	tv.add_child(nm)
 	var who := tr(h["name"]).split(" ")[0] + ("  ·  " + tr("IN_PARTY") if in_party else "")
 	tv.add_child(UIKit.label(who, 15, h["accent"] if in_party else UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT))
+	if ItemGen.is_unique(w):
+		var ax := UIKit.label(ItemGen.affix_text(w), 14, Color("c9a0ef"), HORIZONTAL_ALIGNMENT_LEFT)
+		ax.autowrap_mode = TextServer.AUTOWRAP_OFF
+		ax.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		ax.clip_text = true
+		tv.add_child(ax)
 	var pw := UIKit.vbox(0)
 	hb.add_child(pw)
 	pw.add_child(UIKit.label("×" + Fmt._dec(Defs.weapon_mult(w), 2), 22, UIKit.GOLD, HORIZONTAL_ALIGNMENT_RIGHT))

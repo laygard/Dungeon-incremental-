@@ -602,6 +602,21 @@ func _show_main() -> void:
 	if el != "none":
 		chn = tr(Defs.element(el)["name"]) + ": " + chn
 	detail.add_child(UIKit.label(tr("MAIN_CHAPTER_L") % [ch + 1, chn], 18, Defs.DUNGEONS[Defs.main_theme(main_from)]["accent"]))
+	# Wächter am Ende dieses Kapitels – mit Figur
+	var bd := (ch + 1) * Defs.MAIN_CHAPTER
+	var bid := Defs.main_boss(bd)
+	var bdef := Defs.enemy_def(bid)
+	var brow := UIKit.hbox(10)
+	brow.alignment = BoxContainer.ALIGNMENT_CENTER
+	detail.add_child(brow)
+	var bf := HeroArt.make(String(bdef["shape"]), bdef.get("tint", UIKit.RED), 56)
+	bf.custom_minimum_size = Vector2(56, 56)
+	bf.flip = true
+	brow.add_child(bf)
+	var bl := UIKit.label(tr("MAIN_WARDEN") % [bd, tr(String(bdef["name"]))], 16, UIKit.RED, HORIZONTAL_ALIGNMENT_LEFT)
+	bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	brow.add_child(bl)
 	var power := Game.party_power()
 	var rec := Game.main_power(main_from)
 	var pc := UIKit.GREEN if power >= rec else (UIKit.ORANGE if power >= rec * 0.7 else UIKit.RED)

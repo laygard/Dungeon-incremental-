@@ -14,7 +14,26 @@ Das vollständige Spielkonzept steht in [`KONZEPT.md`](KONZEPT.md).
 | **Helden & Prestige** | **Krämerladen** | **Kampf (manuell)** |
 | ![](docs/screenshots/03_heroes.png) | ![](docs/screenshots/13_store.png) | ![](docs/screenshots/06_combat_hit.png) |
 
-## Was der Prototyp kann (v0.21)
+## Was der Prototyp kann (v0.22)
+
+- **21 neue Kapitelbosse in der Hauptgruft:** Jedes Kapitel hat seinen eigenen Wächter, drei je Thema. Beispiele:
+  - Knochenkoloss Ossarion, Lich Mortax (steht einmal wieder auf), Pestmutter Ulma (explodiert)
+  - Kaiman Grauzahn, Glockengolem Dröhn (betäubt), Der Eisenbohrer
+  - Auktionator Vex (Beuteträger), Der Zersplitterte König (wirft viel Schaden zurück), Goldhydra Mammona
+  - Vorrax' Schatten
+- **Zweite Phase:** Unter 50 % Leben wechseln Bosse ihre Taktik. Sie werden um 15 % stärker und legen sich einen Schild an.
+- **Hinrichtung:** Neue Boss-Absicht, die immer den Helden mit dem wenigsten Leben trifft. Spott lenkt sie um.
+- **Doppelboss:** Alle 25 Ebenen kämpft der Siegelhüter zusammen mit dem Kapitelboss, der dann nur 60 % Leben hat.
+- **Boss-Generator:** Nach den 21 handgemachten Bossen, also ab Ebene 110, entsteht jedes Kapitel ein eigener, fester Boss. Der Generator kombiniert dafür:
+  - 32 Gestalten und 20 Herkünfte (z. B. „Maskenherzog der Tausend Schulden“)
+  - 7 Kampfstile mit zweiter Phase
+  - 6 Eigenarten (Rückstrahlen, Explodieren, Beuteträger, zäh, wild oder keine)
+  - 10 Farben
+- **Wächter-Vorschau:** Der Hauptgruft-Tab in der Gilde zeigt den Wächter des gewählten Kapitels mit Figur.
+- **Waffen-Generator:** Ab „Selten“ ist jede Waffe ein Unikat mit Beinamen, z. B. Dolche »Goldfluch« oder Stab »Sternensänger«. Dazu kommt ein Bonus: Angriff, Leben, Krit, Lebensraub, Startschild, Gold oder EP. Legendäre Waffen haben zwei. Waffen aus älteren Spielständen bekommen ihren Beinamen nachträglich.
+- **Helden-Generator:** Rekruten und Heldenaufträge haben jetzt Nachnamen, z. B. „Runa Raben­feder“ oder auf Englisch „Runa Ravenfeather“. Dazu kommen 41 Vornamen und 14 Farben. Ab „Episch“ bringen Helden eine zweite Eigenschaft mit.
+
+### v0.21
 
 - **Vorrax-Brut:** Diese Gegner gibt es nur in der Hauptgruft. Je tiefer du kommst, desto häufiger tauchen sie auf (von 12 % bis zu 45 %). Ab Kapitel 2 steht einer davon als Leibwache neben dem Kapitelboss.
   - Kettenghul (betäubt), Seelenfresser (saugt Leben ab und wird wütend), Gierwicht (klaut und flieht mit der Beute), Gefallener Held (sieht aus wie einer deiner Helden), Siegelwächter (schirmt die Gruppe ab und wirft Schaden zurück), Herold des Vorrax (schützt die anderen und schwächt die Helden), Schuldeneintreiber (raubt allen etwas).

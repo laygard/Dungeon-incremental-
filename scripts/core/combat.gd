@@ -22,6 +22,8 @@ class Unit:
 	var cooldowns := {}
 	var pattern: Array = []
 	var pattern_idx := 0
+	var pattern2: Array = []    # Bosse: zweite Phase ab halbem Leben
+	var phased := false
 	var intent: Array = []
 	var revive := false
 	var boss := false
@@ -568,6 +570,15 @@ func _roll_intent(e: Unit, for_turn: int) -> void:
 	if e.pattern.is_empty():
 		e.intent = ["attack", 1.0]
 		return
+	# Zweite Phase: der Boss wird wütend, schirmt sich ab und kämpft anders
+	if not e.phased and not e.pattern2.is_empty() and e.alive() and e.hp <= e.max_hp * 0.5:
+		e.phased = true
+		e.pattern = e.pattern2
+		e.pattern_idx = 0
+		e.atk *= 1.15
+		e.block += ceilf(e.max_hp * 0.08)
+		_ev("text", e, 0.0, "TXT_PHASE2")
+		_ev("block", e, ceilf(e.max_hp * 0.08))
 	e.intent = e.pattern[e.pattern_idx % e.pattern.size()]
 	e.pattern_idx += 1
 
@@ -596,6 +607,20 @@ func _do_intent(e: Unit) -> void:
 			if t:
 				_damage(t, e.atk * v * weak_mult)
 				_on_hit(e, t)
+		"execute":
+			# Hinrichtung: trifft den Helden mit dem wenigsten Leben (Spott zieht trotzdem)
+			var al := living(heroes)
+			var tx: Unit = null
+			var taunt := al.filter(func(h): return h.st["taunt"] > 0)
+			if not taunt.is_empty():
+				tx = taunt[0]
+			else:
+				for h in al:
+					if tx == null or h.hp / h.max_hp < tx.hp / tx.max_hp:
+						tx = h
+			if tx:
+				_damage(tx, e.atk * v * weak_mult)
+				_on_hit(e, tx)
 		"attack_all":
 			for t in living(heroes):
 				_damage(t, e.atk * v * weak_mult)
@@ -678,7 +703,7 @@ func intent_value(e: Unit) -> float:
 	var v: float = float(e.intent[1])
 	var weak_mult := 0.7 if e.st["weak"] > 0 else 1.0
 	match kind:
-		"attack", "attack_all", "drain":
+		"attack", "attack_all", "drain", "execute":
 			return ceilf(e.atk * v * weak_mult)
 		"block", "guard_all", "heal_allies", "burn", "burn_all", "poison", "poison_all":
 			return ceilf(e.atk * v)

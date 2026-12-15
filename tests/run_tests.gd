@@ -52,6 +52,8 @@ func _initialize() -> void:
 	_test_new_enemies()
 	_test_main_crypt()
 	_test_brood()
+	_test_main_bosses()
+	_test_generators()
 	_test_autopilot()
 	_test_bounties()
 	_test_board()
@@ -218,7 +220,7 @@ func _test_i18n() -> void:
 		keys[a["name"] + "_D"] = "defs"
 	for e in Defs.ENEMIES.values():
 		keys[e["name"]] = "defs"
-		for p in e["pattern"]:
+		for p in e["pattern"] + e.get("pattern2", []):
 			keys["IN_" + String(p[0]).to_upper()] = "defs"
 	for d in Defs.DUNGEONS:
 		keys[d["name"]] = "defs"
@@ -1391,6 +1393,7 @@ func _test_brood() -> void:
 	check(G.run.foes()["boss"] == "seal_keeper", "Ebene 25: der Siegelhüter wacht")
 	var boss: Array = G.build_enemies("boss")
 	check(boss[0].id == "seal_keeper" and boss[0].boss, "Siegelhüter ist der Boss")
+	check(boss.size() < 2 or (boss[1].boss and boss[1].id == Defs.chapter_boss(25)), "Doppelboss: Kapitelboss kämpft mit")
 	G.run.depth = 20
 	check(G.run.foes()["boss"] != "seal_keeper", "Ebene 20: normaler Kapitelboss")
 	G.end_run(false)
@@ -1427,3 +1430,104 @@ func _test_autopilot() -> void:
 	G.stop_autopilot()
 	check(not G.autopilot_on(), "Full-Auto lässt sich anhalten")
 	G.end_run(false)
+
+func _test_main_bosses() -> void:
+	var seen := {}
+	for ch in 21:
+		var depth := ch * Defs.MAIN_CHAPTER + Defs.MAIN_CHAPTER
+		var b := Defs.chapter_boss(depth)
+		if true:
+			check(not seen.has(b), "Kapitel %d hat einen eigenen Boss (%s)" % [ch + 1, b])
+			seen[b] = true
+			check(PixelSprites.SPRITES.has(String(Defs.enemy_def(b)["shape"])), "Boss %s hat eine Figur" % b)
+			check(not (Defs.enemy_def(b).get("pattern2", []) as Array).is_empty(), "Boss %s hat eine zweite Phase" % b)
+	check(seen.size() == 21, "Viele verschiedene Kapitelbosse (%d)" % seen.size())
+	# ab dem 4. Durchlauf: Boss-Generator
+	var g1 := Defs.main_boss(21 * 5 + 5)
+	var g2 := Defs.main_boss(22 * 5 + 5)
+	check(BossGen.is_gen(g1) and BossGen.is_gen(g2) and g1 != g2, "Generator liefert neue Bosse (%s, %s)" % [g1, g2])
+	var d1 := Defs.enemy_def(g1)
+	check(d1 == Defs.enemy_def(g1) and PixelSprites.SPRITES.has(String(d1["shape"])), "Generierter Boss ist stabil und hat eine Figur")
+	check(tr(String(d1["name"])) != String(d1["name"]), "Generierter Boss hat einen Namen: %s" % tr(String(d1["name"])))
+	var names := {}
+	for k in 60:
+		names[tr(String(BossGen.make(1000 + k)["name"]))] = true
+	check(names.size() >= 50, "Generator: viele verschiedene Namen (%d/60)" % names.size())
+	for k in 40:
+		for p in BossGen.make(2000 + k)["pattern"] + BossGen.make(2000 + k)["pattern2"]:
+			check(tr("IN_" + String(p[0]).to_upper()) != "IN_" + String(p[0]).to_upper(), "Absicht %s übersetzt" % p[0])
+	# Kampf gegen generierten Boss: zweite Phase und Hinrichtung
+	G.start_main(1)
+	G.run.depth = 21 * 5 + 5
+	G.run.dungeon = Defs.main_theme(G.run.depth)
+	check(G.run.foes()["boss"] == g1, "Hauptgruft nutzt den generierten Boss")
+	var cb: Combat = G.create_combat("boss")
+	var boss: Combat.Unit = cb.enemies[0]
+	check(boss.boss and boss.id == g1, "Generierter Boss im Kampf")
+	boss.hp = boss.max_hp * 0.4
+	var atk0 := boss.atk
+	cb._roll_intent(boss, 2)
+	check(boss.phased and boss.atk > atk0, "Unter halbem Leben: zweite Phase")
+	boss.intent = ["execute", 1.0]
+	var low: Combat.Unit = cb.heroes[cb.heroes.size() - 1]
+	for h in cb.heroes:
+		h.block = 0.0
+		h.st["taunt"] = 0
+	low.hp = 1.0
+	cb.actor = boss
+	cb._do_intent(boss)
+	check(low.hp <= 0.0, "Hinrichtung trifft den schwächsten Helden")
+	G.run.in_combat = ""
+	G.end_run(false)
+
+func _test_generators() -> void:
+	# Unikat-Waffen
+	var r := RandomNumberGenerator.new()
+	r.seed = 7
+	var w := {"uid": 0, "type": "sword", "rarity": 4, "level": 1, "plus": 0, "xp": 0.0}
+	ItemGen.ensure(w, r)
+	check(ItemGen.is_unique(w) and ItemGen.affixes(w).size() == 2, "Legendäre Waffe: Beiname + 2 Boni")
+	check(ItemGen.title(w).contains("»") and ItemGen.affix_text(w) != "", "Waffe zeigt Beinamen und Boni: %s – %s" % [ItemGen.title(w), ItemGen.affix_text(w)])
+	check(ItemGen.title(w) == ItemGen.title(w.duplicate()), "Beiname ist stabil")
+	var common := {"uid": 0, "type": "sword", "rarity": 1, "level": 1, "plus": 0}
+	ItemGen.ensure(common, r)
+	check(not ItemGen.is_unique(common) and ItemGen.affixes(common).is_empty(), "Gewöhnliche Waffen ohne Beinamen")
+	var names := {}
+	for k in 80:
+		var x := {"uid": 0, "type": "staff", "rarity": 3, "gen": k * 7919}
+		names[ItemGen.epithet(x)] = true
+	check(names.size() >= 60, "Viele verschiedene Waffennamen (%d/80)" % names.size())
+	# Boni wirken
+	var hid: String = G.data["party"][0]
+	var hw: Dictionary = G.hero_weapon(hid)
+	var atk0: float = G.hero_stats(hid)["atk"]
+	var old_r := int(hw["rarity"])
+	var had := hw.has("gen")
+	var old_gen = hw.get("gen", 0)
+	hw["rarity"] = 2
+	var found := -1
+	for k in 500:
+		hw["gen"] = k
+		if ItemGen.bonus(hw, "atk") > 0.0:
+			found = k
+			break
+	check(found >= 0, "Angriffs-Bonus kommt vor")
+	var mult_ratio := Defs.weapon_mult(hw) / Defs.weapon_mult({"rarity": old_r, "level": hw["level"], "plus": hw["plus"]})
+	check(float(G.hero_stats(hid)["atk"]) > atk0 * mult_ratio * 1.05, "Waffen-Bonus erhöht den Angriff")
+	hw["rarity"] = old_r
+	if had:
+		hw["gen"] = old_gen
+	else:
+		hw.erase("gen")
+	# Helden-Generator
+	var hr := RandomNumberGenerator.new()
+	hr.seed = 3
+	var hn := {}
+	for k in 60:
+		var g: Dictionary = G.gen_hero(hr, 4)
+		hn[String(g["name"])] = true
+		check(String(g["trait2"]) != "" and g["trait2"] != g["trait"], "Heroischer Held hat zwei verschiedene Eigenschaften")
+	check(hn.size() >= 50, "Viele verschiedene Heldennamen (%d/60)" % hn.size())
+	var gl: Dictionary = G.gen_hero(hr, 1)
+	check(String(gl["trait2"]) == "", "Niedriger Grad: eine Eigenschaft")
+	check(ItemGen.full_name("Bor", [0, 0], true) == "Bor Eisenfaust" and ItemGen.full_name("Bor", [0, 0], false) == "Bor Ironfist", "Nachnamen auf Deutsch und Englisch")

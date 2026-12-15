@@ -50,7 +50,7 @@ func build() -> void:
 	map_view.dtheme = DungeonTheme.make(r.dungeon, r.element())
 	var fo: Dictionary = r.foes()
 	var front: Array = fo["front"]
-	map_view.setup(r.map, accent, Defs.ENEMIES[front[0]]["shape"], Defs.ENEMIES[fo["boss"]]["shape"])
+	map_view.setup(r.map, accent, Defs.enemy_def(front[0])["shape"], Defs.enemy_def(fo["boss"])["shape"])
 	vp.add_child(map_view)
 	map_view.set_element(r.element())
 	# Stimmung über der Karte: Nebel + schwebende Teilchen in Elementfarbe

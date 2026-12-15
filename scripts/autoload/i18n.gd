@@ -183,6 +183,37 @@ const STRINGS := {
 	"EN_PRISM": ["Prismenfee", "Prism Sprite"],
 	"EN_ECHO": ["Echo", "Echo"],
 	"EN_GUT_HOUND": ["Schlundhund", "Gut Hound"],
+	"EN_MB_BONE_COLOSSUS": ["Knochenkoloss Ossarion", "Bone Colossus Ossarion"],
+	"EN_MB_GRAVE_BRIDE": ["Die Grabesbraut", "The Grave Bride"],
+	"EN_MB_LICH": ["Lich Mortax", "Lich Mortax"],
+	"EN_MB_PLAGUE_MOTHER": ["Pestmutter Ulma", "Plague Mother Ulma"],
+	"EN_MB_SLUDGE_TITAN": ["Schlammtitan Morast", "Sludge Titan Morass"],
+	"EN_MB_CROC_KING": ["Kaiman Grauzahn", "Caiman Greytooth"],
+	"EN_MB_BISHOP": ["Der Ertrunkene Bischof", "The Drowned Bishop"],
+	"EN_MB_BELL_GOLEM": ["Glockengolem Dröhn", "Bell Golem Boom"],
+	"EN_MB_SIREN": ["Sirenenheilige Lyria", "Siren Saint Lyria"],
+	"EN_MB_DRILL": ["Der Eisenbohrer", "The Iron Drill"],
+	"EN_MB_SLAG_QUEEN": ["Schlackenkönigin Brenna", "Slag Queen Brenna"],
+	"EN_MB_DEEP_WURM": ["Tiefenwurm Grull", "Deep Wurm Grull"],
+	"EN_MB_AUCTIONEER": ["Auktionator Vex", "Auctioneer Vex"],
+	"EN_MB_MASKED_DUKE": ["Der Maskenherzog", "The Masked Duke"],
+	"EN_MB_SMUGGLER": ["Schmugglerkönigin Rasha", "Smuggler Queen Rasha"],
+	"EN_MB_SHATTERED_KING": ["Der Zersplitterte König", "The Shattered King"],
+	"EN_MB_VOID_TWIN": ["Die Leeren Zwillinge", "The Void Twins"],
+	"EN_MB_PRISM_DRAGON": ["Prismadrache Lumen", "Prism Dragon Lumen"],
+	"EN_MB_GOLD_HYDRA": ["Goldhydra Mammona", "Gold Hydra Mammona"],
+	"EN_MB_HUNGER_SAINT": ["Der Hungerheilige", "The Hunger Saint"],
+	"EN_MB_VORRAX_SHADE": ["Vorrax' Schatten", "Vorrax's Shadow"],
+	"MAIN_WARDEN": ["Wächter auf Ebene %d: %s", "Warden on level %d: %s"],
+	"AFX_ATK": ["+%d %% Angriff", "+%d%% attack"],
+	"AFX_HP": ["+%d %% Leben", "+%d%% life"],
+	"AFX_CRIT": ["+%d %% Krit", "+%d%% crit"],
+	"AFX_LEECH": ["%d %% Lebensraub", "%d%% lifesteal"],
+	"AFX_GUARD": ["Startschild %d %%", "Starting shield %d%%"],
+	"AFX_GOLD": ["+%d %% Gold", "+%d%% gold"],
+	"AFX_XP": ["+%d %% EP", "+%d%% XP"],
+	"IN_EXECUTE": ["Hinrichtung", "Execute"],
+	"TXT_PHASE2": ["Zweite Phase!", "Phase two!"],
 	"EN_CHAIN_GHOUL": ["Kettenghul", "Chain Ghoul"],
 	"EN_SOUL_EATER": ["Seelenfresser", "Soul Eater"],
 	"EN_GREED_IMP": ["Gierwicht", "Greed Imp"],
@@ -1264,6 +1295,12 @@ func _register() -> void:
 			t.add_message(k, STRINGS[k][idx])
 		TranslationServer.add_translation(t)
 		_translations[loc] = t
+
+## Zur Laufzeit erzeugte Texte (z. B. Namen generierter Bosse) nachtragen.
+func add_runtime(key: String, de: String, en: String) -> void:
+	_register()
+	_translations["de"].add_message(key, de)
+	_translations["en"].add_message(key, en)
 
 ## Leerer Wert = Systemsprache (Deutsch, wenn Gerät auf Deutsch steht, sonst Englisch).
 func apply_locale(loc: String) -> void:

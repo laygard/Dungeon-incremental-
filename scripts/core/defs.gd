@@ -410,6 +410,49 @@ const ENEMIES := {
 		"pattern": [["rob_all", 0.4], ["drain", 0.9], ["weak", 1]]},
 	"seal_keeper": {"name": "EN_SEAL_KEEPER", "hp": 360.0, "atk": 12.0, "row": "front", "shape": "boss_seal", "boss": true, "reflect": 0.1, "loot": 3.0,
 		"pattern": [["guard_all", 1.5], ["stun", 1], ["attack_all", 1.0], ["enrage", 0.2], ["attack", 1.8]]},
+	# --- Hauptgruft: Kapitelbosse (je Thema drei; pattern2 = zweite Phase ab halbem Leben) ---
+	"mb_bone_colossus": {"name": "EN_MB_BONE_COLOSSUS", "hp": 380.0, "atk": 11.0, "row": "front", "shape": "mb_bone_colossus", "boss": true,
+		"pattern": [["block", 1.5], ["attack_all", 0.8], ["stun", 1], ["attack", 1.5]], "pattern2": [["attack_all", 1.1], ["execute", 1.6], ["block", 1.2]]},
+	"mb_grave_bride": {"name": "EN_MB_GRAVE_BRIDE", "hp": 320.0, "atk": 11.0, "row": "front", "shape": "mb_grave_bride", "boss": true,
+		"pattern": [["drain", 1.2], ["weak", 2], ["heal_allies", 1.2], ["drain", 1.0]], "pattern2": [["drain", 1.6], ["drain", 1.4], ["execute", 1.4]]},
+	"mb_lich": {"name": "EN_MB_LICH", "hp": 330.0, "atk": 12.0, "row": "front", "shape": "mb_lich", "boss": true, "revive": true,
+		"pattern": [["burn_all", 0.5], ["vuln", 2], ["attack_all", 0.8], ["guard_all", 1.2]], "pattern2": [["poison_all", 0.6], ["attack_all", 1.1], ["execute", 1.5]]},
+	"mb_plague_mother": {"name": "EN_MB_PLAGUE_MOTHER", "hp": 360.0, "atk": 10.0, "row": "front", "shape": "mb_plague_mother", "boss": true, "explode": 1.4,
+		"pattern": [["poison_all", 0.5], ["heal_allies", 1.3], ["attack", 1.3], ["weak", 1]], "pattern2": [["poison_all", 0.8], ["attack_all", 1.0], ["heal_allies", 1.0]]},
+	"mb_sludge_titan": {"name": "EN_MB_SLUDGE_TITAN", "hp": 440.0, "atk": 10.0, "row": "front", "shape": "mb_sludge_titan", "boss": true,
+		"pattern": [["block", 2.0], ["attack", 1.4], ["poison", 0.6], ["enrage", 0.1]], "pattern2": [["attack_all", 1.0], ["enrage", 0.15], ["attack", 1.8]]},
+	"mb_croc_king": {"name": "EN_MB_CROC_KING", "hp": 380.0, "atk": 12.0, "row": "front", "shape": "mb_croc_king", "boss": true,
+		"pattern": [["block", 1.2], ["execute", 1.4], ["enrage", 0.15], ["attack", 1.3]], "pattern2": [["execute", 1.8], ["attack_all", 0.9], ["execute", 1.6]]},
+	"mb_bishop": {"name": "EN_MB_BISHOP", "hp": 340.0, "atk": 11.0, "row": "front", "shape": "mb_bishop", "boss": true,
+		"pattern": [["heal_allies", 1.4], ["attack_all", 0.8], ["stun", 1], ["guard_all", 1.2]], "pattern2": [["attack_all", 1.2], ["stun", 1], ["heal_allies", 1.6]]},
+	"mb_bell_golem": {"name": "EN_MB_BELL_GOLEM", "hp": 420.0, "atk": 10.0, "row": "front", "shape": "mb_bell_golem", "boss": true, "reflect": 0.15,
+		"pattern": [["stun", 1], ["attack_all", 0.9], ["block", 1.8]], "pattern2": [["stun", 1], ["attack_all", 1.2], ["stun", 1], ["attack", 1.8]]},
+	"mb_siren": {"name": "EN_MB_SIREN", "hp": 320.0, "atk": 12.0, "row": "front", "shape": "mb_siren", "boss": true,
+		"pattern": [["weak", 2], ["drain", 1.2], ["vuln", 2], ["attack_all", 0.7]], "pattern2": [["drain", 1.5], ["stun", 1], ["execute", 1.5]]},
+	"mb_drill": {"name": "EN_MB_DRILL", "hp": 400.0, "atk": 12.0, "row": "front", "shape": "mb_drill", "boss": true, "explode": 1.6,
+		"pattern": [["attack", 1.4], ["attack", 1.4], ["block", 1.4], ["execute", 1.5]], "pattern2": [["execute", 1.7], ["attack_all", 1.0], ["enrage", 0.15]]},
+	"mb_slag_queen": {"name": "EN_MB_SLAG_QUEEN", "hp": 350.0, "atk": 11.0, "row": "front", "shape": "mb_slag_queen", "boss": true,
+		"pattern": [["burn_all", 0.6], ["guard_all", 1.4], ["attack", 1.4], ["heal_allies", 1.0]], "pattern2": [["burn_all", 0.9], ["attack_all", 1.1], ["guard_all", 1.2]]},
+	"mb_deep_wurm": {"name": "EN_MB_DEEP_WURM", "hp": 420.0, "atk": 11.0, "row": "front", "shape": "mb_deep_wurm", "boss": true,
+		"pattern": [["devour", 0.12], ["attack_all", 0.9], ["stun", 1]], "pattern2": [["devour", 0.15], ["execute", 1.6], ["attack_all", 1.1]]},
+	"mb_auctioneer": {"name": "EN_MB_AUCTIONEER", "hp": 330.0, "atk": 11.0, "row": "front", "shape": "mb_auctioneer", "boss": true, "loot": 6.0,
+		"pattern": [["rob_all", 0.5], ["vuln", 2], ["attack", 1.5], ["guard_all", 1.2]], "pattern2": [["rob_all", 0.7], ["execute", 1.5], ["attack_all", 1.0]]},
+	"mb_masked_duke": {"name": "EN_MB_MASKED_DUKE", "hp": 340.0, "atk": 12.0, "row": "front", "shape": "mb_masked_duke", "boss": true,
+		"pattern": [["weak", 2], ["execute", 1.4], ["guard_all", 1.3], ["attack", 1.4]], "pattern2": [["execute", 1.8], ["vuln", 2], ["execute", 1.6]]},
+	"mb_smuggler": {"name": "EN_MB_SMUGGLER", "hp": 320.0, "atk": 11.0, "row": "front", "shape": "mb_smuggler", "boss": true, "loot": 4.0,
+		"pattern": [["rob", 0.8], ["poison", 0.7], ["attack_all", 0.8], ["attack", 1.4]], "pattern2": [["poison_all", 0.6], ["rob_all", 0.5], ["attack_all", 1.1]]},
+	"mb_shattered_king": {"name": "EN_MB_SHATTERED_KING", "hp": 360.0, "atk": 11.0, "row": "front", "shape": "mb_shattered_king", "boss": true, "reflect": 0.3,
+		"pattern": [["attack_all", 0.8], ["vuln", 2], ["guard_all", 1.2], ["attack", 1.5]], "pattern2": [["attack_all", 1.1], ["vuln", 2], ["execute", 1.5]]},
+	"mb_void_twin": {"name": "EN_MB_VOID_TWIN", "hp": 340.0, "atk": 12.0, "row": "front", "shape": "mb_void_twin", "boss": true,
+		"pattern": [["drain", 1.2], ["weak", 2], ["execute", 1.3]], "pattern2": [["drain", 1.5], ["execute", 1.7], ["drain", 1.5]]},
+	"mb_prism_dragon": {"name": "EN_MB_PRISM_DRAGON", "hp": 380.0, "atk": 12.0, "row": "front", "shape": "mb_prism_dragon", "boss": true, "reflect": 0.15,
+		"pattern": [["burn_all", 0.6], ["attack_all", 0.9], ["stun", 1], ["block", 1.4]], "pattern2": [["burn_all", 0.9], ["attack_all", 1.2], ["stun", 1]]},
+	"mb_gold_hydra": {"name": "EN_MB_GOLD_HYDRA", "hp": 420.0, "atk": 11.0, "row": "front", "shape": "mb_gold_hydra", "boss": true, "loot": 8.0,
+		"pattern": [["devour", 0.12], ["attack_all", 0.9], ["rob_all", 0.5]], "pattern2": [["attack_all", 1.0], ["attack_all", 1.0], ["devour", 0.15]]},
+	"mb_hunger_saint": {"name": "EN_MB_HUNGER_SAINT", "hp": 360.0, "atk": 12.0, "row": "front", "shape": "mb_hunger_saint", "boss": true,
+		"pattern": [["drain", 1.2], ["devour", 0.1], ["heal_allies", 1.3], ["weak", 2]], "pattern2": [["drain", 1.6], ["devour", 0.15], ["execute", 1.5]]},
+	"mb_vorrax_shade": {"name": "EN_MB_VORRAX_SHADE", "hp": 400.0, "atk": 13.0, "row": "front", "shape": "mb_vorrax_shade", "boss": true, "reflect": 0.1,
+		"pattern": [["attack_all", 0.9], ["rob_all", 0.4], ["vuln", 2], ["drain", 1.2], ["stun", 1]], "pattern2": [["execute", 1.7], ["attack_all", 1.2], ["devour", 0.15], ["stun", 1]]},
 	# Goldene Schatzkammer (ganz selten): Goldgoblins fliehen mit ihrer Beute, wenn man zu langsam ist
 	"gold_goblin": {"name": "EN_GOLD_GOBLIN", "hp": 20.0, "atk": 4.0, "row": "front", "shape": "goblin_gold", "flees": 3, "loot": 3.0,
 		"pattern": [["attack", 0.8], ["block", 1.0]]},
@@ -530,6 +573,38 @@ const MAIN_ELEMENTS := ["none", "ice", "fire", "venom"]
 ## Vorrax-Brut: eigene Gegner der Hauptgruft. Alle 25 Ebenen wartet statt des Kapitelbosses der Siegelhüter.
 const BROOD := {"front": ["chain_ghoul", "soul_eater", "greed_imp", "fallen_hero", "seal_warden"], "back": ["herald", "debt_collector"]}
 const MAIN_WARDEN_EVERY := 25
+
+## Kapitelbosse der Hauptgruft je Thema (Krypta, Kanal, Kathedrale, Minen, Markt, Spiegel, Schlund).
+## Die ersten drei Durchläufe sind handgemacht, danach übernimmt der Boss-Generator.
+const MAIN_BOSSES := [
+	["mb_bone_colossus", "mb_grave_bride", "mb_lich"],
+	["mb_plague_mother", "mb_sludge_titan", "mb_croc_king"],
+	["mb_bishop", "mb_bell_golem", "mb_siren"],
+	["mb_drill", "mb_slag_queen", "mb_deep_wurm"],
+	["mb_auctioneer", "mb_masked_duke", "mb_smuggler"],
+	["mb_shattered_king", "mb_void_twin", "mb_prism_dragon"],
+	["mb_gold_hydra", "mb_hunger_saint", "mb_vorrax_shade"],
+]
+
+## Wer auf der Wächter-Ebene dieser Tiefe wartet.
+static func main_boss(depth: int) -> String:
+	if depth % MAIN_WARDEN_EVERY == 0:
+		return "seal_keeper"
+	return chapter_boss(depth)
+
+## Kapitelboss (auf Siegel-Ebenen kämpft er an der Seite des Siegelhüters).
+static func chapter_boss(depth: int) -> String:
+	var ch := main_chapter(depth)
+	var cycle := ch / DUNGEONS.size()
+	if cycle < 3:
+		return MAIN_BOSSES[ch % DUNGEONS.size()][cycle]
+	return BossGen.id_for(ch)
+
+## Gegnerdaten – auch für generierte Bosse („gen_…“).
+static func enemy_def(id: String) -> Dictionary:
+	if BossGen.is_gen(id):
+		return BossGen.make(id.substr(4).to_int())
+	return ENEMIES[id]
 
 static func brood_chance(depth: int) -> float:
 	return clampf(0.12 + float(depth) * 0.008, 0.12, 0.45)

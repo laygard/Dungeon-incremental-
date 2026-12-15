@@ -103,7 +103,7 @@ func _mini_card(h: Dictionary) -> Control:
 	var v := UIKit.vbox(0)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_child(v)
-	v.add_child(UIKit.label(String(h["name"]), 17, h["accent"], HORIZONTAL_ALIGNMENT_LEFT))
+	v.add_child(UIKit.label(tr(String(h["name"])), 17, h["accent"], HORIZONTAL_ALIGNMENT_LEFT))
 	v.add_child(UIKit.label(tr(Defs.CLASSES[h["class"]]["name"]), 13, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT))
 	var gl := _stars(g, 14)
 	gl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -168,7 +168,7 @@ func _reveal(hid: String, kind: String) -> void:
 	var fig := HeroArt.make(Defs.CLASSES[h["class"]]["shape"], h["accent"], 160)
 	fig.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	cv.add_child(fig)
-	cv.add_child(UIKit.label(String(h["name"]), 30, h["accent"]))
+	cv.add_child(UIKit.label(tr(String(h["name"])), 30, h["accent"]))
 	cv.add_child(UIKit.label(tr(Defs.CLASSES[h["class"]]["name"]), 18, UIKit.BONE))
 	var stars := _stars(g, 34)
 	stars.visible_characters = 0
@@ -176,6 +176,9 @@ func _reveal(hid: String, kind: String) -> void:
 	cv.add_child(UIKit.label(tr("GRADE_LINE") % [tr(Defs.TIER_KEYS[g]), Fmt._dec(float(Defs.GRADE_MULT[g]), 2)], 16, col))
 	var td: Dictionary = Defs.TRAITS[h["trait"]]
 	cv.add_child(UIKit.label(tr(td["name"]) + ": " + tr(td["desc"]) % [int(round(float(td["v"]) * float(Defs.TIER_MULT[g]) * 100.0))], 15, UIKit.GOLD))
+	if String(h.get("trait2", "")) != "":
+		var td2: Dictionary = Defs.TRAITS[h["trait2"]]
+		cv.add_child(UIKit.label(tr(td2["name"]) + ": " + tr(td2["desc"]) % [int(round(float(td2["v"]) * float(Defs.TIER_MULT[g]) * 100.0))], 15, UIKit.GOLD))
 	card.scale = Vector2(0.6, 0.6)
 	card.pivot_offset = Vector2(card.size.x / 2.0, 80)
 	card.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(card, "scale", Vector2.ONE, 0.35)

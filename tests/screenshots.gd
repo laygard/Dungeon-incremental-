@@ -153,6 +153,14 @@ func _initialize() -> void:
 	G.run.dungeon = Defs.main_theme(30)
 	await _shot(main, "02t_brood", "combat", {"kind": "elite"})
 	G.run.in_combat = ""
+	G.run.depth = 10
+	G.run.dungeon = Defs.main_theme(10)
+	await _shot(main, "02u_boss_chapter", "combat", {"kind": "boss"})
+	G.run.in_combat = ""
+	G.run.depth = 115
+	G.run.dungeon = Defs.main_theme(115)
+	await _shot(main, "02v_boss_generated", "combat", {"kind": "boss"})
+	G.run.in_combat = ""
 	main.go("hub")
 	await _frames(2)
 	G.run = null

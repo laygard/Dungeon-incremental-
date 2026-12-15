@@ -55,7 +55,11 @@ func _hero_card(h: Dictionary) -> Control:
 	if h.has("trait"):
 		var td: Dictionary = Defs.TRAITS[h["trait"]]
 		var val := Game.trait_value(hid, h["trait"])
-		v.add_child(UIKit.label(tr(td["name"]) + " +" + str(int(round(val * 100.0))) + " %", 17, gcol, HORIZONTAL_ALIGNMENT_LEFT))
+		var tt := tr(td["name"])
+		if String(h.get("trait2", "")) != "":
+			tt += " · " + tr(Defs.TRAITS[h["trait2"]]["name"])
+			val = maxf(val, Game.trait_value(hid, h["trait2"]))
+		v.add_child(UIKit.label(tt + " +" + str(int(round(val * 100.0))) + " %", 17, gcol, HORIZONTAL_ALIGNMENT_LEFT))
 	var st := Game.hero_stats(hid)
 	v.add_child(UIKit.label(tr("HERO_LINE") % [lvl, Fmt.num(st["max_hp"]), Fmt.num(st["atk"])] + ("   " + tr("STARS") % [stars] if stars > 0 else ""), 16, UIKit.BONE, HORIZONTAL_ALIGNMENT_LEFT))
 	v.add_child(UIKit.bar(float(hd["xp"]), Defs.xp_needed(lvl), UIKit.BLUE, 10))

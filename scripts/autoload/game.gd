@@ -48,6 +48,9 @@ func default_data() -> Dictionary:
 func load_game() -> void:
 	data = default_data()
 	_load_file()
+	# ältere Spielstände: seltene Waffen bekommen nachträglich Beinamen und Boni
+	for w in data["weapons"]:
+		ItemGen.ensure(w)
 	sync_recruits()
 
 func _load_file() -> void:
@@ -191,16 +194,21 @@ func hero_stats(hid: String) -> Dictionary:
 	var w := hero_weapon(hid)
 	var star := (1.0 + Defs.STAR_BONUS * int(hero(hid).get("stars", 0))) * pact_mult("power") * float(Defs.GRADE_MULT[clampi(Defs.hero_grade(hid), 0, 4)]) * path_mult(Defs.class_of(hid))
 	return {
-		"max_hp": ceilf(float(cls["hp"]) * lm * star * (1.0 + 0.08 * talent("hp") + tbonus("hp")) * (1.0 + trait_value(hid, "tough"))),
-		"atk": float(cls["atk"]) * lm * star * Defs.weapon_mult(w) * (1.0 + 0.08 * talent("atk") + tbonus("atk")) * (1.0 + trait_value(hid, "brutal")),
+		"max_hp": ceilf(float(cls["hp"]) * lm * star * (1.0 + 0.08 * talent("hp") + tbonus("hp")) * (1.0 + trait_value(hid, "tough")) * (1.0 + ItemGen.bonus(w, "hp"))),
+		"atk": float(cls["atk"]) * lm * star * Defs.weapon_mult(w) * (1.0 + 0.08 * talent("atk") + tbonus("atk")) * (1.0 + trait_value(hid, "brutal")) * (1.0 + ItemGen.bonus(w, "atk")),
 	}
 
 ## Stärke einer Eigenschaft eines Helden (0 wenn er sie nicht hat).
 func trait_value(hid: String, trait_id: String) -> float:
 	var h := Defs.hero_def(hid)
-	if String(h.get("trait", "")) != trait_id:
+	var n := 0
+	if String(h.get("trait", "")) == trait_id:
+		n += 1
+	if String(h.get("trait2", "")) == trait_id:
+		n += 1
+	if n == 0:
 		return 0.0
-	return float(Defs.TRAITS[trait_id]["v"]) * float(Defs.TIER_MULT[int(h.get("tier", 0))])
+	return float(n) * float(Defs.TRAITS[trait_id]["v"]) * float(Defs.TIER_MULT[int(h.get("tier", 0))])
 
 func party_trait(trait_id: String) -> float:
 	var t := 0.0
@@ -228,7 +236,7 @@ func prestige(hid: String) -> bool:
 
 func add_xp(hid: String, amount: float) -> int:
 	var h := hero(hid)
-	h["xp"] = float(h["xp"]) + amount * (1.0 + trait_value(hid, "learner")) * (1.0 + 0.08 * talent("xp") + tbonus("xp")) * pact_mult("xp")
+	h["xp"] = float(h["xp"]) + amount * (1.0 + trait_value(hid, "learner")) * (1.0 + ItemGen.bonus(hero_weapon(hid), "xp")) * (1.0 + 0.08 * talent("xp") + tbonus("xp")) * pact_mult("xp")
 	var ups := 0
 	while float(h["xp"]) >= Defs.xp_needed(int(h["level"])):
 		h["xp"] = float(h["xp"]) - Defs.xp_needed(int(h["level"]))
@@ -239,7 +247,7 @@ func add_xp(hid: String, amount: float) -> int:
 func weapon_name(w: Dictionary) -> String:
 	if w.is_empty():
 		return "-"
-	var s := "%s %s" % [tr(Defs.RARITY_KEYS[int(w["rarity"])]), tr(Defs.WEAPON_TYPES[w["type"]]["name"])]
+	var s := "%s %s" % [tr(Defs.RARITY_KEYS[int(w["rarity"])]), ItemGen.title(w)]
 	s += "  " + tr("LV") + " " + str(int(w["level"]))
 	if int(w["plus"]) > 0:
 		s += "  +" + str(int(w["plus"]))
@@ -413,7 +421,9 @@ func roll_weapon(min_rarity := 0) -> Dictionary:
 		if hero_unlocked(h["id"]):
 			types.append(Defs.CLASSES[h["class"]]["weapon"])
 	var wtype: String = types[rng.randi_range(0, types.size() - 1)]
-	return {"uid": 0, "type": wtype, "rarity": rarity, "level": drop_level(wtype), "plus": 0, "xp": 0.0}
+	var dw := {"uid": 0, "type": wtype, "rarity": rarity, "level": drop_level(wtype), "plus": 0, "xp": 0.0}
+	ItemGen.ensure(dw, rng)
+	return dw
 
 ## Stufe neuer Waffen: wächst mit Fortschritt (Dungeon, Tiefe, Schwierigkeit) und zieht
 ## an die eigenen Waffen heran (ca. 80 % der besten Stufe dieser Art). So sind Funde
@@ -441,6 +451,7 @@ func weapon_gain(w: Dictionary) -> float:
 func add_weapon(w: Dictionary) -> void:
 	w["uid"] = int(data["next_uid"])
 	data["next_uid"] = int(data["next_uid"]) + 1
+	ItemGen.ensure(w, rng)
 	data["weapons"].append(w)
 
 
@@ -684,7 +695,15 @@ func dice_min_face() -> int:
 	return 1 + talent("dice")
 
 func gold_mult() -> float:
-	return (1.0 + 0.10 * talent("gold") + tbonus("gold")) * (1.0 + 0.05 * int(data["favor"])) * (1.0 + party_trait("greedy")) * pact_mult("gold")
+	return (1.0 + 0.10 * talent("gold") + tbonus("gold")) * (1.0 + 0.05 * int(data["favor"])) * (1.0 + party_trait("greedy")) * pact_mult("gold") * (1.0 + party_weapon_bonus("gold"))
+
+## Summe eines Waffen-Affixes über die Gruppe (im Run die Run-Gruppe).
+func party_weapon_bonus(id: String) -> float:
+	var t := 0.0
+	var ids: Array = run.party if run else data["party"]
+	for hid in ids:
+		t += ItemGen.bonus(hero_weapon(hid), id)
+	return t
 
 
 # --- Dämonenschuld (Story-Beiwerk + Gold-Senke) --------------------------------------
@@ -1109,7 +1128,7 @@ func party_alive() -> bool:
 	return false
 
 func _make_enemy(eid: String, slot: int, elite := false) -> Combat.Unit:
-	var d: Dictionary = Defs.ENEMIES[eid]
+	var d: Dictionary = Defs.enemy_def(eid)
 	var u := Combat.Unit.new()
 	u.id = eid
 	u.name_key = d["name"]
@@ -1121,6 +1140,9 @@ func _make_enemy(eid: String, slot: int, elite := false) -> Combat.Unit:
 	u.boss = d.get("boss", false)
 	u.revive = d.get("revive", false)
 	u.pattern = d["pattern"]
+	u.pattern2 = d.get("pattern2", [])
+	if d.has("tint"):
+		u.accent = d["tint"]
 	u.loot = float(d.get("loot", 0.0))
 	u.flee_at = int(d.get("flees", 0))
 	u.reflect = float(d.get("reflect", 0.0))
@@ -1155,7 +1177,12 @@ func build_enemies(kind: String) -> Array:
 			var adds: Array = dg["boss_adds"]
 			var na := _scaled_count(4) - 1
 			if na >= 1:
-				list.append(_make_enemy(adds[0], 1))
+				var a1 := _make_enemy(adds[0], 1)
+				if a1.boss:
+					# Doppelboss auf Siegel-Ebenen: der Kapitelboss mit weniger Leben
+					a1.max_hp = ceilf(a1.max_hp * 0.6)
+					a1.hp = a1.max_hp
+				list.append(a1)
 			if na >= 2:
 				list.append(_make_enemy(adds[2], 2))
 			if na >= 3 and run.depth > 1:
@@ -1214,6 +1241,11 @@ func build_heroes() -> Array:
 		u.abilities = cls["abilities"].duplicate()
 		u.abilities.append_array(Defs.WEAPON_TYPES[cls["weapon"]]["abilities"])
 		apply_path(u, h["class"])
+		# Unikat-Waffe: Krit, Lebensraub, Startschild
+		var hw := hero_weapon(hid)
+		u.crit_bonus += ItemGen.bonus(hw, "crit")
+		u.lifesteal += ItemGen.bonus(hw, "leech")
+		u.start_block += ItemGen.bonus(hw, "guard")
 		list.append(u)
 	return list
 
@@ -1655,6 +1687,7 @@ func merge(wtype: String, rarity: int) -> Dictionary:
 				data["heroes"][hid]["weapon"] = int(base["uid"])
 		data["weapons"].erase(w)
 	base["rarity"] = rarity + 1
+	ItemGen.ensure(base, rng)
 	base["level"] = lvl
 	base["plus"] = plus
 	data["vault"] = float(data["vault"]) - cost
@@ -1844,7 +1877,7 @@ func bounties() -> Dictionary:
 		while list.size() < BOUNTY_COUNT - 1 and not pool.is_empty():
 			var eid: String = pool[r.randi_range(0, pool.size() - 1)]
 			pool.erase(eid)
-			var back := String(Defs.ENEMIES[eid]["row"]) == "back"
+			var back := String(Defs.enemy_def(eid)["row"]) == "back"
 			var goal := r.randi_range(4, 8) if back else r.randi_range(8, 16)
 			list.append({"foe": eid, "goal": goal, "prog": 0, "claimed": false,
 				"gold": floor(14.0 * goal * scale * (1.4 if back else 1.0)), "souls": 3.0 if back else 2.0,
@@ -2089,6 +2122,7 @@ func _roll_merchant() -> void:
 				types.append(Defs.CLASSES[h["class"]]["weapon"])
 		var w := {"uid": 0, "type": types[r.randi() % types.size()], "rarity": rarity,
 			"level": 1 + int(data["unlocked"]) * 2 + r.randi_range(0, 3), "plus": 0, "xp": 0.0}
+		ItemGen.ensure(w, r)
 		var price := ceilf(90.0 * pow(2.8, rarity) * pow(1.12, int(w["level"]) - 1))
 		offers.append({"w": w, "price": price, "sold": false})
 	data["merchant"] = {"period": _period(), "offers": offers}
@@ -2124,23 +2158,43 @@ func reroll_merchant() -> bool:
 func sync_recruits() -> void:
 	var list: Array = []
 	for r in data.get("recruits", []):
-		list.append({"id": r["id"], "name": r["name"], "class": r["class"], "accent": Color(String(r["accent"])),
-			"trait": r["trait"], "tier": int(r["tier"])})
+		var nm = r["name"]
+		if r.has("sur"):
+			nm = ItemGen.name_key("RN_" + String(r["id"]), String(r["first"]), r["sur"])
+		list.append({"id": r["id"], "name": nm, "class": r["class"], "accent": Color(String(r["accent"])),
+			"trait": r["trait"], "trait2": String(r.get("trait2", "")), "tier": int(r["tier"])})
 	Defs.RECRUITS = list
 
 func guild_offers() -> Array:
 	var g: Dictionary = data["guild"]
 	if int(g.get("period", -1)) != _period() or not g.has("offers"):
 		_roll_guild()
-	return data["guild"]["offers"]
+	var offers: Array = data["guild"]["offers"]
+	for i in offers.size():
+		var o: Dictionary = offers[i]
+		if o.has("sur"):
+			o["name"] = ItemGen.name_key("RN_off%d" % i, String(o["first"]), o["sur"])
+	return offers
+
+## Neuer Held aus dem Generator: Name, Farbe, Klasse, Eigenschaft(en) je Grad.
+func gen_hero(r: RandomNumberGenerator, tier: int) -> Dictionary:
+	var classes: Array = Defs.CLASSES.keys()
+	var traits: Array = Defs.TRAITS.keys()
+	var nm := ItemGen.roll_name(r)
+	var t1: String = traits[r.randi() % traits.size()]
+	var t2 := ""
+	if tier >= 3:
+		var rest := traits.filter(func(t): return t != t1)
+		t2 = rest[r.randi() % rest.size()]
+	return {"first": nm["first"], "sur": nm["sur"], "name": ItemGen.full_name(nm["first"], nm["sur"], true),
+		"class": classes[r.randi() % classes.size()], "trait": t1, "trait2": t2, "tier": tier,
+		"accent": ItemGen.ACCENTS[r.randi() % ItemGen.ACCENTS.size()]}
 
 func _roll_guild() -> void:
 	var lvl := building_level("guild")
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(str(_period()) + "g" + str(data["recruits"].size()) + str(data["next_uid"]))
 	var offers: Array = []
-	var classes: Array = Defs.CLASSES.keys()
-	var traits: Array = Defs.TRAITS.keys()
 	for i in 2 + lvl / 2:
 		var roll := r.randf() * 100.0
 		var tier := 0
@@ -2148,10 +2202,9 @@ func _roll_guild() -> void:
 			tier = 2
 		elif roll < 25.0 + lvl * 5.0:
 			tier = 1
-		var nm: String = Defs.NAME_A[r.randi() % Defs.NAME_A.size()] + Defs.NAME_B[r.randi() % Defs.NAME_B.size()]
-		var acc: Color = Defs.RECRUIT_ACCENTS[r.randi() % Defs.RECRUIT_ACCENTS.size()]
-		offers.append({"name": nm, "class": classes[r.randi() % classes.size()], "trait": traits[r.randi() % traits.size()],
-			"tier": tier, "accent": acc.to_html(false), "hired": false})
+		var o := gen_hero(r, tier)
+		o["hired"] = false
+		offers.append(o)
 	data["guild"] = {"period": _period(), "offers": offers}
 
 # --- Heldenaufträge: Gold → zufälliger Held mit Grad ---------------------------------
@@ -2199,14 +2252,12 @@ func commission(kind: String, r: RandomNumberGenerator = rng) -> String:
 	if grade >= 2:
 		data["pity"] = 0
 	data["commissions"] = int(data.get("commissions", 0)) + 1
-	var classes: Array = Defs.CLASSES.keys()
-	var traits: Array = Defs.TRAITS.keys()
-	var nm: String = Defs.NAME_A[r.randi() % Defs.NAME_A.size()] + Defs.NAME_B[r.randi() % Defs.NAME_B.size()]
-	var acc: Color = Defs.RECRUIT_ACCENTS[r.randi() % Defs.RECRUIT_ACCENTS.size()]
-	var cls: String = classes[r.randi() % classes.size()]
+	var g := gen_hero(r, grade)
+	var cls: String = g["class"]
 	var hid := "r%d" % int(data["next_uid"])
 	data["next_uid"] = int(data["next_uid"]) + 1
-	data["recruits"].append({"id": hid, "name": nm, "class": cls, "accent": acc.to_html(false), "trait": traits[r.randi() % traits.size()], "tier": grade})
+	g["id"] = hid
+	data["recruits"].append(g)
 	var w := {"uid": 0, "type": Defs.CLASSES[cls]["weapon"], "rarity": mini(grade, 3), "level": 1, "plus": 0, "xp": 0.0}
 	add_weapon(w)
 	data["heroes"][hid] = {"level": 1, "xp": 0.0, "weapon": w["uid"], "stars": 0}
@@ -2228,7 +2279,11 @@ func hire(i: int) -> String:
 	data["vault"] = float(data["vault"]) - price
 	var hid := "r%d" % int(data["next_uid"])
 	data["next_uid"] = int(data["next_uid"]) + 1
-	data["recruits"].append({"id": hid, "name": o["name"], "class": o["class"], "accent": o["accent"], "trait": o["trait"], "tier": int(o["tier"])})
+	var rec := {"id": hid, "name": o["name"], "class": o["class"], "accent": o["accent"], "trait": o["trait"], "tier": int(o["tier"])}
+	for k in ["first", "sur", "trait2"]:
+		if o.has(k):
+			rec[k] = o[k]
+	data["recruits"].append(rec)
 	var w := {"uid": 0, "type": Defs.CLASSES[o["class"]]["weapon"], "rarity": 0, "level": 1, "plus": 0, "xp": 0.0}
 	add_weapon(w)
 	data["heroes"][hid] = {"level": 1, "xp": 0.0, "weapon": w["uid"], "stars": 0}
