@@ -18,9 +18,14 @@ func _init() -> void:
 	else:
 		add_child(h)
 	var where := tr("FLOOR_OF") % [r.depth, r.floors()]
-	if r.in_abyss():
+	if r.is_main():
+		var next_rest := (r.depth + Defs.MAIN_CHAPTER - 1) / Defs.MAIN_CHAPTER * Defs.MAIN_CHAPTER
+		where = tr("MAIN_FLOOR") % [r.depth, next_rest]
+	elif r.in_abyss():
 		where = tr("ABYSS_FLOOR") % [r.depth - r.floors()]
 	var nm := tr(dg["name"]).to_upper()
+	if r.is_main():
+		nm = tr("MAIN_T").to_upper() + " · " + tr(dg["name"])
 	var col: Color = dg["accent"]
 	if r.element() != "none":
 		nm = tr(Defs.element(r.element())["name"]).to_upper() + ": " + nm
@@ -28,6 +33,7 @@ func _init() -> void:
 	if r.tier() > 0:
 		nm += " (" + tr(Defs.tier(r.tier())["name"]) + ")"
 	var title := UIKit.label(nm + "  ·  " + where, 20 if pt else 22, col)
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF   # lange Titel kürzen statt umbrechen (sonst unsichtbar)
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.clip_text = true
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL

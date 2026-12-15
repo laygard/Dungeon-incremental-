@@ -113,9 +113,26 @@ func _initialize() -> void:
 	var mb: Array = G.mission_board()
 	for mi in mb.size():
 		if String(mb[mi].get("mod", "")) != "":
-			msel = mi + 1
+			msel = mi + 3
 			break
 	await _shot(main, "02b_contract", "dungeons", {"sel": msel})
+	G.data["main_cp"] = 15
+	G.data["best"]["main"] = 17
+	await _shot(main, "02m_main", "dungeons", {"sel": 1})
+	var bl: Array = G.bounties()["list"]
+	bl[0]["prog"] = bl[0]["goal"]
+	bl[1]["prog"] = int(bl[1]["goal"]) / 2
+	await _shot(main, "02k_bounty", "dungeons", {"sel": 2})
+	# Rastplatz nach dem Wächter von Ebene 10
+	G.start_main(11)
+	G.run.depth = 15
+	G.run.dungeon = Defs.main_theme(15)
+	G.run.boss_done = true
+	G.run.bag = 4200.0
+	G.run.last_reward = {"gold": 310.0, "checkpoint": 15}
+	await _shot(main, "02r_rest", "decision")
+	G.run = null
+	G.data["main_cp"] = 0
 	# Goldkammer: eine Stunde suchen, in der sie am Brett hängt
 	G.data["unlocked"] = 5
 	for hh in 2000:
@@ -126,7 +143,7 @@ func _initialize() -> void:
 	var gsel := 0
 	for mi in gb.size():
 		if gb[mi].get("rare", false):
-			gsel = mi + 1
+			gsel = mi + 3
 	await _shot(main, "02g_gold_vault", "dungeons", {"sel": gsel})
 	G.data["unlocked"] = 2
 	G.time_offset = t_old

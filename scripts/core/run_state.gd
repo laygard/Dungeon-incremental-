@@ -37,7 +37,25 @@ func greed_mult() -> float:
 	return 1.0 + step * greed
 
 func floors() -> int:
+	if is_main():
+		return 100000
 	return int(mission.get("floors", Defs.DUNGEONS[dungeon]["floors"]))
+
+## Läuft gerade die Hauptgruft (lange Story-Gruft mit Rastplätzen)?
+func is_main() -> bool:
+	return bool(mission.get("main", false))
+
+## Rechen-Dungeon und -Tiefe für Gegnerstärke, Gold, EP: in der Hauptgruft stetig nach Ebene.
+func scale_at(d: int) -> Vector2:
+	if is_main():
+		return Vector2(Defs.main_scale(d), 1)
+	return Vector2(dungeon, d)
+
+func sd() -> float:
+	return scale_at(depth).x
+
+func sk() -> int:
+	return int(scale_at(depth).y)
 
 func element() -> String:
 	return String(mission.get("element", "none"))
@@ -60,6 +78,8 @@ func in_abyss() -> bool:
 	return depth > floors()
 
 func is_boss_floor() -> bool:
+	if is_main():
+		return depth % Defs.MAIN_CHAPTER == 0
 	return depth == floors()
 
 func to_dict() -> Dictionary:

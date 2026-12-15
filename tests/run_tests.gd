@@ -50,6 +50,8 @@ func _initialize() -> void:
 	_test_paths_auto()
 	_test_new_classes()
 	_test_new_enemies()
+	_test_main_crypt()
+	_test_bounties()
 	_test_board()
 	_test_weapon_drops()
 	_test_transfer()
@@ -1289,4 +1291,84 @@ func _test_new_enemies() -> void:
 	for h in hs4:
 		after += h.hp + h.block
 	check(not pk.alive() and after < before, "Pulverkobold explodiert beim Tod")
+	G.run = null
+
+
+func _test_main_crypt() -> void:
+	G.data["main_cp"] = 0
+	check(G.main_starts() == [1], "Hauptgruft: anfangs nur Start ab Ebene 1")
+	G.start_main(1)
+	check(G.run.is_main() and G.run.depth == 1 and G.run.dungeon == 0, "Hauptgruft startet in Kapitel 1 (Krypta)")
+	check(not G.run.is_boss_floor() and G.run.floors() > 1000, "Kein Ende nach wenigen Ebenen")
+	var hp1 := Defs.enemy_hp_mult(G.run.sd(), G.run.sk(), G.run.floors())
+	var rooms1: int = G.run.map["rooms"].size()
+	# bis Ebene 5: Wächter-Ebene
+	while G.run.depth < 5:
+		G.go_deeper()
+	check(G.run.is_boss_floor() and not G.at_rest(), "Ebene 5 ist Wächter-Ebene")
+	var has_boss: bool = G.run.map["rooms"].any(func(r): return r["t"] == "boss")
+	check(has_boss, "Wächter-Ebene hat einen Bossraum")
+	var cb: Combat = G.create_combat("boss")
+	for e in cb.enemies:
+		e.hp = 0.0
+	cb.result = "win"
+	var rw: Dictionary = G.on_combat_won("boss", cb)
+	check(G.at_rest() and int(G.data["main_cp"]) == 5 and rw.has("checkpoint"), "Wächter besiegt → Rastplatz Ebene 5")
+	for hid in G.run.party:
+		G.run.hp[hid] = 1.0
+	G.go_deeper()
+	var healed := true
+	for hid in G.run.party:
+		if float(G.run.hp[hid]) < float(G.hero_stats(hid)["max_hp"]):
+			healed = false
+	check(G.run.depth == 6 and G.run.dungeon == 1 and healed, "Weiter nach dem Rastplatz: Kapitel 2 (Kanal), voll geheilt")
+	check(Defs.enemy_hp_mult(G.run.sd(), G.run.sk(), G.run.floors()) > hp1 * 3.0, "Gegner deutlich stärker")
+	G.end_run(false)
+	check(G.main_starts() == [1, 6], "Start ab Rastplatz freigeschaltet (%s)" % [G.main_starts()])
+	G.start_main(6)
+	check(G.run.depth == 6 and G.run.dungeon == 1 and G.run.greed == 0, "Start direkt ab Ebene 6")
+	G.end_run(false)
+	G.start_main(1)
+	check(G.run.depth == 1, "Jederzeit wieder von vorne möglich")
+	G.end_run(false)
+	# Ebenen werden länger, Schwierigkeit wächst immer weiter
+	G.start_main(1)
+	G.run.depth = 41
+	G.run.mission["size"] = Defs.main_size(41)
+	G.gen_doors()
+	check(G.run.map["rooms"].size() > rooms1 + 4, "Tiefe Ebenen sind länger (%d vs %d Räume)" % [G.run.map["rooms"].size(), rooms1])
+	check(Defs.main_scale(41) - Defs.main_scale(40) > Defs.main_scale(11) - Defs.main_scale(10), "Ab Ebene 36 zieht die Schwierigkeit zusätzlich an")
+	check(Defs.main_element(40) == "ice" and Defs.main_theme(36) == 0, "2. Durchlauf: Eis-Kapitel")
+	G.end_run(false)
+	G.data["main_cp"] = 0
+
+
+func _test_bounties() -> void:
+	G.data.erase("bounty")
+	var b: Dictionary = G.bounties()
+	var list: Array = b["list"]
+	check(list.size() == 4 and list.any(func(q): return q.get("boss", false)), "Kopfgeldbrett: 4 Steckbriefe, einer auf einen Boss")
+	var q: Dictionary = list[0]
+	var eid := String(q["foe"])
+	for k in int(q["goal"]) + 3:
+		G.bounty_hit(eid)
+	check(int(q["prog"]) == int(q["goal"]) and G.bounty_claimable() >= 1, "Erlegte Gegner zählen (gedeckelt)")
+	var v0 := float(G.data["vault"])
+	var m0: int = G.mat(String(q["mat"]))
+	check(G.claim_bounty(0) and float(G.data["vault"]) > v0 and G.mat(String(q["mat"])) > m0, "Kopfgeld auszahlen: Gold + Material")
+	check(not G.claim_bounty(0), "Kein doppeltes Auszahlen")
+	# Kampf zählt automatisch
+	G.start_run(0)
+	G.run.depth = 2
+	var c: Combat = G.create_combat("fight")
+	var target := String(c.enemies[0].id)
+	G.data.erase("bounty")
+	var nb: Dictionary = G.bounties()
+	nb["list"][0]["foe"] = target
+	nb["list"][0]["prog"] = 0
+	for e in c.enemies:
+		e.hp = 0.0
+	c.result = "win"
+	G.on_combat_won("fight", c)
+	check(int(nb["list"][0]["prog"]) >= 1, "Sieg im Kampf zählt für den Steckbrief")
 	G.run = null

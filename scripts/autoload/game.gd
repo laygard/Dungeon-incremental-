@@ -421,7 +421,7 @@ func roll_weapon(min_rarity := 0) -> Dictionary:
 func drop_level(wtype: String) -> int:
 	var prog := 1
 	if run:
-		prog = 1 + run.depth + 4 * run.dungeon + 3 * run.tier()
+		prog = (1 + run.depth + int(run.sd() * 4.0)) if run.is_main() else (1 + run.depth + 4 * run.dungeon + 3 * run.tier())
 	var best := 0
 	for w in weapons_of_type(wtype):
 		best = maxi(best, int(w["level"]))
@@ -742,7 +742,7 @@ func pact_preview() -> int:
 	var paid := float(data["pact_paid"]) / Defs.DEBT_BASE
 	if paid <= 0.0:
 		return 0
-	return int(floor(3.0 * sqrt(paid))) + maxi(0, int(data["unlocked"]) - 1)
+	return int(floor(3.0 * sqrt(paid))) + maxi(0, int(data["unlocked"]) - 1) + int(data.get("main_cp", 0)) / 10
 
 func can_pact() -> bool:
 	return pact_unlocked() and run == null and pact_preview() > 0
@@ -761,11 +761,12 @@ func make_pact() -> int:
 	var gain := pact_preview()
 	var fresh := default_data()
 	var keep := ["locale", "intro_seen", "tut", "tut_off", "missions_done", "daily", "runs",
-		"bosses", "hired", "recruits", "merchant", "guild", "seals", "pacts", "pact"]
+		"bosses", "hired", "recruits", "merchant", "guild", "seals", "pacts", "pact", "bounty"]
 	var old := data
 	data = fresh
 	for k in keep:
-		data[k] = old[k]
+		if old.has(k):
+			data[k] = old[k]
 	data["next_uid"] = maxi(int(old["next_uid"]), int(fresh["next_uid"]))
 	# Helden behalten ihre Sterne und bekommen frische Startwaffen
 	for hid in old["heroes"].keys():
@@ -877,6 +878,37 @@ func stairs_npc() -> String:
 ## Am Ausgang ist der Weg frei: Letztes Level geschafft (Boss besiegt).
 func at_exit() -> bool:
 	return run.boss_done and run.depth >= run.floors()
+
+## Hauptgruft: Wächter dieser Ebene besiegt → Rastplatz an der Treppe.
+func at_rest() -> bool:
+	return run != null and run.is_main() and run.is_boss_floor() and run.boss_done
+
+## Freigeschaltete Startebenen der Hauptgruft: 1 und je eine nach jedem erreichten Rastplatz.
+func main_starts() -> Array:
+	var out: Array = [1]
+	var cp := int(data.get("main_cp", 0))
+	var d := Defs.MAIN_CHAPTER
+	while d <= cp:
+		out.append(d + 1)
+		d += Defs.MAIN_CHAPTER
+	return out
+
+## Hauptgruft betreten – ab Ebene 1 oder ab einem erreichten Rastplatz.
+func start_main(from_depth := 1) -> void:
+	if not main_starts().has(from_depth):
+		from_depth = 1
+	start_run(Defs.main_theme(from_depth), {"main": true, "element": Defs.main_element(from_depth), "size": Defs.main_size(from_depth)})
+	if from_depth > 1:
+		run.depth = from_depth
+		run.greed = 0
+		gen_doors()
+		save_game()
+
+## Empfohlene Gruppenstärke für eine Startebene der Hauptgruft.
+func main_power(depth: int) -> float:
+	var e := Defs.element(Defs.main_element(depth))
+	var base := Defs.enemy_hp_mult(Defs.main_scale(depth + 2), 1, 100000) / Defs.enemy_hp_mult(0, 5, 10)
+	return floor(260.0 * base * sqrt(float(e["hp"]) * float(e["atk"])))
 
 ## Gebühr des Schleppers (Anteil am Beutel)
 func guide_fee() -> float:
@@ -998,7 +1030,7 @@ func enter_room(i: int) -> String:
 				use_shrine()
 				res = "reward"
 			"coins":
-				var g := Defs.floor_gold(run.dungeon, run.depth) * 0.4 * run.greed_mult() * gold_mult() * run.reward_mult()
+				var g := Defs.floor_gold(run.sd(), run.sk()) * 0.4 * run.greed_mult() * gold_mult() * run.reward_mult()
 				run.bag += g
 				run.last_reward = {"gold": g, "levels": [], "weapon": {}}
 				_room_done()
@@ -1048,8 +1080,8 @@ func _make_enemy(eid: String, slot: int, elite := false) -> Combat.Unit:
 		var hid: String = run.party[run.rng.randi_range(0, run.party.size() - 1)]
 		u.shape = String(Defs.CLASSES[Defs.hero_def(hid)["class"]]["shape"])
 		u.accent = Color("c2c3c7")
-	var hm := Defs.enemy_hp_mult(run.dungeon, run.depth, run.floors()) * run.hp_mult()
-	var am := Defs.enemy_atk_mult(run.dungeon, run.depth, run.floors()) * run.atk_mult()
+	var hm := Defs.enemy_hp_mult(run.sd(), run.sk(), run.floors()) * run.hp_mult()
+	var am := Defs.enemy_atk_mult(run.sd(), run.sk(), run.floors()) * run.atk_mult()
 	if elite:
 		hm *= 2.2
 		am *= 1.5
@@ -1126,7 +1158,7 @@ func create_combat(kind: String) -> Combat:
 		run.in_combat = kind
 		run.room_rng_state = str(run.rng.state)
 		save_game()
-	var steal_base := Defs.floor_gold(run.dungeon, run.depth) * run.greed_mult() * gold_mult() * run.reward_mult()
+	var steal_base := Defs.floor_gold(run.sd(), run.sk()) * run.greed_mult() * gold_mult() * run.reward_mult()
 	var c := Combat.new(build_heroes(), build_enemies(kind), run.rng, max_energy(), steal_base)
 	c.mana += talent("mana")
 	c.spell_mult = 1.0 + 0.10 * talent("spell") + tbonus("spell")
@@ -1160,14 +1192,17 @@ func on_combat_won(kind: String, c: Combat) -> Dictionary:
 	var slain := c.enemies.filter(func(e): return not e.fled).size()
 	track("kill", slain)
 	run.kills += slain
+	for e in c.enemies:
+		if not e.fled and not e.alive():
+			bounty_hit(e.id)
 	if kind != "fight":
 		track("elite")
 	var mult := {"fight": 1.0, "elite": 2.2, "boss": 5.0}.get(kind, 1.0) as float
-	var gold := maxf(0.0, Defs.floor_gold(run.dungeon, run.depth) * mult * run.greed_mult() * gold_mult() * run.reward_mult() + c.stolen)
+	var gold := maxf(0.0, Defs.floor_gold(run.sd(), run.sk()) * mult * run.greed_mult() * gold_mult() * run.reward_mult() + c.stolen)
 	run.bag += gold
 	journal("g_fight", gold)
 	var reward := {"gold": gold, "levels": [], "weapon": {}, "unlocked": false}
-	var xp := Defs.fight_xp(run.dungeon, run.depth) * mult * sqrt(float(Defs.tier(run.tier())["reward"]))
+	var xp := Defs.fight_xp(run.sd(), run.sk()) * mult * sqrt(float(Defs.tier(run.tier())["reward"]))
 	for u in c.heroes:
 		if u.alive():
 			var ups := add_xp(u.id, xp)
@@ -1197,6 +1232,11 @@ func on_combat_won(kind: String, c: Combat) -> Dictionary:
 		track("boss")
 	if kind == "boss" and not run.boss_done:
 		run.boss_done = true
+		if run.is_main():
+			var cp_old := int(data.get("main_cp", 0))
+			if run.depth > cp_old:
+				data["main_cp"] = run.depth
+				reward["checkpoint"] = run.depth
 		if not data["bosses"].has(run.dungeon):
 			data["bosses"].append(run.dungeon)
 			for h in Defs.HEROES:
@@ -1206,7 +1246,7 @@ func on_combat_won(kind: String, c: Combat) -> Dictionary:
 		if nxt > int(data["unlocked"]) and nxt <= Defs.playable_dungeons():
 			data["unlocked"] = nxt
 			reward["unlocked"] = true
-	if kind == "boss" and not run.mission.is_empty() and not bool(run.mission.get("paid", false)):
+	if kind == "boss" and not run.mission.is_empty() and not run.is_main() and not bool(run.mission.get("paid", false)):
 		_complete_mission(reward)
 	_room_done()
 	run.last_reward = reward
@@ -1215,7 +1255,7 @@ func on_combat_won(kind: String, c: Combat) -> Dictionary:
 
 func open_treasure() -> Dictionary:
 	track("treasure")
-	var gold := Defs.floor_gold(run.dungeon, run.depth) * 1.6 * run.greed_mult() * gold_mult() * run.reward_mult()
+	var gold := Defs.floor_gold(run.sd(), run.sk()) * 1.6 * run.greed_mult() * gold_mult() * run.reward_mult()
 	run.bag += gold
 	journal("chests")
 	journal("g_chest", gold)
@@ -1245,7 +1285,7 @@ func current_event() -> String:
 	return String(current_room().get("ev", ""))
 
 func _fgold(f: float) -> float:
-	return floor(Defs.floor_gold(run.dungeon, run.depth) * f * run.greed_mult() * gold_mult() * run.reward_mult())
+	return floor(Defs.floor_gold(run.sd(), run.sk()) * f * run.greed_mult() * gold_mult() * run.reward_mult())
 
 ## Werte, die in den Optionstexten stehen (Gold, Chance …).
 func event_info(ev: String) -> Dictionary:
@@ -1379,7 +1419,17 @@ func roll_mats(kind: String) -> Dictionary:
 ## Weiter in die nächste Etage.
 func go_deeper() -> void:
 	run.greed += 2 if run.in_abyss() else 1
+	var rested := at_rest()
 	run.depth += 1
+	if run.is_main():
+		# neues Kapitel: anderes Dungeon-Gesicht, ggf. Element, längere Ebenen
+		run.dungeon = Defs.main_theme(run.depth)
+		run.mission["element"] = Defs.main_element(run.depth)
+		run.mission["size"] = Defs.main_size(run.depth)
+		run.boss_done = false
+		if rested:
+			for hid in run.party:
+				run.hp[hid] = hero_stats(hid)["max_hp"]
 	track("floor", run.depth)
 	if run.element() != "none":
 		track("deep")
@@ -1405,7 +1455,7 @@ func share(p: float) -> float:
 	return amount
 
 func _record_best() -> void:
-	var key := str(run.dungeon)
+	var key := "main" if run.is_main() else str(run.dungeon)
 	data["best"][key] = maxi(int(data["best"].get(key, 0)), run.depth)
 
 ## Run beenden. died = true → Beutel verloren.
@@ -1414,7 +1464,7 @@ func save_run() -> void:
 	save_game()
 
 func end_run(died: bool) -> Dictionary:
-	var souls: float = floor(Defs.souls_for(run.dungeon, run.depth) * (1.0 + 0.10 * (building_level("temple") - 1) + tbonus("souls")) * float(Defs.tier(run.tier())["reward"]) * pact_mult("souls"))
+	var souls: float = floor((Defs.souls_for(run.sd() * 0.5, run.depth) if run.is_main() else Defs.souls_for(run.dungeon, run.depth)) * (1.0 + 0.10 * (building_level("temple") - 1) + tbonus("souls")) * float(Defs.tier(run.tier())["reward"]) * pact_mult("souls"))
 	var summary := {"died": died, "depth": run.depth, "dungeon": run.dungeon, "souls": souls,
 		"gold": 0.0, "lost": 0.0, "items": run.items.size(), "rooms": run.rooms_done, "kills": run.kills,
 		"stats": run.stats.duplicate(true), "journal": run.journal.duplicate(), "party": run.party.duplicate(),
@@ -1445,8 +1495,8 @@ func next_floor_preview() -> Dictionary:
 	var d := run.depth + 1
 	var greed_next := run.greed + (2 if d > run.floors() + 1 else 1)
 	return {
-		"gold": Defs.floor_gold(run.dungeon, d) * (1.0 + greed_step() * greed_next) * gold_mult() * run.reward_mult(),
-		"threat": Defs.enemy_hp_mult(run.dungeon, d, run.floors()) / Defs.enemy_hp_mult(run.dungeon, run.depth, run.floors()),
+		"gold": Defs.floor_gold(run.scale_at(d).x, int(run.scale_at(d).y)) * (1.0 + greed_step() * greed_next) * gold_mult() * run.reward_mult(),
+		"threat": Defs.enemy_hp_mult(run.scale_at(d).x, int(run.scale_at(d).y), run.floors()) / Defs.enemy_hp_mult(run.sd(), run.sk(), run.floors()),
 	}
 
 
@@ -1641,7 +1691,7 @@ func use_bomb(c: Combat) -> bool:
 	if item_count("bomb") <= 0 or c.result != "":
 		return false
 	data["consumables"]["bomb"] = item_count("bomb") - 1
-	c.bomb(9.0 * Defs.enemy_hp_mult(run.dungeon, run.depth, run.floors()))
+	c.bomb(9.0 * Defs.enemy_hp_mult(run.sd(), run.sk(), run.floors()))
 	save_game()
 	return true
 
@@ -1697,6 +1747,69 @@ func _daily_quest(k: String) -> Dictionary:
 	var hard := ["boss", "deep", "contract", "elite"].has(k)
 	return {"k": k, "goal": goal, "prog": 0, "claimed": false,
 		"gold": floor((180.0 if hard else 120.0) * scale), "souls": 4.0 if hard else 2.0}
+
+# --- Kopfgelder (Monsterjagd) --------------------------------------------------------
+const BOUNTY_COUNT := 4
+
+## In welchem Dungeon lebt ein Gegner (für den Steckbrief)?
+static func foe_home(eid: String) -> int:
+	for i in Defs.DUNGEONS.size():
+		var dg: Dictionary = Defs.DUNGEONS[i]
+		if (dg["front"] as Array).has(eid) or (dg["back"] as Array).has(eid) or dg["boss"] == eid:
+			return i
+	return 0
+
+## Tägliches Kopfgeldbrett: jage bestimmte Gegner – zählt über alle Runs hinweg.
+func bounties() -> Dictionary:
+	var b: Dictionary = data.get("bounty", {})
+	if int(b.get("day", -1)) != today():
+		var r := RandomNumberGenerator.new()
+		r.seed = hash("bounty" + str(today()))
+		var reach := clampi(maxi(int(data["unlocked"]), Defs.main_theme(int(data.get("main_cp", 0)) + 1) + 1), 1, Defs.DUNGEONS.size())
+		var pool: Array = []
+		for i in reach:
+			var dg: Dictionary = Defs.DUNGEONS[i]
+			for eid in (dg["front"] as Array) + (dg["back"] as Array):
+				if not pool.has(eid):
+					pool.append(eid)
+		var list: Array = []
+		var scale := pow(3.5, maxi(0, reach - 1))
+		while list.size() < BOUNTY_COUNT - 1 and not pool.is_empty():
+			var eid: String = pool[r.randi_range(0, pool.size() - 1)]
+			pool.erase(eid)
+			var back := String(Defs.ENEMIES[eid]["row"]) == "back"
+			var goal := r.randi_range(4, 8) if back else r.randi_range(8, 16)
+			list.append({"foe": eid, "goal": goal, "prog": 0, "claimed": false,
+				"gold": floor(14.0 * goal * scale * (1.4 if back else 1.0)), "souls": 3.0 if back else 2.0,
+				"mat": Defs.dungeon_mat(foe_home(eid)), "mat_n": 2 + goal / 4})
+		# ein großes Kopfgeld auf einen Boss
+		var bi := r.randi_range(0, reach - 1)
+		var boss: String = Defs.DUNGEONS[bi]["boss"]
+		list.append({"foe": boss, "goal": 1, "prog": 0, "claimed": false, "boss": true,
+			"gold": floor(260.0 * pow(3.5, bi)), "souls": 8.0, "mat": Defs.deep_mat(bi), "mat_n": 3})
+		b = {"day": today(), "list": list}
+		data["bounty"] = b
+	return b
+
+func bounty_hit(eid: String) -> void:
+	for q in bounties()["list"]:
+		if String(q["foe"]) == eid and not q["claimed"]:
+			q["prog"] = mini(int(q["goal"]), int(q["prog"]) + 1)
+
+func bounty_claimable() -> int:
+	return bounties()["list"].filter(func(q): return not q["claimed"] and int(q["prog"]) >= int(q["goal"])).size()
+
+func claim_bounty(i: int) -> bool:
+	var q: Dictionary = bounties()["list"][i]
+	if q["claimed"] or int(q["prog"]) < int(q["goal"]):
+		return false
+	q["claimed"] = true
+	data["vault"] = float(data["vault"]) + float(q["gold"])
+	data["souls"] = float(data["souls"]) + float(q["souls"])
+	data["mats"][String(q["mat"])] = mat(String(q["mat"])) + int(q["mat_n"])
+	track("gold", float(q["gold"]))
+	save_game()
+	return true
 
 ## Abgeholte Aufgaben heute (für den Tagesbonus).
 func daily_claimed_n() -> int:

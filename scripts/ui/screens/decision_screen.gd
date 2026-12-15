@@ -54,6 +54,8 @@ func build() -> void:
 	var npc := Game.stairs_npc()
 	if Game.at_exit():
 		npc = "exit"
+	if Game.at_rest():
+		npc = "rest"
 	root.add_child(UIKit.label(tr("STAIRS_ASK"), 26, UIKit.BONE))
 	root.add_child(_who(npc))
 
@@ -68,10 +70,18 @@ func build() -> void:
 	var nd := r.depth + 1
 	var deeper_t := tr("OPT_DEEPER_T") % [nd] if not Game.at_exit() else tr("OPT_ABYSS_T")
 	var deeper_d := tr("OPT_DEEPER_D") % [Fmt.num(pv["gold"]), int(round((float(pv["threat"]) - 1.0) * 100.0)), Fmt.num(r.bag)]
+	if npc == "rest":
+		deeper_t = tr("OPT_REST_ON_T") % [nd, tr(Defs.DUNGEONS[Defs.main_theme(nd)]["name"])]
+		deeper_d = tr("OPT_REST_ON_D") % [Fmt.num(pv["gold"]), int(round((float(pv["threat"]) - 1.0) * 100.0)), Fmt.num(r.bag)]
 	var deeper := _card("stairs", deeper_t, deeper_d, UIKit.RED, _deeper)
 	deeper.get_child(0).disabled = not Game.party_alive()
 	var target: Control = null
 	match npc:
+		"rest":
+			target = _card("bag", tr("OPT_REST_HOME_T"), tr("OPT_REST_HOME_D") % [Fmt.num(r.bag), r.depth + 1], UIKit.GREEN, func():
+				var s := Game.end_run(false)
+				go("run_end", s))
+			grid.add_child(target)
 		"exit":
 			target = _card("chest", tr("OPT_EXIT_T"), tr("OPT_EXIT_D") % [Fmt.num(r.bag)], UIKit.GOLD,
 				func(): go("gamble", {"exit": true, "back": "decision", "stake": 50}))
@@ -123,7 +133,11 @@ func _who(npc: String) -> Control:
 	h.add_child(v)
 	var key := npc.to_upper() if npc != "" else "NONE"
 	v.add_child(UIKit.label(tr("NPC_" + key + "_T"), 20, col, HORIZONTAL_ALIGNMENT_LEFT))
-	var line := UIKit.label(tr("WHO_" + key), 15, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT)
+	var who_txt := tr("WHO_" + key)
+	if npc == "rest":
+		var ch := Defs.main_chapter(Game.run.depth)
+		who_txt = tr("REST_STORY_%d" % mini(ch, 7)) + "\n" + tr("WHO_REST")
+	var line := UIKit.label(who_txt, 15, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT)
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(line)
 	return p
@@ -187,6 +201,8 @@ func _npc_col(npc: String) -> Color:
 			return UIKit.GREEN
 		"exit":
 			return UIKit.GOLD
+		"rest":
+			return UIKit.ORANGE
 	return UIKit.GREY
 
 func _npc_shape(npc: String) -> String:

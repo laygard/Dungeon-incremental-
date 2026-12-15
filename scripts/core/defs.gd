@@ -506,22 +506,52 @@ const ENEMY_HP_GROWTH := 1.19   # pro Etage
 const ENEMY_ATK_GROWTH := 1.12  # pro Etage
 const HERO_LEVEL_GROWTH := 1.07
 
-static func enemy_hp_mult(dungeon: int, depth: int, floors: int) -> float:
+# --- Hauptgruft: eine lange Story-Gruft, alle 5 Ebenen Wächter + Rastplatz ---------------
+const MAIN_CHAPTER := 5
+const MAIN_ELEMENTS := ["none", "ice", "fire", "venom"]
+## Kapitel (0-basiert) einer Ebene der Hauptgruft.
+static func main_chapter(depth: int) -> int:
+	return (maxi(1, depth) - 1) / MAIN_CHAPTER
+
+## Welches Dungeon-Gesicht (Thema, Gegner, Boss) ein Kapitel trägt.
+static func main_theme(depth: int) -> int:
+	return main_chapter(depth) % DUNGEONS.size()
+
+## Ab dem 2. Durchlauf der Themen kommen Elemente dazu (Eis, Feuer, Gift).
+static func main_element(depth: int) -> String:
+	return MAIN_ELEMENTS[(main_chapter(depth) / DUNGEONS.size()) % MAIN_ELEMENTS.size()]
+
+## Ebenen werden länger: Kartengröße nach Tiefe.
+static func main_size(depth: int) -> int:
+	if depth <= 5:
+		return 0
+	if depth <= 15:
+		return 1
+	if depth <= 30:
+		return 2
+	return 3
+
+## Schwierigkeit als „gleichwertiger Dungeon“ (stetig): 5 Ebenen ≈ ein Dungeon weiter,
+## ab Ebene 36 zieht es zusätzlich an.
+static func main_scale(depth: int) -> float:
+	return float(depth - 1) / float(MAIN_CHAPTER) + maxf(0.0, float(depth - 36)) * 0.06
+
+static func enemy_hp_mult(dungeon: float, depth: int, floors: int) -> float:
 	var m := ENEMY_HP_BASE * pow(ENEMY_HP_GROWTH, depth - 1) * pow(4.0, dungeon)
 	if depth > floors:
 		m *= pow(1.10, depth - floors)
 	return m
 
-static func enemy_atk_mult(dungeon: int, depth: int, floors: int) -> float:
+static func enemy_atk_mult(dungeon: float, depth: int, floors: int) -> float:
 	var m := ENEMY_ATK_BASE * pow(ENEMY_ATK_GROWTH, depth - 1) * pow(2.6, dungeon)
 	if depth > floors:
 		m *= pow(1.08, depth - floors)
 	return m
 
-static func floor_gold(dungeon: int, depth: int) -> float:
+static func floor_gold(dungeon: float, depth: int) -> float:
 	return 10.0 * pow(1.15, depth - 1) * pow(3.5, dungeon)
 
-static func fight_xp(dungeon: int, depth: int) -> float:
+static func fight_xp(dungeon: float, depth: int) -> float:
 	return 20.0 * pow(1.12, depth - 1) * pow(3.0, dungeon)
 
 static func xp_needed(level: int) -> float:
@@ -545,7 +575,7 @@ static func upgrade_chance(plus: int) -> float:
 		return 1.0
 	return maxf(0.2, 1.0 - 0.08 * (plus - 5))
 
-static func souls_for(dungeon: int, depth: int) -> float:
+static func souls_for(dungeon: float, depth: int) -> float:
 	if depth <= 1:
 		return 0.0
 	return floor(pow(depth, 1.3) / 3.0 * (1.0 + 0.75 * dungeon)) + 1.0

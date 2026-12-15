@@ -21,6 +21,8 @@ func _init() -> void:
 func build() -> void:
 	missions = Game.mission_board()
 	missions.insert(0, {"daily": true})
+	missions.insert(1, {"main": true})
+	missions.insert(2, {"bounty": true})
 	if params.has("sel"):
 		pass
 	elif Game.daily_claimable() == 0:
@@ -144,6 +146,10 @@ func _note(i: int) -> Control:
 	var m: Dictionary = missions[i]
 	if m.has("daily"):
 		return _daily_note(i)
+	if m.has("main"):
+		return _main_note(i)
+	if m.has("bounty"):
+		return _bounty_note(i)
 	var story: bool = m["story"]
 	var el := Defs.element(m["element"])
 	var mod := String(m.get("mod", ""))
@@ -476,6 +482,228 @@ func _show_daily() -> void:
 	var left := 86400 - int(fposmod(Game.now() + float(Time.get_time_zone_from_system().get("bias", 0)) * 60.0, 86400.0))
 	detail.add_child(UIKit.label(tr("DQ_RESET") % ["%d:%02d" % [left / 3600, (left % 3600) / 60]], 15, UIKit.DIM))
 
+# --- Hauptgruft ---------------------------------------------------------------------
+var main_from := -1
+
+## Großer dunkler Zettel mit Siegel: die Hauptgeschichte.
+func _main_note(i: int) -> Control:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(216, 152)
+	b.size = Vector2(216, 152)
+	b.focus_mode = Control.FOCUS_NONE
+	var paper := Color("2b1d2e")
+	for st in ["normal", "hover", "pressed"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = paper if st != "pressed" else paper.darkened(0.1)
+		sb.set_corner_radius_all(3)
+		sb.shadow_color = Color(0, 0, 0, 0.5)
+		sb.shadow_size = 7
+		sb.shadow_offset = Vector2(3, 5)
+		sb.border_color = UIKit.GOLD if i == sel else Color("b13e53")
+		sb.set_border_width_all(4 if i == sel else 2)
+		b.add_theme_stylebox_override(st, sb)
+	var v := VBoxContainer.new()
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	v.offset_left = 12
+	v.offset_right = -12
+	v.offset_top = 14
+	v.offset_bottom = -8
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(v)
+	v.add_child(UIKit.label(tr("MAIN_NOTE"), 15, Color("ef7d57")))
+	var t := UIKit.label(tr("MAIN_T"), 23, UIKit.GOLD)
+	t.add_theme_font_override("font", UIKit.font_black())
+	v.add_child(t)
+	var sp := Control.new()
+	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(sp)
+	var cp := int(Game.data.get("main_cp", 0))
+	v.add_child(UIKit.label(tr("MAIN_NOTE_FROM") % [cp + 1] if cp > 0 else tr("MAIN_START_1"), 16, Color("f4e4c1")))
+	# Wachssiegel
+	var seal := Control.new()
+	seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	seal.position = Vector2(178, 112)
+	seal.draw.connect(func():
+		seal.draw_circle(Vector2.ZERO, 17, Color("8f1d21"))
+		seal.draw_circle(Vector2.ZERO, 12, Color("b13e53"))
+		seal.draw_string(UIKit.font_black(), Vector2(-7, 7), "V", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffcd75")))
+	b.add_child(seal)
+	b.set_meta("rot", randf_range(-0.03, 0.03))
+	b.rotation = b.get_meta("rot")
+	if i == sel:
+		b.scale = Vector2(1.06, 1.06)
+		b.z_index = 5
+	_no_outline(b)
+	_tap(b, i)
+	return b
+
+func _show_main() -> void:
+	var starts := Game.main_starts()
+	if main_from < 0 or not starts.has(main_from):
+		main_from = starts[starts.size() - 1]
+	detail.add_child(UIKit.label(tr("MAIN_NOTE"), 16, UIKit.RED))
+	detail.add_child(UIKit.title(tr("MAIN_T"), UIKit.GOLD, 30))
+	var d := UIKit.label(tr("MAIN_D"), 17, UIKit.GREY)
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail.add_child(d)
+	var cp := int(Game.data.get("main_cp", 0))
+	var best := int(Game.data["best"].get("main", 0))
+	detail.add_child(UIKit.label(tr("MAIN_PROGRESS") % [cp, best] if cp > 0 else tr("MAIN_NONE"), 16, UIKit.ORANGE))
+	detail.add_child(UIKit.label(tr("MAIN_PICK"), 19, UIKit.BONE))
+	var grid := GridContainer.new()
+	grid.columns = 2 if UIKit.portrait() else 1
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 6)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	detail.add_child(grid)
+	for st in starts:
+		var depth: int = st
+		var txt := tr("MAIN_START_1") if depth == 1 else tr("MAIN_START_N") % [depth - 1, tr(Defs.DUNGEONS[Defs.main_theme(depth)]["name"])]
+		var b := UIKit.button(txt, func():
+			main_from = depth
+			for c in action.get_children():
+				c.queue_free()
+			for c in detail.get_children():
+				c.queue_free()
+			_show_detail(), 15, 50)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if depth == main_from:
+			UIKit.paint_button(b, UIKit.GOLD)
+		grid.add_child(b)
+	# Was den Einstieg erwartet
+	var ch := Defs.main_chapter(main_from)
+	var el := Defs.main_element(main_from)
+	var chn := tr(Defs.DUNGEONS[Defs.main_theme(main_from)]["name"])
+	if el != "none":
+		chn = tr(Defs.element(el)["name"]) + ": " + chn
+	detail.add_child(UIKit.label(tr("MAIN_CHAPTER_L") % [ch + 1, chn], 18, Defs.DUNGEONS[Defs.main_theme(main_from)]["accent"]))
+	var power := Game.party_power()
+	var rec := Game.main_power(main_from)
+	var pc := UIKit.GREEN if power >= rec else (UIKit.ORANGE if power >= rec * 0.7 else UIKit.RED)
+	detail.add_child(UIKit.label("%s: %s / %s" % [tr("MS_POWER"), Fmt.num(power), Fmt.num(rec)], 17, pc))
+	var sp := Control.new()
+	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	detail.add_child(sp)
+	if Game.run:
+		detail.add_child(UIKit.label(tr("MS_RUNNING"), 17, UIKit.ORANGE))
+		action.add_child(UIKit.accent_button(tr("BTN_RESUME"), func(): main.resume_run(), UIKit.GOLD, 20, 64))
+		return
+	if Game.data["party"].is_empty():
+		action.add_child(UIKit.button(tr("BTN_TO_TAVERN"), func(): go("tavern"), 18, 56))
+		return
+	var from := main_from
+	action.add_child(UIKit.accent_button(tr("MAIN_GO"), func():
+		Game.start_main(from)
+		go("floor"), UIKit.RED, 24, 72))
+
+# --- Kopfgeldbrett (Monsterjagd) ------------------------------------------------------
+func _bounty_note(i: int) -> Control:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(216, 152)
+	b.size = Vector2(216, 152)
+	b.focus_mode = Control.FOCUS_NONE
+	var paper := Color("e8cf98")
+	for st in ["normal", "hover", "pressed"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = paper if st != "pressed" else paper.darkened(0.08)
+		sb.set_corner_radius_all(2)
+		sb.shadow_color = Color(0, 0, 0, 0.45)
+		sb.shadow_size = 6
+		sb.shadow_offset = Vector2(3, 5)
+		sb.border_color = UIKit.GOLD if i == sel else Color("8f1d21")
+		sb.set_border_width_all(4 if i == sel else 2)
+		b.add_theme_stylebox_override(st, sb)
+	var v := VBoxContainer.new()
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	v.offset_left = 10
+	v.offset_right = -10
+	v.offset_top = 12
+	v.offset_bottom = -8
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(v)
+	v.add_child(UIKit.label(tr("BT_NOTE"), 15, Color("8f1d21")))
+	var t := UIKit.label(tr("BT_T"), 22, Color("3e281c"))
+	t.add_theme_font_override("font", UIKit.font_black())
+	v.add_child(t)
+	# drei kleine Steckbrief-Köpfe
+	var heads := HBoxContainer.new()
+	heads.alignment = BoxContainer.ALIGNMENT_CENTER
+	heads.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(heads)
+	var list: Array = Game.bounties()["list"]
+	for k in mini(4, list.size()):
+		var q: Dictionary = list[k]
+		var f := HeroArt.make(String(Defs.ENEMIES[q["foe"]]["shape"]), Color("b13e53"), 40)
+		f.custom_minimum_size = Vector2(40, 40)
+		f.flip = true
+		f.modulate = Color(1, 1, 1, 0.35) if q["claimed"] else Color.WHITE
+		heads.add_child(f)
+	var done := list.filter(func(q): return q["claimed"]).size()
+	v.add_child(UIKit.label("%d / %d" % [done, list.size()], 18, Color("3e281c")))
+	var ready := Game.bounty_claimable() > 0
+	if ready:
+		var dot := Control.new()
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dot.position = Vector2(200, 10)
+		dot.draw.connect(func():
+			dot.draw_circle(Vector2.ZERO, 11, UIKit.RED)
+			dot.draw_string(UIKit.font_black(), Vector2(-5, 7), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE))
+		b.add_child(dot)
+	b.set_meta("rot", randf_range(-0.05, 0.05))
+	b.rotation = b.get_meta("rot")
+	if i == sel:
+		b.scale = Vector2(1.06, 1.06)
+		b.z_index = 5
+	_no_outline(b)
+	_tap(b, i)
+	return b
+
+func _show_bounty() -> void:
+	detail.add_child(UIKit.label(tr("BT_NOTE"), 16, UIKit.RED))
+	detail.add_child(UIKit.title(tr("BT_T"), UIKit.GOLD, 28))
+	var dd := UIKit.label(tr("BT_D"), 16, UIKit.GREY)
+	dd.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail.add_child(dd)
+	var list: Array = Game.bounties()["list"]
+	for i in list.size():
+		var q: Dictionary = list[i]
+		var ed: Dictionary = Defs.ENEMIES[q["foe"]]
+		var ready: bool = not q["claimed"] and int(q["prog"]) >= int(q["goal"])
+		var p := UIKit.panel(UIKit.GREEN if q["claimed"] else (UIKit.GOLD if ready else (UIKit.RED if q.get("boss", false) else UIKit.DIM)), Color(0.05, 0.05, 0.09, 0.9), 8)
+		detail.add_child(p)
+		var h := UIKit.hbox(10)
+		p.add_child(h)
+		var f := HeroArt.make(String(ed["shape"]), Color("b13e53"), 56)
+		f.custom_minimum_size = Vector2(56, 56)
+		f.flip = true
+		f.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(f)
+		var v := UIKit.vbox(2)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(v)
+		var head := (tr("BT_BOSS") if q.get("boss", false) else tr("BT_HUNT")) % [int(q["goal"]), tr(ed["name"])]
+		v.add_child(UIKit.label(head, 17, UIKit.BONE, HORIZONTAL_ALIGNMENT_LEFT))
+		v.add_child(UIKit.label(tr("BT_WHERE") % tr(Defs.DUNGEONS[Game.foe_home(q["foe"])]["name"]), 14, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT))
+		v.add_child(UIKit.bar(float(q["prog"]), float(q["goal"]), UIKit.GOLD, 10))
+		var rw := tr("MS_REWARD_V") % [Fmt.num(float(q["gold"])), Fmt.num(float(q["souls"]))] + "  ·  +%d %s" % [int(q["mat_n"]), tr("MAT_" + String(q["mat"]).to_upper())]
+		var rl := UIKit.label("%d / %d   ·   %s" % [int(q["prog"]), int(q["goal"]), rw], 14, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT)
+		rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(rl)
+		if q["claimed"]:
+			h.add_child(UIKit.label(tr("DQ_CLAIMED"), 16, UIKit.GREEN))
+		elif ready:
+			var idx: int = i
+			var cb := UIKit.accent_button(tr("DQ_CLAIM"), func():
+				Game.claim_bounty(idx)
+				go("dungeons", {"sel": sel, "bscroll": board_scroll.scroll_vertical}), UIKit.GOLD, 17, 54)
+			cb.custom_minimum_size.x = 110
+			h.add_child(cb)
+	var sp := Control.new()
+	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	detail.add_child(sp)
+	var left := 86400 - int(fposmod(Game.now() + float(Time.get_time_zone_from_system().get("bias", 0)) * 60.0, 86400.0))
+	detail.add_child(UIKit.label(tr("BT_RESET") % ["%d:%02d" % [left / 3600, (left % 3600) / 60]], 15, UIKit.DIM))
+
 func _skulls(t: int) -> String:
 	return "%s %d" % [tr("MS_LVL"), t + 1]
 
@@ -516,6 +744,12 @@ func _show_detail() -> void:
 	var m: Dictionary = missions[sel]
 	if m.has("daily"):
 		_show_daily()
+		return
+	if m.has("main"):
+		_show_main()
+		return
+	if m.has("bounty"):
+		_show_bounty()
 		return
 	var el := Defs.element(m["element"])
 	var dg: Dictionary = Defs.DUNGEONS[int(m["dungeon"])]

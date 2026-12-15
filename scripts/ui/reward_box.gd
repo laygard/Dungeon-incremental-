@@ -38,5 +38,7 @@ static func fill(rv: VBoxContainer, rw: Dictionary, empty_key := "ROOM_DONE", fs
 		rv.add_child(UIKit.label(t.call("MS_DONE") % [Fmt.num(float(ms["gold"])), Fmt.num(float(ms["souls"]))], fs, UIKit.GOLD))
 	if rw.has("tier_up"):
 		rv.add_child(UIKit.label(t.call("MS_TIER_UP") % [t.call(Defs.tier(int(rw["tier_up"]))["name"])], fs - 2, UIKit.RED))
+	if rw.has("checkpoint"):
+		rv.add_child(UIKit.label(t.call("REWARD_CHECKPOINT") % [int(rw["checkpoint"]) + 1], fs, UIKit.ORANGE))
 	if rw.get("unlocked", false):
 		rv.add_child(UIKit.label(t.call("DUNGEON_UNLOCKED"), fs, UIKit.RED))

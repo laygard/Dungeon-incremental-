@@ -14,7 +14,19 @@ Das vollständige Spielkonzept steht in [`KONZEPT.md`](KONZEPT.md).
 | **Helden & Prestige** | **Krämerladen** | **Kampf (manuell)** |
 | ![](docs/screenshots/03_heroes.png) | ![](docs/screenshots/13_store.png) | ![](docs/screenshots/06_combat_hit.png) |
 
-## Was der Prototyp kann (v0.19)
+## Was der Prototyp kann (v0.20)
+
+- **Hauptgruft (Hauptstory):** Eine lange Gruft, die immer tiefer führt, bis hinab zu Vorrax.
+  - Alle 5 Ebenen wartet ein Wächter (der Boss des Kapitels), dahinter ein Rastplatz.
+  - Am Rastplatz sicherst du alles ohne Gebühr und gehst zurück in die Stadt. Oder du rastest und gehst voll geheilt weiter.
+  - Beim nächsten Mal startest du ab Ebene 1 oder ab jedem erreichten Rastplatz.
+  - Kapitel: Krypta → Kanal → Kathedrale → Minen → Schwarzmarkt → Spiegel → Gierschlund. Danach geht es mit Eis-, Feuer- und Gift-Varianten weiter.
+  - Jede Ebene ist schwerer, und ab Ebene 36 zieht die Schwierigkeit zusätzlich an. Die Ebenen werden länger, auf bis zu etwa 17 Räume.
+  - An jedem Rastplatz erzählt Mortis ein Stück der Geschichte. Die Tiefe bringt beim Pakt zusätzliche Siegel.
+- **Kopfgelder (Monsterjagd):** Jeden Tag gibt es neue Steckbriefe, zum Beispiel „Erlege 12× Pestbeule“, dazu ein großes Kopfgeld auf einen Boss. Sie zählen über alle Runs hinweg und bringen Gold, Seelen und Material.
+- **Fehler behoben:** Lange Titel im Kopfbereich eines Runs verschwanden.
+
+### v0.19
 
 - **14 neue Gegner, zwei je Dungeon, mit neuen Fähigkeiten:**
   - Betäuben: Ein Held setzt einen Zug aus.

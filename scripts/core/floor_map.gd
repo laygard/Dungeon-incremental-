@@ -13,6 +13,7 @@ const SIZES := [
 	{"cols": 6, "rows": 3, "path": [5, 6], "side": [2, 3]},
 	{"cols": 7, "rows": 3, "path": [6, 7], "side": [3, 4]},
 	{"cols": 8, "rows": 4, "path": [7, 8], "side": [4, 6]},
+	{"cols": 9, "rows": 5, "path": [9, 11], "side": [6, 8]},
 ]
 
 ## Ungefähre Raumzahl je Level einer Größe (für das Auftragsbrett).
