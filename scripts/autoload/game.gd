@@ -1236,6 +1236,8 @@ func end_run(died: bool) -> Dictionary:
 	var souls: float = floor(Defs.souls_for(run.dungeon, run.depth) * (1.0 + 0.10 * (building_level("temple") - 1) + tbonus("souls")) * float(Defs.tier(run.tier())["reward"]) * pact_mult("souls"))
 	var summary := {"died": died, "depth": run.depth, "dungeon": run.dungeon, "souls": souls,
 		"gold": 0.0, "lost": 0.0, "items": run.items.size(), "rooms": run.rooms_done, "kills": run.kills}
+	if bool(run.mission.get("paid", false)):
+		summary["mission"] = {"gold": float(run.mission["gold"]), "souls": float(run.mission["souls"]), "story": bool(run.mission.get("story", false))}
 	if died:
 		summary["lost"] = run.bag
 		summary["mats_lost"] = run.mats.duplicate()
@@ -1487,20 +1489,38 @@ func daily() -> Dictionary:
 		if expedition_slots() <= 0:
 			kinds.erase("expedition")
 		var qs: Array = []
-		var scale := pow(3.5, maxi(0, int(data["unlocked"]) - 1))
 		while qs.size() < Defs.DAILY_COUNT and not kinds.is_empty():
 			var k: String = kinds[r.randi_range(0, kinds.size() - 1)]
 			kinds.erase(k)
-			var goal := int(Defs.DAILY_POOL[k]["goal"])
-			if k == "gold":
-				goal = int(goal * scale)
-			# Schwere Aufgaben (Boss, Element-Tiefe, Auftrag) zahlen mehr
-			var hard := ["boss", "deep", "contract", "elite"].has(k)
-			qs.append({"k": k, "goal": goal, "prog": 0, "claimed": false,
-				"gold": floor((180.0 if hard else 120.0) * scale), "souls": 4.0 if hard else 2.0})
-		d = {"day": today(), "quests": qs, "bonus": false}
+			qs.append(_daily_quest(k))
+		d = {"day": today(), "quests": qs, "bonus": false, "claimed_n": 0, "refills": 0}
 		data["daily"] = d
 	return d
+
+func _daily_kinds() -> Array:
+	var kinds: Array = Defs.DAILY_POOL.keys()
+	if int(data["unlocked"]) < 1 or int(data["runs"]) < 1:
+		kinds.erase("contract")
+	if expedition_slots() <= 0:
+		kinds.erase("expedition")
+	return kinds
+
+func _daily_quest(k: String) -> Dictionary:
+	var scale := pow(3.5, maxi(0, int(data["unlocked"]) - 1))
+	var goal := int(Defs.DAILY_POOL[k]["goal"])
+	if k == "gold":
+		goal = int(goal * scale)
+	# Schwere Aufgaben (Boss, Element-Tiefe, Auftrag) zahlen mehr
+	var hard := ["boss", "deep", "contract", "elite"].has(k)
+	return {"k": k, "goal": goal, "prog": 0, "claimed": false,
+		"gold": floor((180.0 if hard else 120.0) * scale), "souls": 4.0 if hard else 2.0}
+
+## Abgeholte Aufgaben heute (für den Tagesbonus).
+func daily_claimed_n() -> int:
+	var d := daily()
+	if d.has("claimed_n"):
+		return int(d["claimed_n"])
+	return d["quests"].filter(func(q): return q["claimed"]).size()
 
 ## Fortschritt melden (n addieren); "floor" zählt die größte erreichte Tiefe.
 func track(kind: String, n: float = 1.0) -> void:
@@ -1523,6 +1543,21 @@ func claim_daily(i: int) -> bool:
 	q["claimed"] = true
 	data["vault"] = float(data["vault"]) + float(q["gold"])
 	data["souls"] = float(data["souls"]) + float(q["souls"])
+	var d := daily()
+	d["claimed_n"] = daily_claimed_n() + 1
+	# Nachschub: eine neue Aufgabe rückt an die Stelle der erledigten
+	if int(d.get("refills", 0)) < Defs.DAILY_REFILLS:
+		var used := {}
+		for o in d["quests"]:
+			used[o["k"]] = true
+		var kinds := _daily_kinds().filter(func(k): return not used.has(k))
+		if not kinds.is_empty():
+			var r := RandomNumberGenerator.new()
+			r.seed = hash("daily" + str(today()) + "_" + str(d.get("refills", 0)))
+			var nq := _daily_quest(kinds[r.randi_range(0, kinds.size() - 1)])
+			nq["new"] = true
+			d["quests"][i] = nq
+			d["refills"] = int(d.get("refills", 0)) + 1
 	save_game()
 	return true
 
@@ -1530,10 +1565,7 @@ func daily_bonus_ready() -> bool:
 	var d := daily()
 	if d["bonus"]:
 		return false
-	for q in d["quests"]:
-		if not q["claimed"]:
-			return false
-	return true
+	return daily_claimed_n() >= Defs.DAILY_COUNT
 
 ## Bonus für alle drei: Seelen + ein Heiltrank + eine Bombe.
 func claim_daily_bonus() -> bool:
@@ -1570,7 +1602,9 @@ func mission_board() -> Array:
 	r.seed = hash("missions" + str(mission_period()))
 	var top := mini(int(data.get("max_tier", 0)) + 1, Defs.TIERS.size() - 1)
 	var mods: Array = Defs.MISSION_MODS.keys()
+	var done: Array = data.get("missions_done", [])
 	for k in Defs.MISSION_COUNT:
+		r.seed = hash("missions" + str(mission_period()) + "_" + str(k))
 		var dg := r.randi_range(0, unlocked - 1)
 		var el: String = Defs.ELEMENT_ORDER[r.randi_range(0, Defs.ELEMENT_ORDER.size() - 1)]
 		# Jeder vierte Auftrag ohne Element, die Hälfte mit besonderer Auftragsart
@@ -1581,10 +1615,17 @@ func mission_board() -> Array:
 		var full := int(Defs.DUNGEONS[dg]["floors"])
 		var fl: int = [3, 5, 7, full][r.randi_range(0, 3)]
 		var id := "c%d_%d" % [mission_period(), k]
-		if data.get("missions_done", []).has(id):
-			continue
 		var sz := r.randi_range(0, 2)
+		# Eigenes Gesicht je Auftrag: Ortsname + Leitgegner
+		var fo: Dictionary = Defs.foes(dg, el)
+		var pool: Array = (fo["front"] as Array) + (fo["back"] as Array)
+		var foe: String = pool[r.randi_range(0, pool.size() - 1)]
+		var nm := r.randi_range(0, 99)
+		if done.has(id):
+			continue
 		var ms := _mission(dg, el, t, mini(fl, full), false, id, sz, mod)
+		ms["foe"] = foe
+		ms["place"] = nm
 		out.append(ms)
 	return out
 
@@ -1631,6 +1672,9 @@ func _complete_mission(reward: Dictionary) -> void:
 	data["vault"] = float(data["vault"]) + float(m["gold"])
 	data["souls"] = float(data["souls"]) + float(m["souls"])
 	if not bool(m.get("story", false)):
+		# Nur Aufträge der laufenden Periode merken (Liste wächst nicht endlos)
+		var pre := "c%d_" % mission_period()
+		data["missions_done"] = data["missions_done"].filter(func(x): return String(x).begins_with(pre))
 		data["missions_done"].append(String(m["id"]))
 		track("contract")
 	if int(m["tier"]) >= int(data.get("max_tier", 0)) and int(m["tier"]) < Defs.TIERS.size() - 1:

@@ -10,6 +10,7 @@ var missions: Array = []
 var sel := 0
 var timer_lbl: Label
 var board_scroll: ScrollContainer
+var action: VBoxContainer          # feste Knöpfe unter den Details (scrollen nicht weg)
 var _down_scroll := 0
 
 func _init() -> void:
@@ -54,9 +55,14 @@ func build() -> void:
 	var dp := UIKit.panel(UIKit.GOLD)
 	dp.custom_minimum_size = Vector2(0, maxf(560.0, UIKit.view_size().y * 0.44)) if UIKit.portrait() else Vector2(430, 0)
 	h.add_child(dp)
+	var dcol := UIKit.vbox(8)
+	dp.add_child(dcol)
 	var dscroll := ScrollContainer.new()
 	dscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	dp.add_child(dscroll)
+	dscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	dcol.add_child(dscroll)
+	action = UIKit.vbox(6)
+	dcol.add_child(action)
 	detail = UIKit.vbox(8)
 	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dscroll.add_child(detail)
@@ -115,9 +121,24 @@ func _draw_board() -> void:
 
 func _title(m: Dictionary) -> String:
 	var dn := tr(Defs.DUNGEONS[int(m["dungeon"])]["name"])
-	if m["story"] or m["element"] == "none":
-		return dn
-	return tr(Defs.element(m["element"])["name"]) + ": " + dn
+	if m["story"] or not m.has("place"):
+		if m["story"] or m["element"] == "none":
+			return dn
+		return tr(Defs.element(m["element"])["name"]) + ": " + dn
+	if String(m.get("mod", "")) == "hunt" and m.has("foe"):
+		return tr("MS_WANTED") % tr(Defs.ENEMIES[m["foe"]]["name"])
+	var th := DungeonTheme.id_for(int(m["dungeon"]), String(m["element"]))
+	return tr("PLACE_%s_%d" % [th.to_upper(), int(m["place"]) % 6])
+
+## Jeder Zettel hat ein eigenes Aussehen: Papierfarbe nach Element, Form nach Auftragsart
+## (Steckbrief, Schatzkarte, Säuberungsbefehl, Rätselpergament) und den Leitgegner als Bild.
+const PAPER := {"none": "f4e4c1", "ice": "d6ecf3", "fire": "f7d4b4", "venom": "dcedc2"}
+const MOD_STYLE := {
+	"hunt": {"paper": "e8cf98", "ink": "3e281c", "kind": "8f1d21"},
+	"treasure": {"paper": "efd9a4", "ink": "4a3020", "kind": "8a5a3c"},
+	"purge": {"paper": "d3cfc8", "ink": "1a1c2c", "kind": "b13e53"},
+	"mystery": {"paper": "3b2a4f", "ink": "efe2ff", "kind": "c9a0ef"},
+}
 
 func _note(i: int) -> Control:
 	var m: Dictionary = missions[i]
@@ -125,21 +146,52 @@ func _note(i: int) -> Control:
 		return _daily_note(i)
 	var story: bool = m["story"]
 	var el := Defs.element(m["element"])
+	var mod := String(m.get("mod", ""))
+	var ms: Dictionary = MOD_STYLE.get(mod, {})
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(216, 152)
 	b.size = Vector2(216, 152)
 	b.focus_mode = Control.FOCUS_NONE
-	var paper := Color("f4e4c1") if not story else Color("ffe9b0")
+	var paper := Color("ffe9b0") if story else Color(ms.get("paper", PAPER.get(String(m["element"]), "f4e4c1")))
+	var ink := Color(ms.get("ink", "3e281c"))
 	for st in ["normal", "hover", "pressed"]:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = paper if st != "pressed" else paper.darkened(0.08)
-		sb.set_corner_radius_all(3)
+		sb.set_corner_radius_all(3 if mod != "hunt" else 0)
 		sb.shadow_color = Color(0, 0, 0, 0.45)
 		sb.shadow_size = 6
 		sb.shadow_offset = Vector2(3, 5)
-		sb.border_color = UIKit.GOLD if i == sel else Color(0, 0, 0, 0.15)
-		sb.set_border_width_all(4 if i == sel else 1)
+		var edge := Color(0, 0, 0, 0.15)
+		if mod == "hunt":
+			edge = Color("5a3a28")
+		elif mod == "purge":
+			edge = Color("b13e53")
+		sb.border_color = UIKit.GOLD if i == sel else edge
+		sb.set_border_width_all(4 if i == sel else (3 if mod == "hunt" or mod == "purge" else 1))
 		b.add_theme_stylebox_override(st, sb)
+	# Hintergrund-Motiv je Auftragsart
+	var deco := Control.new()
+	deco.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	deco.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var seed_v := hash(String(m["id"]))
+	deco.draw.connect(func(): _draw_note_deco(deco, mod, el["accent"], seed_v))
+	b.add_child(deco)
+	# Leitgegner groß rechts (bei Hauptaufträgen der Boss)
+	var foe := String(m.get("foe", ""))
+	if story:
+		foe = String(Defs.DUNGEONS[int(m["dungeon"])]["boss"])
+	if foe != "":
+		var fr := TextureRect.new()
+		fr.texture = Figure.texture_for(Defs.ENEMIES[foe]["shape"], el["accent"] if not story else UIKit.RED)
+		fr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		fr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		fr.flip_h = true
+		fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var big := mod == "hunt"
+		fr.size = Vector2(74, 74) if big else Vector2(58, 58)
+		fr.position = Vector2(136, 46) if big else Vector2(150, 54)
+		fr.modulate = Color(1, 1, 1, 0.95 if big else 0.85)
+		b.add_child(fr)
 	var v := VBoxContainer.new()
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	v.offset_left = 12
@@ -149,31 +201,53 @@ func _note(i: int) -> Control:
 	v.add_theme_constant_override("separation", 2)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(v)
-	var ink := Color("3e281c")
-	var mod := String(m.get("mod", ""))
 	var ktxt := tr("MS_STORY") if story else (tr("MS_CONTRACT") if mod == "" else tr("MOD_" + mod.to_upper()).to_upper())
-	var kind := UIKit.label(ktxt, 16, Color("b13e53") if story else (Color("566c86") if mod == "" else Color("8a5a3c")))
+	var kc := Color("b13e53") if story else Color(ms.get("kind", "566c86"))
+	if not story and mod == "":
+		kc = (el["accent"] as Color).darkened(0.45)
+	var kind := UIKit.label(ktxt, 15, kc)
+	kind.autowrap_mode = TextServer.AUTOWRAP_OFF
 	v.add_child(kind)
-	var t := UIKit.label(_title(m), 18, ink)
-	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var ttl := _title(m)
+	var longest := 0
+	for w in ttl.split(" "):
+		longest = maxi(longest, w.length())
+	# Lange Einzelwörter kleiner setzen statt mitten im Wort umzubrechen
+	var t := UIKit.label(ttl, 18 if longest <= 11 or foe == "" else (16 if longest <= 13 else 14), ink)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD
 	t.max_lines_visible = 2
-	t.custom_minimum_size = Vector2(190, 0)
+	t.custom_minimum_size = Vector2(190 if foe == "" else 132, 0)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if foe != "" else HORIZONTAL_ALIGNMENT_CENTER
 	t.add_theme_font_override("font", UIKit.font_black())
+	if foe != "":
+		t.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	v.add_child(t)
+	if not story:
+		var sub := UIKit.label(tr(Defs.DUNGEONS[int(m["dungeon"])]["name"]), 13, Color(ink, 0.7), HORIZONTAL_ALIGNMENT_LEFT)
+		sub.autowrap_mode = TextServer.AUTOWRAP_OFF
+		sub.clip_text = true
+		sub.custom_minimum_size = Vector2(132, 0)
+		sub.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		v.add_child(sub)
 	var sp := Control.new()
 	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(sp)
 	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.alignment = BoxContainer.ALIGNMENT_BEGIN
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(row)
 	var ic := TextureRect.new()
 	ic.texture = Figure.texture_for(el["icon"] if not story else "skull", el["accent"])
-	ic.custom_minimum_size = Vector2(34, 34)
+	if mod != "" and Defs.MISSION_MOD_ICON.has(mod):
+		ic.texture = Figure.texture_for(Defs.MISSION_MOD_ICON[mod], el["accent"])
+	ic.custom_minimum_size = Vector2(30, 30)
 	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	row.add_child(ic)
-	row.add_child(UIKit.label("  " + _skulls(int(m["tier"])) + "   " + tr("MS_FLOORS_SHORT") % int(m["floors"]), 17, ink))
+	var rl := UIKit.label(" " + _skulls(int(m["tier"])) + "  " + tr("MS_FLOORS_SHORT") % int(m["floors"]), 16, ink)
+	rl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	row.add_child(rl)
 	# Nadel oben
 	var pin := Control.new()
 	pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -184,6 +258,8 @@ func _note(i: int) -> Control:
 		pin.draw_circle(Vector2.ZERO, 9, pc)
 		pin.draw_circle(Vector2(-3, -3), 3, Color(1, 1, 1, 0.7)))
 	b.add_child(pin)
+	if story and Game.data["bosses"].has(int(m["dungeon"])):
+		b.add_child(_stamp(tr("MS_BEATEN"), UIKit.GREEN, Vector2(92, 84), -0.2))
 	b.set_meta("rot", randf_range(-0.05, 0.05))
 	b.rotation = b.get_meta("rot")
 	if i == sel:
@@ -192,6 +268,57 @@ func _note(i: int) -> Control:
 	_no_outline(b)
 	_tap(b, i)
 	return b
+
+## Motiv auf dem Zettel: Schatzkarte (Pfad + X), Steckbrief (Rahmen), Säuberung (rotes Band),
+## Rätsel (Runen), sonst Elementzeichen (Eiskristalle, Flammen, Tropfen) dezent im Papier.
+func _draw_note_deco(c: Control, mod: String, acc: Color, sd: int) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = sd
+	var s := c.size
+	match mod:
+		"treasure":
+			var p := Vector2(20, s.y - 30)
+			for k in 7:
+				var q := p + Vector2(18 + r.randf() * 6, -8 + r.randf() * 14)
+				c.draw_dashed_line(p, q, Color("8a5a3c", 0.55), 2.0, 5.0)
+				p = q
+			c.draw_line(p + Vector2(-6, -6), p + Vector2(6, 6), Color("b13e53"), 3.0)
+			c.draw_line(p + Vector2(-6, 6), p + Vector2(6, -6), Color("b13e53"), 3.0)
+		"hunt":
+			c.draw_rect(Rect2(Vector2(6, 6), s - Vector2(12, 12)), Color("5a3a28", 0.5), false, 2.0)
+			for k in 4:
+				c.draw_circle(Vector2(r.randf() * s.x, r.randf() * s.y), 2 + r.randf() * 4, Color("8a5a3c", 0.25))
+		"purge":
+			c.draw_colored_polygon(PackedVector2Array([Vector2(s.x - 70, 0), Vector2(s.x - 40, 0), Vector2(s.x, 40), Vector2(s.x, 70)]), Color("b13e53", 0.35))
+		"mystery":
+			for k in 9:
+				var at := Vector2(r.randf() * s.x, 30 + r.randf() * (s.y - 40))
+				c.draw_string(UIKit.font_black(), at, ["ᚱ", "ᛟ", "ᚦ", "ᛉ", "?"][r.randi_range(0, 4)], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("c9a0ef", 0.22))
+		_:
+			for k in 6:
+				var at := Vector2(r.randf() * s.x, 24 + r.randf() * (s.y - 30))
+				var rad := 3.0 + r.randf() * 4.0
+				c.draw_circle(at, rad, Color(acc, 0.12))
+
+## Schräger Stempel auf einem Zettel.
+func _stamp(txt: String, col: Color, pos: Vector2, rot: float) -> Control:
+	var pc := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(col, 0.12)
+	sb.border_color = col
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(4)
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	pc.add_theme_stylebox_override("panel", sb)
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := UIKit.label(txt, 13, col)
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.add_theme_font_override("font", UIKit.font_black())
+	pc.add_child(l)
+	pc.position = pos
+	pc.rotation = rot
+	return pc
 
 ## Tinte auf Papier: ohne den dunklen Umriss des Standard-Themes
 ## Antippen wählt aus, Wischen scrollt das Brett (ohne versehentliche Auswahl).
@@ -245,7 +372,7 @@ func _daily_note(i: int) -> Control:
 	var sp := Control.new()
 	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(sp)
-	v.add_child(UIKit.label("%d / %d" % [done, d["quests"].size()], 22, Color("3e281c")))
+	v.add_child(UIKit.label("%d / %d" % [mini(Game.daily_claimed_n(), Defs.DAILY_COUNT), Defs.DAILY_COUNT], 22, Color("3e281c")))
 	var pin := Control.new()
 	pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pin.position = Vector2(108, 8)
@@ -287,7 +414,10 @@ func _show_daily() -> void:
 		var v := UIKit.vbox(2)
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(v)
-		v.add_child(UIKit.label(tr("DQ_" + String(q["k"]).to_upper()) % [Fmt.num(float(q["goal"]))], 17, UIKit.BONE, HORIZONTAL_ALIGNMENT_LEFT))
+		var qt := tr("DQ_" + String(q["k"]).to_upper()) % [Fmt.num(float(q["goal"]))]
+		if bool(q.get("new", false)) and not q["claimed"]:
+			qt = tr("MS_NEW") + "  " + qt
+		v.add_child(UIKit.label(qt, 17, UIKit.BONE, HORIZONTAL_ALIGNMENT_LEFT))
 		v.add_child(UIKit.bar(float(q["prog"]), float(q["goal"]), UIKit.GOLD, 10))
 		v.add_child(UIKit.label("%s / %s   ·   %s" % [Fmt.num(float(q["prog"])), Fmt.num(float(q["goal"])), tr("MS_REWARD_V") % [Fmt.num(float(q["gold"])), Fmt.num(float(q["souls"]))]], 16, UIKit.GREY, HORIZONTAL_ALIGNMENT_LEFT))
 		if q["claimed"]:
@@ -302,13 +432,17 @@ func _show_daily() -> void:
 	var sp := Control.new()
 	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	detail.add_child(sp)
+	detail.add_child(UIKit.label(tr("DQ_PROGRESS") % [mini(Game.daily_claimed_n(), Defs.DAILY_COUNT), Defs.DAILY_COUNT], 16, UIKit.GOLD))
+	var left_r := Defs.DAILY_REFILLS - int(d.get("refills", 0))
+	if left_r > 0:
+		detail.add_child(UIKit.label(tr("DQ_REFILL") % left_r, 14, UIKit.GREY))
 	var bonus := UIKit.accent_button(tr("DQ_BONUS"), func():
 		Game.claim_daily_bonus()
 		go("dungeons", {"sel": sel, "bscroll": board_scroll.scroll_vertical}), UIKit.RED, 18, 60)
 	bonus.disabled = not Game.daily_bonus_ready()
 	if d["bonus"]:
 		bonus.text = tr("DQ_BONUS_DONE")
-	detail.add_child(bonus)
+	action.add_child(bonus)
 	var left := 86400 - int(fposmod(Game.now() + float(Time.get_time_zone_from_system().get("bias", 0)) * 60.0, 86400.0))
 	detail.add_child(UIKit.label(tr("DQ_RESET") % ["%d:%02d" % [left / 3600, (left % 3600) / 60]], 15, UIKit.DIM))
 
@@ -330,6 +464,8 @@ func _select(i: int) -> void:
 	tw.tween_property(n, "scale", Vector2(1.12, 1.12), 0.12)
 	tw.parallel().tween_property(n, "rotation", 0.0, 0.12)
 	tw.tween_property(n, "scale", Vector2(1.06, 1.06), 0.1)
+	for c in action.get_children():
+		c.queue_free()
 	for c in detail.get_children():
 		c.queue_free()
 	_show_detail()
@@ -355,8 +491,13 @@ func _show_detail() -> void:
 	var dg: Dictionary = Defs.DUNGEONS[int(m["dungeon"])]
 	detail.add_child(UIKit.label(tr("MS_STORY") if m["story"] else tr("MS_CONTRACT"), 16, UIKit.RED if m["story"] else UIKit.GREY))
 	detail.add_child(UIKit.title(_title(m), el["accent"] if not m["story"] else dg["accent"], 28))
+	if not m["story"]:
+		var where := tr(dg["name"]) if m["element"] == "none" else tr(el["name"]) + " · " + tr(dg["name"])
+		detail.add_child(UIKit.label(where, 16, UIKit.BONE))
 	var desc := tr(dg["desc"]) if m["story"] else tr(el["desc"])
 	detail.add_child(UIKit.label(desc, 17, UIKit.GREY))
+	if m["story"] and Game.data["bosses"].has(int(m["dungeon"])):
+		detail.add_child(UIKit.label(tr("MS_BEATEN_D"), 16, UIKit.GREEN))
 	var mod := String(m.get("mod", ""))
 	if mod != "":
 		var mh := UIKit.hbox(8)
@@ -397,16 +538,16 @@ func _show_detail() -> void:
 	var prob := Game.mission_problem(m)
 	if Game.run:
 		detail.add_child(UIKit.label(tr("MS_RUNNING"), 17, UIKit.ORANGE))
-		detail.add_child(UIKit.accent_button(tr("BTN_RESUME"), func(): main.resume_run(), UIKit.GOLD, 20, 64))
+		action.add_child(UIKit.accent_button(tr("BTN_RESUME"), func(): main.resume_run(), UIKit.GOLD, 20, 64))
 		return
 	if prob != "":
 		detail.add_child(UIKit.label(tr(prob) if prob != "MS_NEED_HEROES" else tr(prob) % int(m["min_heroes"]), 17, UIKit.RED))
-		detail.add_child(UIKit.button(tr("BTN_TO_TAVERN"), func(): go("tavern"), 18, 56))
+		action.add_child(UIKit.button(tr("BTN_TO_TAVERN"), func(): go("tavern"), 18, 56))
 		return
 	var acc := UIKit.accent_button(tr("MS_ACCEPT"), func():
 		Game.start_mission(m)
 		go("floor"), UIKit.RED, 24, 72)
-	detail.add_child(acc)
+	action.add_child(acc)
 
 ## Welche Materialien es in diesem Auftrag gibt (mit Hinweis, wo genau).
 func _mat_info(m: Dictionary) -> Control:

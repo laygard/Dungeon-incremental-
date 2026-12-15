@@ -55,6 +55,14 @@ func _initialize() -> void:
 	G.data["pact_paid"] = bk["paid"]
 	G.data["seals"] = bk["seals"]
 	G.data["pact"] = bk["pact"]
+	if not G.data["bosses"].has(0):
+		G.data["bosses"].append(0)
+	# Eine Stunde wählen, in der eine Kopfgeldjagd am Brett hängt (für den Screenshot)
+	var t_old: float = G.time_offset
+	for hh in 48:
+		if G.mission_board().any(func(mm): return String(mm.get("mod", "")) == "hunt"):
+			break
+		G.time_offset += 3600.0
 	await _shot(main, "02_dungeons", "dungeons")
 	var msel := 4
 	var mb: Array = G.mission_board()
@@ -63,6 +71,7 @@ func _initialize() -> void:
 			msel = mi + 1
 			break
 	await _shot(main, "02b_contract", "dungeons", {"sel": msel})
+	G.time_offset = t_old
 	var dq: Dictionary = G.daily()
 	G.track(dq["quests"][0]["k"], 9999)
 	dq["quests"][1]["prog"] = int(dq["quests"][1]["goal"]) / 2

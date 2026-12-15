@@ -6,6 +6,17 @@ func build() -> void:
 	root.add_child(UIKit.spacer(60))
 	root.add_child(UIKit.title(tr("END_DIED_T") if died else tr("END_SAFE_T"), UIKit.RED if died else UIKit.GOLD, 60))
 	root.add_child(UIKit.label(tr("END_DIED") if died else tr("END_SAFE"), 24, UIKit.GREY))
+	# Auftrag erfüllt: deutlich zeigen, dass er abgeschlossen ist (Belohnung ist schon sicher)
+	if params.has("mission"):
+		var ms: Dictionary = params["mission"]
+		var mp := UIKit.panel(UIKit.GREEN, Color(0.08, 0.2, 0.1, 0.95))
+		root.add_child(mp)
+		var mv := UIKit.vbox(4)
+		mp.add_child(mv)
+		mv.add_child(UIKit.title(tr("END_MISSION_T"), UIKit.GREEN, 36))
+		mv.add_child(UIKit.label(tr("MS_REWARD_V") % [Fmt.num(float(ms["gold"])), Fmt.num(float(ms["souls"]))], 22, UIKit.GOLD))
+		if not bool(ms.get("story", false)):
+			mv.add_child(UIKit.label(tr("END_MISSION_NEW"), 18, UIKit.BONE))
 	var p := UIKit.panel(UIKit.RED if died else UIKit.GOLD)
 	root.add_child(p)
 	var v := UIKit.vbox(10)

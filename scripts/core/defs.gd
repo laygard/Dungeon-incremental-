@@ -392,6 +392,7 @@ const DAILY_POOL := {
 	"deep": {"goal": 3, "icon": "sp_frost"},
 }
 const DAILY_COUNT := 6
+const DAILY_REFILLS := 0   # Aufgaben, die nach dem Abholen nachrücken (aus)
 ## Auftragsarten am Gildenbrett: verändern Raumverteilung und Belohnung.
 ## w = Gewichte der Raumarten (multipliziert), gold/souls/mats = Belohnungsfaktoren.
 const MISSION_MODS := {
@@ -403,7 +404,7 @@ const MISSION_MODS := {
 }
 const MISSION_MOD_ICON := {"hunt": "w_greataxe", "treasure": "chest", "purge": "skull", "mystery": "event"}
 
-const MISSION_PERIOD := 6 * 3600       # neue Gilden-Aufträge alle 6 Stunden
+const MISSION_PERIOD := 3600           # neue Gilden-Aufträge jede Stunde
 const MISSION_COUNT := 8
 
 static func element(id: String) -> Dictionary:
